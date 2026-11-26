@@ -1,0 +1,93 @@
+/* ===== Today screen: chunky puzzle tiles with wordmark logos ===== */
+.sect{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:22px 0 12px}
+.sect .eyebrow{font-size:13px;color:var(--ink);letter-spacing:.06em}
+.sect .sub{font-size:13.5px;color:var(--mut)}
+
+/* "more ways to play" cards */
+.more{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.more .stack{display:flex;flex-direction:column;gap:12px}
+.mcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 14px;
+  font-family:Outfit;font-weight:700;font-size:15px;letter-spacing:.03em;text-transform:uppercase;box-shadow:0 5px 0 var(--lipn);transition:transform .09s,box-shadow .09s;margin-bottom:5px}
+.mcard:active{transform:translateY(4px);box-shadow:0 1px 0 var(--lipn)}
+.mcard svg{width:30px;height:30px;flex:none}
+.mcard.tall{flex-direction:column;justify-content:center;height:calc(100% - 5px);gap:10px}
+.mwheel{display:grid;grid-template-columns:repeat(4,16px);gap:5px}
+.mwheel i{height:16px;border-radius:5px;opacity:.9}
+
+/* puzzle tiles */
+.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:14px 14px}
+.ptile{--tint:color-mix(in srgb,var(--c) 30%,var(--card));--lipto:var(--c);--tlip:color-mix(in srgb,var(--tint) 55%,var(--lipto));
+  position:relative;display:flex;align-items:center;justify-content:center;min-height:168px;padding:22px 8px 16px;border-radius:22px;
+  background:var(--tint);color:var(--ink);box-shadow:0 7px 0 var(--tlip);margin-bottom:7px;transition:transform .09s,box-shadow .09s}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ptile{--lipto:#000}}
+:root[data-theme="dark"] .ptile{--lipto:#000}
+.ptile:active{transform:translateY(5px);box-shadow:0 2px 0 var(--tlip)}
+.ptile.wide{grid-column:span 2;min-height:196px}
+.ptile .lg{font-size:24px}
+.ptile.wide .lg{font-size:36px}
+.ptile .ptag,.ptile .pbadge{position:absolute;top:10px;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--card);color:var(--ink)}
+.ptile .ptag{left:10px;letter-spacing:.08em;text-transform:uppercase}
+.ptile .pbadge{right:10px;color:var(--good)}
+.ptile.done .lg{opacity:.55}
+.ptile.wide .lg{animation:float 3.2s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){.ptile.wide .lg{animation:none}}
+
+/* wordmark pieces */
+.lg{display:flex;flex-direction:column;align-items:center;gap:.2em;font-family:Outfit;font-weight:800;line-height:1;letter-spacing:.01em}
+.lg .row{display:flex;align-items:center;gap:.08em}
+.lg .over{font-size:.42em;letter-spacing:.34em;margin-right:-.34em;font-weight:700}
+.lg .undl{border-bottom:.1em solid currentColor;padding-bottom:.05em}
+.lt{display:inline-grid;place-items:center;width:.92em;height:1.18em;border-radius:.2em;background:var(--ink);color:var(--tint);font-size:.82em;margin:0 .04em}
+.lt.o1{transform:translateY(-.16em)}.lt.o2{transform:translateY(.16em)}.lt.o3{transform:translateY(-.08em)}.lt.o4{transform:translateY(.08em)}
+.lt.sq{width:1.02em;height:1.02em;border-radius:.16em;font-size:.72em}
+.lt.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 .1em currentColor}
+.rot1{transform:rotate(-9deg)}.rot2{transform:rotate(7deg)}.rot3{transform:rotate(-5deg)}.rot4{transform:rotate(10deg)}
+.lg .row>span[class^="rot"]{display:inline-block}
+.ring{display:inline-grid;place-items:center;width:1.2em;height:1.2em;border:.12em solid currentColor;border-radius:50%;font-size:.78em}
+.lockbody{position:relative;display:inline-block;width:.7em;height:.55em;border-radius:.1em;background:currentColor;margin:.3em .03em 0}
+.lockbody::before{content:'';position:absolute;box-sizing:border-box;left:.11em;top:-.36em;width:.48em;height:.42em;border:.1em solid currentColor;border-bottom:none;border-radius:.26em .26em 0 0}
+.eqbars{display:inline-flex;align-items:flex-end;gap:.09em;height:.85em;margin:0 .06em}
+.eqbars i{width:.13em;border-radius:.07em;background:currentColor}
+.face{position:relative;display:inline-block;box-sizing:border-box;width:.8em;height:.8em;border:.1em solid currentColor;border-radius:50%;margin:0 .02em}
+.face::before{content:'';position:absolute;top:.16em;left:.14em;width:.1em;height:.1em;border-radius:50%;background:currentColor;box-shadow:.24em 0 0 currentColor}
+.face::after{content:'';position:absolute;left:.12em;right:.12em;bottom:.09em;height:.24em;box-sizing:border-box;border:.07em solid transparent;border-bottom-color:currentColor;border-radius:50%}
+.tdots{display:inline-flex;align-items:center;margin-right:.12em}
+.tdots b{display:inline-grid;place-items:center;font-size:.4em;width:1.6em;height:1.6em;border:.2em solid currentColor;border-radius:50%}
+.tdots i{width:.3em;border-top:.08em dotted currentColor}
+.chainlink{display:inline-flex;margin:0 .06em}
+.chainlink i{width:.6em;height:.4em;border:.1em solid currentColor;border-radius:.24em}
+.chainlink i+i{margin-left:-.24em}
+.pathline{display:block;width:4.4em;height:.64em}
+
+/* ===== the game ball ===== */
+.diffbar{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:2px 1px 6px;margin:-4px 0 4px}
+.diffbar::-webkit-scrollbar{display:none}
+.dchip{min-width:0;padding:7px 2px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:12px;line-height:1.1;
+  box-shadow:0 3px 0 var(--lipn);transition:transform .09s,box-shadow .09s,background-color .15s,border-color .15s}
+.dchip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--lipn)}
+.dchip.on{border-color:var(--dc);background:color-mix(in srgb,var(--dc) 20%,var(--card));box-shadow:0 3px 0 color-mix(in srgb,var(--dc) 60%,#000)}
+.ballwrap{--R:160px;position:relative;width:100%;height:calc(var(--R) * 2 + 24px);display:grid;place-items:center;margin-top:6px}
+.bstage{position:relative;width:calc(var(--R) * 2);height:calc(var(--R) * 2);perspective:calc(var(--R) * 7);touch-action:none;cursor:grab;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.bstage:active{cursor:grabbing}
+.bback{position:absolute;inset:3%;border-radius:50%;background:#15171d;box-shadow:0 18px 34px rgba(0,0,0,.28)}
+.ball{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.bface{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:0;padding:0;margin:0}
+.bface.pent{background:radial-gradient(circle at 50% 40%,#3a3e4a,#1b1d24)}
+.bface.hex{display:grid;place-items:center;color:#1E2230;cursor:pointer;
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 22%,#fffdf8),color-mix(in srgb,var(--c) 45%,#f1eee6))}
+.bface.hex:hover,.bface.hex:focus-visible{background:color-mix(in srgb,var(--c) 60%,#fffdf8);outline:none}
+.bface.hex.done{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 40%,#fffdf8),color-mix(in srgb,var(--c) 62%,#e9e5da))}
+.bface .hin{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;max-width:72%}
+.bface .hin svg{width:calc(var(--R) * .19);height:calc(var(--R) * .19);color:color-mix(in srgb,var(--c) 75%,#000)}
+.bface .hn{font-family:Outfit;font-weight:800;font-size:calc(var(--R) * .072);line-height:1.05;text-align:center;letter-spacing:.01em}
+.bface .hok{font-size:calc(var(--R) * .058);font-weight:700;color:#1f6d43}
+.bface.surprise{background:conic-gradient(from 30deg,var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5),var(--w1))}
+.bface.surprise .q{font-family:Outfit;font-size:calc(var(--R) * .2);line-height:1;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.bface.surprise .hn{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.bshine{position:absolute;inset:3%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.38),rgba(255,255,255,0) 38%),radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.32) 100%)}
+.ballcap{text-align:center;min-height:42px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.ballcap b{font-family:Outfit;font-weight:800;font-size:20px}
+.ballcap span{font-size:12.5px;color:var(--mut);font-weight:600}

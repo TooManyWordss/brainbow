@@ -1,0 +1,65 @@
+'use strict';
+/* ---------- data ---------- */
+const INTEL = {
+  linguistic:{n:'Linguistic',s:'Word smart',c:'var(--w1)'},
+  logical:{n:'Logical',s:'Number smart',c:'var(--w2)'},
+  interpersonal:{n:'Interpersonal',s:'People smart',c:'var(--w3)'},
+  intrapersonal:{n:'Intrapersonal',s:'Self smart',c:'var(--w4)'},
+  musical:{n:'Musical',s:'Music smart',c:'var(--w5)'},
+  spatial:{n:'Visual-Spatial',s:'Picture smart',c:'var(--w6)'},
+  naturalistic:{n:'Naturalistic',s:'Nature smart',c:'var(--w7)'},
+  kinaesthetic:{n:'Kinaesthetic',s:'Body smart',c:'var(--w8)'}
+};
+/* five difficulty levels; gold rewards scale with the level */
+const DIFFS = [
+  {n:'Easy',      c:'var(--w6)', gold:1},
+  {n:'Medium',    c:'var(--w8)', gold:1.5},
+  {n:'Hard',      c:'var(--w3)', gold:2},
+  {n:'Super Hard',c:'var(--w1)', gold:3},
+  {n:'Omega',     c:'var(--w4)', gold:4}
+];
+const IORDER = ['linguistic','logical','interpersonal','intrapersonal','musical','spatial','naturalistic','kinaesthetic'];
+const GAMES = [
+  {id:'ripple', name:'Word Ripple', tag:'Word ladder', intel:'linguistic', wide:true},
+  {id:'link',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic'},
+  {id:'tumble', name:'Target Tumble', tag:'Number fusion', intel:'logical'},
+  {id:'forge',  name:'Shape Forge', tag:'Fit the pieces', intel:'spatial'},
+  {id:'path',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial'},
+  {id:'locks',  name:'Number Locks', tag:'Deduction', intel:'logical'},
+  {id:'echo',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical'},
+  {id:'mood',   name:'Mood Match', tag:'Read the room', intel:'interpersonal'},
+  {id:'trail',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic'}
+];
+const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4E0','#D7D7CF'];
+const FACES = [['🙂',0],['😎',40],['🤓',40],['😜',60],['🤠',80],['🥸',90],['👽',120],['🤖',120],['🐼',150],['🦊',180]];
+const ACCS  = [['—',0],['🌸',60],['🎩',50],['🎓',70],['🎧',80],['⚡',90],['🍒',110],['👑',200]];
+const BG_PRICE = 30;
+const GOLD_PACKS = [
+  {gold:150,  price:'₱59'},
+  {gold:700,  price:'₱249', tag:'Most picked'},
+  {gold:1600, price:'₱499', tag:'Best value'}
+];
+const PLANS = {
+  monthly:{label:'Monthly', price:'₱149', per:'/ month', sub:'Billed every month. Cancel anytime.'},
+  annual: {label:'Yearly',  price:'₱99',  per:'/ month', sub:'₱1,188 billed once a year.', note:'−33%'}
+};
+const FLAGS = ['🌐','🇵🇭','🇺🇸','🇬🇧','🇯🇵','🇰🇷','🇨🇳','🇮🇳','🇸🇬','🇦🇺','🇨🇦','🇩🇪','🇫🇷','🇪🇸','🇮🇹','🇧🇷','🇲🇽','🇸🇦','🇦🇪','🇳🇬','🇿🇦','🇸🇪','🇳🇱','🇵🇱','🇹🇷','🇻🇳','🇹🇭','🇮🇩','🇲🇾'];
+const QS = [
+  ['linguistic','I enjoy word games, puns and plays on words.'],
+  ['logical','I like spotting patterns in numbers.'],
+  ['interpersonal','I can usually tell how someone is feeling.'],
+  ['intrapersonal','I often reflect on my own thinking.'],
+  ['musical','I notice rhythms and melodies everywhere.'],
+  ['spatial','I can rotate shapes in my head easily.'],
+  ['naturalistic','I enjoy sorting and classifying things.'],
+  ['kinaesthetic','I learn best by doing, not watching.'],
+  ['linguistic','I find it easy to explain ideas in words.'],
+  ['logical','I enjoy step-by-step problem solving.'],
+  ['interpersonal','People come to me to talk things out.'],
+  ['intrapersonal','I know what motivates me and what does not.'],
+  ['musical','I can repeat a beat after hearing it once.'],
+  ['spatial','I remember places by picturing them.'],
+  ['naturalistic','I notice small differences others miss.'],
+  ['kinaesthetic','I have quick reflexes.']
+];
+const DICT = new Set(('BALD BALL BAND BANK BARE BARK BARN BASE BATH BEAD BEAM BEAN BEAR BEAT BELL BELT BEND BEST BIKE BILL BIRD BITE BOAT BOLD BOLT BONE BOOK BOOT BORE BORN BOTH CAKE CALL CALM CAME CAMP CARD CARE CART CASE CASH CAST CAVE CELL CHAT CHIP CITY CLAP CLAY CLIP CLUB COAL COAT CODE COIL COIN COLD COMB COME COOK COOL COPE CORD CORE CORK CORN COST COZY CREW CROP CUBE CURE DARE DARK DART DATE DAWN DAYS DEAD DEAL DEAR DEBT DECK DEEP DEER DESK DIAL DICE DIET DIRE DISH DIVE DOCK DOES DOLL DOME DONE DOOR DOSE DOVE DOWN DRAW DREW DROP DRUM DUAL DUCK DULL DUNE DUST EACH EARN EASE EAST EASY EDGE EDIT ELSE EVEN EVER EXIT FACE FACT FADE FAIL FAIR FAKE FALL FAME FARE FARM FAST FATE FEAR FEAT FEED FEEL FEET FELL FELT FERN FILE FILL FILM FIND FINE FIRE FIRM FISH FIST FIVE FLAT FLEW FLIP FLOW FOAM FOLD FOLK FOND FOOD FOOL FOOT FORD FORE FORK FORM FORT FOUR FREE FROG FROM FUEL FULL FUND FUSE GAIN GAME GATE GAVE GAZE GEAR GIFT GIVE GLAD GLOW GOAL GOAT GOES GOLD GOLF GONE GOOD GOWN GRAB GRAY GREW GRID GRIN GRIP GROW GULF HAIL HAIR HALF HALL HAND HANG HARD HARE HARM HATE HAUL HAVE HAWK HEAD HEAL HEAP HEAR HEAT HEEL HELD HELL HELP HERB HERD HERE HERO HIDE HIGH HIKE HILL HINT HIRE HOLD HOLE HOME HOOD HOOK HOPE HORN HOSE HOST HOUR HUGE HUNT HURT ICON IDEA INCH INTO IRON ITEM JAZZ JOIN JOKE JUMP JUST KEEN KEEP KEPT KICK KIND KING KISS KITE KNEE KNEW KNOW LACE LACK LAID LAKE LAMB LAMP LAND LANE LAST LATE LAWN LAZY LEAD LEAF LEAN LEAP LEFT LEND LENS LESS LIFE LIFT LIKE LIMB LIME LINE LINK LION LIST LIVE LOAD LOAF LOAN LOCK LOGO LONE LONG LOOK LOOP LORD LOSE LOSS LOST LOUD LOVE LUCK LUNG MADE MAIL MAIN MAKE MALE MALL MANY MARE MARK MASK MAST MATE MAZE MEAL MEAN MEAT MEET MELT MEMO MENU MESH MESS MILD MILE MILK MILL MIND MINE MINT MISS MIST MODE MOLD MOLE MONK MOOD MOON MORE MOSS MOST MOTH MOVE MUCH MUST MUTE MYTH NAME NAVY NEAR NEAT NECK NEED NEST NEWS NEXT NICE NINE NODE NONE NOON NOSE NOTE OPEN OVAL OVEN OVER PACE PACK PAGE PAID PAIN PAIR PALE PALM PANE PARK PART PASS PAST PATH PAVE PEAK PEAR PEEL PINE PINK PIPE PLAN PLAY PLOT PLUG PLUS POEM POET POLE POND POOL PORE PORK PORT POSE POST POUR PRAY PULL PUMP PURE PUSH QUIZ RACE RACK RAGE RAIL RAIN RAKE RANG RANK RARE RATE READ REAL REAR RENT REST RICE RICH RIDE RING RIPE RISE RISK ROAD ROAM ROAR ROCK RODE ROLE ROLL ROOF ROOM ROOT ROPE ROSE RUDE RULE RUSH RUST SAFE SAGE SAID SAIL SALE SALT SAME SAND SANG SAVE SCAN SEAL SEAM SEAT SEED SEEK SEEM SEEN SELF SELL SEND SENT SHIP SHOE SHOP SHOT SHOW SHUT SICK SIDE SIGH SIGN SILK SING SINK SITE SIZE SKIN SKIP SLID SLIM SLOW SNAP SNOW SOAP SOAR SOCK SOFA SOFT SOIL SOLD SOLE SOME SONG SOON SORE SORT SOUL SOUP SOUR SPAN SPIN SPOT STAR STAY STEM STEP STIR STOP SUCH SUIT SUNG SURE SWAN SWIM TAIL TAKE TALE TALK TALL TAME TANK TAPE TASK TEAL TEAM TEAR TELL TEND TENT TERM TEST TEXT THAN THAT THEM THEN THEY THIN THIS TIDE TIDY TIED TILE TILL TIME TINY TIRE TOAD TOLD TOLL TONE TOOK TOOL TORE TORN TOUR TOWN TRAP TREE TRIM TRIP TRUE TUBE TUNE TURN TWIN TYPE UNIT UPON USED USER VARY VAST VERY VIEW VINE VOTE WADE WAGE WAIT WAKE WALK WALL WAND WANT WARD WARE WARM WARN WART WASH WAVE WAYS WEAK WEAR WEEK WELL WENT WERE WEST WHAT WHEN WHOM WIDE WIFE WILD WILL WIND WINE WING WINK WIRE WISE WISH WITH WOLF WOOD WOOL WORD WORE WORK WORM WORN WRAP YARD YARN YEAR ZERO ZONE').split(' '));

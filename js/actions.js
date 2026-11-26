@@ -1,0 +1,28 @@
+'use strict';
+/* ---------- global actions ---------- */
+const ACTIONS={
+  nav:d=>setView(d.v),
+  open:d=>openGame(d.g),
+  replay:d=>{ openGame(d.g); },
+  closegame:()=>closeGame(),
+  hint:()=>useHint(),
+  diff:d=>{ S.diff=Number(d.k); save(); renderView(); },
+  gold:()=>openGold(),
+  paywall:()=>{ closeSheet(); openPaywall(); },
+  closesheet:()=>closeSheet(),
+  plan:d=>{ payPlan=d.k; openPaywall(); },
+  startprem:()=>{ S.premium=true; S.premiumPlan=payPlan; S.updated=Date.now(); save(); syncUp(); closeSheet(); toast('Brainbow Plus is on (demo — nothing charged)'); renderView(); renderHeader(); },
+  cancelprem:()=>{ S.premium=false; S.updated=Date.now(); save(); syncUp(); toast('Brainbow Plus ended'); renderView(); },
+  demopack:d=>{ S.coins+=Number(d.k); S.updated=Date.now(); save(); syncUp(); renderHeader(); toast('+'+d.k+' gold added (demo purchase)'); if(cur==='profile')renderView(); },
+  quiz:()=>openQuiz(),
+  qans:d=>{ qa[qi]=Number(d.k); qi++; drawQuiz(); },
+  flag:d=>{ S.flag=d.k; S.updated=Date.now(); save(); syncUp(); renderView(); },
+  buyface:d=>tryBuy('f',d.k,Number(d.p)),
+  buyacc:d=>tryBuy('a',d.k,Number(d.p)),
+  buybg:d=>tryBuy('b',d.k,BG_PRICE)
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const fn=ACTIONS[b.dataset.act]; if(fn) fn(b.dataset,b);
+});
+$('#sheetwrap').addEventListener('click',e=>{ if(e.target.id==='sheetwrap') closeSheet(); });

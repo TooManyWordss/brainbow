@@ -1,0 +1,57 @@
+<meta charset="utf-8">
+<title>Brainbow</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="stylesheet" href="css/home.css">
+<link rel="stylesheet" href="css/games.css">
+
+<div id="app">
+  <header class="top">
+    <div class="brand">brainbow<span class="dot8" id="dot8"></span></div>
+    <div class="hstats">
+      <span class="hstat" title="Day streak" aria-label="Day streak"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/><path d="M8 .8v2.2M8 13v2.2M.8 8H3M13 8h2.2M2.9 2.9l1.6 1.6M11.5 11.5l1.6 1.6M2.9 13.1l1.6-1.6M11.5 4.5l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><b class="num" id="streakN">0</b></span>
+      <button class="hstat" id="coinPill" data-act="gold" aria-label="Gold balance, get gold"><span class="coinic"></span><b class="num" id="coinN">0</b></button>
+    </div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="bottom"><div class="navbar" id="navbar"></div></nav>
+<div class="ovl" id="gameovl" hidden><div class="inner">
+  <div class="ovlhead"><div id="gtitle" class="disp" style="font-weight:800;font-size:19px"></div><div class="ovlbtns"><button class="hintbtn" id="hintbtn" data-act="hint" hidden aria-label="Use a hint for 5 gold">💡 Hint <span class="hcost"><span class="coinic"></span>5</span></button><button class="xbtn" data-act="closegame" aria-label="Close puzzle">✕</button></div></div>
+  <div id="gbody"></div>
+</div></div>
+<div class="sheetwrap" id="sheetwrap" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/glyphs.js"></script>
+<script src="js/logos.js"></script>
+<script src="js/ball.js"></script>
+<script src="js/router.js"></script>
+<script src="js/views/daily.js"></script>
+<script src="js/views/live.js"></script>
+<script src="js/views/mind.js"></script>
+<script src="js/views/profile.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/sheets.js"></script>
+<script src="js/game.js"></script>
+<script src="js/games/ripple.js"></script>
+<script src="js/games/link.js"></script>
+<script src="js/games/tumble.js"></script>
+<script src="js/games/forge.js"></script>
+<script src="js/games/path.js"></script>
+<script src="js/games/locks.js"></script>
+<script src="js/games/echo.js"></script>
+<script src="js/games/mood.js"></script>
+<script src="js/games/trail.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/main.js"></script>

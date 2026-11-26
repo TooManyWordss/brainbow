@@ -1,0 +1,27 @@
+/* Brainbow look: warm paper background, deep-teal brand, the 8 intelligence hues as the "spectrum" */
+:root{
+  --bg:#F6F5F2; --card:#FFFFFF; --ink:#1E2230; --mut:#6B6F7D; --line:#E3E2DC;
+  --accent:#127A73; --accent-ink:#FFFFFF; --accent-soft:#DDF0ED; --gold:#C98A12; --good:#2E8B57; --bad:#C65353;
+  --w1:#D55E00; --w2:#0072B2; --w3:#E69F00; --w4:#7A6AC9; --w5:#CC79A7; --w6:#009E73; --w7:#8C6D46; --w8:#56B4E9;
+  --shadow:0 1px 2px rgba(20,24,32,.05),0 6px 18px rgba(20,24,32,.05); --lipn:#D6D4CB;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121417; --card:#1B1E23; --ink:#E8EAEE; --mut:#9499A4; --line:#2A2E35;
+    --accent:#45C2B3; --accent-ink:#0D1514; --accent-soft:#1C3532; --gold:#D9A740; --good:#5FBD8A; --bad:#D98080;
+    --w1:#E8793B; --w2:#4F9FDB; --w3:#EBB54C; --w4:#9D8FE0; --w5:#DD9BC0; --w6:#3BB68E; --w7:#B08D5F; --w8:#7CC4EC;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); --lipn:#0A0C0F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121417; --card:#1B1E23; --ink:#E8EAEE; --mut:#9499A4; --line:#2A2E35;
+  --accent:#45C2B3; --accent-ink:#0D1514; --accent-soft:#1C3532; --gold:#D9A740; --good:#5FBD8A; --bad:#D98080;
+  --w1:#E8793B; --w2:#4F9FDB; --w3:#EBB54C; --w4:#9D8FE0; --w5:#DD9BC0; --w6:#3BB68E; --w7:#B08D5F; --w8:#7CC4EC;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); --lipn:#0A0C0F;
+  color-scheme: dark;
+}
+:root{
+  --spectrum:linear-gradient(90deg,var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5));
+  --spectrum-ring:conic-gradient(var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5),var(--w1));
+}
