@@ -73,21 +73,32 @@
 .bstage:active{cursor:grabbing}
 .bback{position:absolute;inset:3%;border-radius:50%;background:#15171d;box-shadow:0 18px 34px rgba(0,0,0,.28)}
 .ball{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
-.bface{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:0;padding:0;margin:0}
+.bface{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:0;padding:0;margin:0;
+  transition:transform .32s cubic-bezier(.3,1.6,.5,1)}
 .bface.pent{background:radial-gradient(circle at 50% 40%,#3a3e4a,#1b1d24)}
-.bface.hex{display:grid;place-items:center;color:#1E2230;cursor:pointer;
+/* hexagon = outer lining layer (the button) + inner fill (.hfill); the lining only shows when selected */
+.bface.hex{display:grid;place-items:center;color:#1E2230;cursor:pointer;outline:none;background:color-mix(in srgb,var(--c) 45%,#f1eee6)}
+.bface .hfill{position:absolute;inset:0;pointer-events:none;transition:filter .2s;
   background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 22%,#fffdf8),color-mix(in srgb,var(--c) 45%,#f1eee6))}
-.bface.hex:hover,.bface.hex:focus-visible{background:color-mix(in srgb,var(--c) 60%,#fffdf8);outline:none}
-.bface.hex.done{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 40%,#fffdf8),color-mix(in srgb,var(--c) 62%,#e9e5da))}
-.bface .hin{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;max-width:72%}
+.bface.hex.done .hfill{background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 40%,#fffdf8),color-mix(in srgb,var(--c) 62%,#e9e5da))}
+.bface.hex:hover .hfill,.bface.hex:focus-visible .hfill{filter:brightness(1.06)}
+/* selected: lifts out of the ball, grows, and its lining lights up in the game's color */
+.bface.hex.sel{--pz:calc(var(--R) * .11);--ps:1.1;background:var(--c);animation:lining 1.4s ease-in-out infinite;z-index:2}
+.bface.hex.sel .hfill{filter:brightness(1.08) saturate(1.15)}
+.bface.hex.sel .hn{font-size:calc(var(--R) * .078)}
+@keyframes lining{0%,100%{background:var(--c)}50%{background:color-mix(in srgb,var(--c) 55%,#fff)}}
+@media (prefers-reduced-motion:reduce){.bface{transition:none}.bface.hex.sel{animation:none}}
+.bface .hin{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;max-width:72%}
 .bface .hin svg{width:calc(var(--R) * .19);height:calc(var(--R) * .19);color:color-mix(in srgb,var(--c) 75%,#000)}
 .bface .hn{font-family:Outfit;font-weight:800;font-size:calc(var(--R) * .072);line-height:1.05;text-align:center;letter-spacing:.01em}
 .bface .hok{font-size:calc(var(--R) * .058);font-weight:700;color:#1f6d43}
-.bface.surprise{background:conic-gradient(from 30deg,var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5),var(--w1))}
+.bface.surprise .hfill{background:conic-gradient(from 30deg,var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5),var(--w1))}
+.bface.surprise{background:#fff}.bface.surprise.sel{animation:none;background:#fff}
 .bface.surprise .q{font-family:Outfit;font-size:calc(var(--R) * .2);line-height:1;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
 .bface.surprise .hn{color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.3)}
 .bshine{position:absolute;inset:3%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.38),rgba(255,255,255,0) 38%),radial-gradient(circle at 50% 50%,rgba(0,0,0,0) 58%,rgba(0,0,0,.32) 100%)}
-.ballcap{text-align:center;min-height:42px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.ballcap{text-align:center;min-height:84px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.ballcap .bplay{margin-top:8px;padding:8px 22px;font-size:14px}
 .ballcap b{font-family:Outfit;font-weight:800;font-size:20px}
 .ballcap span{font-size:12.5px;color:var(--mut);font-weight:600}
