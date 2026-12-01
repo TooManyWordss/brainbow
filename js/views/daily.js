@@ -21,7 +21,7 @@ function vDaily(){
     '<div class="diffbar" role="radiogroup" aria-label="Difficulty">'+DIFFS.map((d,i)=>'<button role="radio" aria-checked="'+(i===diffLv())+'" class="dchip'+(i===diffLv()?' on':'')+'" style="--dc:'+d.c+'" data-act="diff" data-k="'+i+'">'+d.n+'</button>').join('')+'</div>'+
     '<div class="ballwrap" id="ballhost"></div>'+
     '<div class="ballcap" id="ballcap" aria-live="polite"></div>'+
-    '<p class="muted small" style="text-align:center;margin:4px 0 0">Spin the ball · tap a hexagon to play · '+DIFFS[diffLv()].n+(DIFFS[diffLv()].gold>1?' pays '+DIFFS[diffLv()].gold+'× gold':'')+'</p>'+
+    '<p class="muted small" style="text-align:center;margin:4px 0 0">Spin the ball · tap a hexagon to pick it, tap again to play · '+DIFFS[diffLv()].n+(DIFFS[diffLv()].gold>1?' pays '+DIFFS[diffLv()].gold+'× gold':'')+'</p>'+
     '<div class="sect"><span class="eyebrow">More ways to play</span></div>'+
     '<div class="more">'+
       '<button class="mcard tall" data-act="nav" data-v="mind"><span class="mwheel" aria-hidden="true">'+IORDER.map(k=>'<i style="background:'+INTEL[k].c+'"></i>').join('')+'</span>Mind map</button>'+

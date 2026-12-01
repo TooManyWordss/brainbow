@@ -78,6 +78,10 @@ const BALL=(()=>{
       selFace=best; const fe=faceEls[faces.indexOf(best)]; if(fe) fe.classList.add('sel');
       if(touched) tone(720,.03);
     }
+    /* keep the selected label level on screen, whatever way the ball landed */
+    if(selFace){ const fe=faceEls[faces.indexOf(selFace)], hin=fe&&fe.querySelector('.hin');
+      if(hin){ const u=rotP(selFace.u); hin.style.transform='rotate('+(-Math.atan2(u[1],u[0])).toFixed(4)+'rad)'; } }
+    faceEls.forEach(x=>{ if(x!==faceEls[faces.indexOf(selFace)]){ const h=x.querySelector&&x.querySelector('.hin'); if(h&&h.style.transform) h.style.transform=''; } });
     if(best&&best.g!==lastFront){ lastFront=best.g;
       if(capEl){ const play='<button class="btn primary sm bplay" data-act="open" data-g="'+best.g+'">Play ▸</button>';
         if(best.g==='?') capEl.innerHTML='<b>Surprise me</b><span>a random game</span>'+play;
