@@ -113,25 +113,33 @@ function hintShow(el,msg,sel){
   if(sel) el.querySelectorAll(sel).forEach(x=>x.classList.add('hintglow'));
 }
 
+/* time spent playing counts towards the day it happens on (for the activity calendar) */
+let playT0=null;
+function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const s=Math.min(1800,(Date.now()-playT0)/1000); playT0=null;
+  if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s); save(); } }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
 function openGame(id){
   if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   gSession++; clearFx(); curGame=g;
+  flushTime(); curDiff=dayDiff(playDate,id);
   const ov=$('#gameovl'), I=INTEL[g.intel];
   ov.style.setProperty('--c',g.c);
   const when=isToday()?'':' · '+parseDay(playDate).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   $('#gtitle').innerHTML='<span class="gtitle">'+gameIcon(g)+'<span><span class="gi">'+I.n+' · <span class="dtag">'+DIFFS[diffLv()].n+'</span>'+when+'</span><span class="gn">'+esc(g.name)+'</span></span></span>';
   seedRng(playDate+'|'+id+'|'+diffLv());
+  playT0=Date.now();
   ov.hidden=false; document.body.style.overflow='hidden';
   const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; body.innerHTML='';
   gHint(null);
   IMPL[id](body);
   ov.scrollTop=0;
 }
-function closeGame(){ gSession++; clearFx(); $('#gameovl').hidden=true; document.body.style.overflow=''; $('#gbody').innerHTML=''; $('#gbody').onclick=null; $('#gbody').onpointerdown=null; gHint(null); curGame=null; renderView(); }
+function closeGame(){ flushTime(); gSession++; clearFx(); $('#gameovl').hidden=true; document.body.style.overflow=''; $('#gbody').innerHTML=''; $('#gbody').onclick=null; $('#gbody').onpointerdown=null; gHint(null); curGame=null; renderView(); }
 function finishGame(score){
   score=Math.max(0,Math.min(100,Math.round(score)));
   const g=curGame; if(!g) return 0;
+  flushTime();
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
   S.solved++;
   const dd=S.days[playDate]=S.days[playDate]||{}; dd[g.id]=Math.max(dd[g.id]||0,score);

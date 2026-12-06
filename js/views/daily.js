@@ -2,66 +2,70 @@
 /* --- daily: a start screen of live tiles, one solid color per puzzle --- */
 const TILE_ICONS={
   surprise:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4"/><circle cx="11" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="21" cy="21" r="1.6" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.6" fill="currentColor" stroke="none"/><circle cx="21" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="11" cy="21" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  mind:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="16" r="11"/><path d="M16 5v22M5 16h22M8.2 8.2l15.6 15.6M23.8 8.2L8.2 23.8"/></svg>',
   past:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="22" height="20" rx="3"/><path d="M5 13h22M11 4v5M21 4v5"/><path d="M16 17v4l3 2"/></svg>',
   ranks:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 27h12M16 21v6"/><path d="M8 5h16v6a8 8 0 0 1-16 0z"/><path d="M8 8H5a3 3 0 0 0 3 5M24 8h3a3 3 0 0 1-3 5"/></svg>',
   quiz:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="5" width="20" height="23" rx="3"/><path d="M11 12h10M11 17h10M11 22h6"/></svg>'
 };
 /* tile sizes: m = 2×2, w = 4×2, s = 1×1 (the grid is 4 columns; the order fills it with no gaps) */
 const TILE_LAYOUT=[['ripple','m'],['link','m'],['tumble','w'],['forge','m'],['path','s'],['locks','s'],['echo','s'],['mood','s'],
-  ['trail','m'],['?','s'],['past','s'],['ranks','s'],['quiz','s']];
+  ['trail','m'],['?','s'],['mind','s'],['ranks','s'],['quiz','s']];
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 
 function gameTile(g,size,done){
-  const sc=done[g.id];
+  const sc=done[g.id], dv=dayDiff(playDate,g.id);
   const solved=sc!=null;
-  const label=(solved?'Solved':'Play')+' '+g.name+(solved?', score '+sc+'. Tap to play again':'');
+  const label=(solved?'Solved':'Play')+' '+g.name+', '+DIFFS[dv].n+(solved?', score '+sc+'. Tap to play again':'');
   return '<button class="mt '+size+(solved?' done':'')+'" style="--c:'+g.c+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
     '<span class="mtic">'+glyphSVG(g.id)+'</span>'+
-    (size==='w'?'<span class="mtx"><b>'+esc(g.name)+'</b><span>'+esc(g.tag)+' · '+DIFFS[diffLv()].n+'</span></span>':'<span class="mtn">'+esc(g.name)+'</span>')+
+    '<span class="mtd">'+DIFFS[dv].n+'</span>'+
+    (size==='w'?'<span class="mtx"><b>'+esc(g.name)+'</b><span>'+esc(g.tag)+'</span></span>':'<span class="mtn">'+esc(g.name)+'</span>')+
     (solved?'<span class="mtb num">✓ '+sc+'</span>':'')+'</button>';
 }
 function utilTile(k){
-  const T={'?':['Surprise','open','data-g="?"','surprise'],past:['Past days','archive','','past'],ranks:['Ranks','nav','data-v="live"','ranks'],quiz:['Self-check','quiz','','quiz']}[k];
+  const T={'?':['Surprise','open','data-g="?"','surprise'],mind:['Mind map','nav','data-v="mind"','mind'],ranks:['Ranks','nav','data-v="live"','ranks'],quiz:['Self-check','quiz','','quiz']}[k];
   return '<button class="mt s u-'+T[3]+'" data-act="'+T[1]+'" '+T[2]+' aria-label="'+T[0]+'"><span class="mtic">'+TILE_ICONS[T[3]]+'</span><span class="mtn">'+T[0]+'</span></button>';
+}
+/* --- activity calendar: today's date, the month's days shaded by how long you played, tap a day to play it --- */
+let calMonth=null;
+/* 0 = no play; 1 (darkest green, a little play) … 4 (lightest green, a lot of play) */
+function heatLv(d){ const m=dayMinutes(d); return m<=0?0:m<5?1:m<15?2:m<30?3:4; }
+function calendarHTML(){
+  const today=todayStr(); if(!calMonth) calMonth=playDate.slice(0,7);
+  const [y,m]=calMonth.split('-').map(Number), first=new Date(y,m-1,1), nd=new Date(y,m,0).getDate(), lead=(first.getDay()+6)%7;
+  const minMonth=addMonths(today,-12).slice(0,7), canBack=calMonth>minMonth, canFwd=calMonth<today.slice(0,7);
+  const T=parseDay(today), n=Object.keys(dayDone(playDate)).filter(k=>GAMES.some(g=>g.id===k)).length;
+  const quick=[['Yesterday',addDays(today,-1)],['Week ago',addDays(today,-7)],['Month ago',addMonths(today,-1)],['Year ago',addMonths(today,-12)]];
+  let cells=''; for(let i=0;i<lead;i++) cells+='<span></span>';
+  for(let d=1;d<=nd;d++){
+    const ds=calMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, lv=fut?0:heatLv(ds), mins=Math.round(dayMinutes(ds));
+    cells+='<button class="hday h'+lv+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+
+      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+'">'+d+'</button>';
+  }
+  return '<section class="calcard" aria-label="Activity calendar">'+
+    '<div class="calsum">'+
+      '<div class="datebox" aria-label="Today is '+esc(fmtDay(today,{weekday:'long',month:'long',day:'numeric'}))+'"><span>'+T.toLocaleDateString(undefined,{month:'short'})+'</span><b class="num">'+T.getDate()+'</b><span>'+T.toLocaleDateString(undefined,{weekday:'short'})+'</span></div>'+
+      '<div class="calinfo"><div class="eyebrow">'+(isToday()?'Playing today':'Playing a past day')+'</div>'+
+        '<div class="vtitle">'+esc(isToday()?'Today':fmtDay(playDate,{weekday:'short',month:'short',day:'numeric',year:playDate.slice(0,4)!==today.slice(0,4)?'numeric':undefined}))+'</div>'+
+        '<div class="sub">'+n+' of '+GAMES.length+' solved'+(isToday()?'':' that day')+'</div></div>'+
+      (isToday()?'':'<button class="btn sm" data-act="godate" data-d="'+today+'">Today</button>')+
+    '</div>'+
+    '<div class="quickd">'+quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'">'+l+'</button>').join('')+'</div>'+
+    '<div class="calhead"><button class="xbtn" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>‹</button>'+
+      '<b>'+first.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</b>'+
+      '<button class="xbtn" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>›</button></div>'+
+    '<div class="heat">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw">'+x+'</span>').join('')+cells+'</div>'+
+    '<div class="hlegend"><span>Less play</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More play</span></div>'+
+  '</section>';
 }
 function vDaily(){
   freshToday();
-  const done=dayDone(playDate), n=GAMES.filter(g=>done[g.id]!=null).length, today=isToday();
-  const head=today
-    ? '<div class="todaybar"><div><div class="eyebrow">'+esc(fmtDay(playDate))+'</div><div class="vtitle">Today</div></div><div class="dcount num">'+n+'<small>/'+GAMES.length+'</small></div></div>'
-    : '<div class="pastbar"><div><div class="eyebrow">Past puzzles</div><div class="vtitle">'+esc(fmtDay(playDate,{weekday:'long',month:'long',day:'numeric'}))+'</div><div class="sub">'+n+' of '+GAMES.length+' solved that day</div></div>'+
-      '<button class="btn sm" data-act="godate" data-d="'+todayStr()+'">Back to today</button></div>';
-  return head+
-    '<div class="diffbar" role="radiogroup" aria-label="Difficulty">'+DIFFS.map((d,i)=>'<button role="radio" aria-checked="'+(i===diffLv())+'" class="dchip'+(i===diffLv()?' on':'')+'" style="--dc:'+d.c+'" data-act="diff" data-k="'+i+'">'+d.n+'</button>').join('')+'</div>'+
+  const done=dayDone(playDate);
+  return calendarHTML()+
     '<div class="metro">'+TILE_LAYOUT.map(([k,sz])=>{ const g=GAMES.find(x=>x.id===k); return g?gameTile(g,sz,done):utilTile(k); }).join('')+'</div>'+
-    '<p class="muted small" style="text-align:center;margin-top:14px">Solved tiles turn grey for the day · '+DIFFS[diffLv()].n+(DIFFS[diffLv()].gold>1?' pays '+DIFFS[diffLv()].gold+'× gold':'')+'</p>';
-}
-
-/* --- archive: pick any earlier day --- */
-let archMonth=null;
-function openArchive(){ if(!archMonth) archMonth=playDate.slice(0,7); drawArchive(); }
-function drawArchive(){
-  const today=todayStr(), [y,m]=archMonth.split('-').map(Number);
-  const first=new Date(y,m-1,1), days=new Date(y,m,0).getDate(), lead=(first.getDay()+6)%7; /* weeks start on Monday */
-  const minMonth=addMonths(today,-12).slice(0,7), canBack=archMonth>minMonth, canFwd=archMonth<today.slice(0,7);
-  const quick=[['Yesterday',addDays(today,-1)],['A week ago',addDays(today,-7)],['A month ago',addMonths(today,-1)]];
-  let cells=''; for(let i=0;i<lead;i++) cells+='<span></span>';
-  for(let d=1;d<=days;d++){
-    const ds=archMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, k=Object.keys(dayDone(ds)).length;
-    cells+='<button class="calday'+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+
-      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(k?', '+k+' solved':'')+'"><span>'+d+'</span>'+
-      (k?'<i style="--p:'+(k/GAMES.length*100).toFixed(0)+'%"></i>':'')+'</button>';
-  }
-  openSheet(sheetHead('Past puzzles')+
-    '<p class="muted small" style="margin:-4px 0 12px">Every day has its own set of puzzles. Pick a day to play it.</p>'+
-    '<div class="quickd">'+quick.map(([l,d])=>'<button class="btn" data-act="godate" data-d="'+d+'"><b>'+l+'</b><span class="muted small">'+esc(fmtDay(d,{month:'short',day:'numeric'}))+'</span></button>').join('')+'</div>'+
-    '<div class="calhead"><button class="xbtn" data-act="archm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>‹</button>'+
-      '<b>'+first.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</b>'+
-      '<button class="xbtn" data-act="archm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>›</button></div>'+
-    '<div class="cal">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw">'+x+'</span>').join('')+cells+'</div>'+
-    '<p class="muted small" style="margin-top:10px">The bar under a day shows how many of its puzzles you solved.</p>');
+    '<p class="muted small" style="text-align:center;margin-top:14px">Each game gets a random difficulty every day — harder ones pay more gold. Solved tiles turn grey for the day.</p>';
 }
 function goDate(d){
   const today=todayStr(); if(d>today) d=today;
-  playDate=d; archMonth=d.slice(0,7); closeSheet(); if(cur!=='daily') setView('daily'); else renderView(); window.scrollTo(0,0);
+  playDate=d; calMonth=d.slice(0,7); if(cur!=='daily') setView('daily'); else renderView();
 }
