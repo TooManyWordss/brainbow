@@ -18,9 +18,11 @@ const ACTIONS={
   quiz:()=>openQuiz(),
   qans:d=>{ qa[qi]=Number(d.k); qi++; drawQuiz(); },
   flag:d=>{ S.flag=d.k; S.updated=Date.now(); save(); syncUp(); renderView(); },
-  buyface:d=>tryBuy('f',d.k,Number(d.p)),
-  buyacc:d=>tryBuy('a',d.k,Number(d.p)),
-  buybg:d=>tryBuy('b',d.k,BG_PRICE)
+  avtab:d=>{ avTab=d.k; refreshAv(); },
+  avset:d=>avSet(d.f,d.v),
+  avbuy:()=>avBuy(),
+  avundo:()=>{ avDraft=Object.assign({},S.avatar); refreshAv(); },
+  avrand:()=>avRandom()
 };
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return;

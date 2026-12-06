@@ -16,7 +16,7 @@ function openPaywall(){
     '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:12px" data-act="closesheet" aria-label="Close">✕</button></div>'+
     '<p class="muted" style="margin-top:4px">For players who want the whole spectrum.</p>'+
     '<ul class="perks">'+
-      '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.unlock+'</span><span><b>Every face, accessory and background</b><span class="muted small">Dress your avatar without spending gold.</span></span></li>'+
+      '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.unlock+'</span><span><b>Every hairstyle, hat, glasses and backdrop</b><span class="muted small">Dress your 3D avatar without spending gold.</span></span></li>'+
       '<li><span class="pi" style="--c:var(--w3)">'+PERK_ICONS.gold+'</span><span><b>Double gold</b><span class="muted small">2× gold from every puzzle you solve.</span></span></li>'+
       '<li><span class="pi" style="--c:var(--w6)">'+PERK_ICONS.ring+'</span><span><b>Spectrum ring</b><span class="muted small">A rainbow ring around your avatar on the leaderboard.</span></span></li>'+
     '</ul>'+

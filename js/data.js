@@ -32,8 +32,38 @@ const GAMES = [
   {id:'trail', c:'#E03131',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic'}
 ];
 const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4E0','#D7D7CF'];
-const FACES = [['🙂',0],['😎',40],['🤓',40],['😜',60],['🤠',80],['🥸',90],['👽',120],['🤖',120],['🐼',150],['🦊',180]];
-const ACCS  = [['—',0],['🌸',60],['🎩',50],['🎓',70],['🎧',80],['⚡',90],['🍒',110],['👑',200]];
+/* ---------- 3D avatar options ----------
+   Looks (skin, face, eyes, nose, mouth, colors) are free. Some hair, hats, glasses and earrings cost gold.
+   [id, label, price] */
+const AVD = {
+  skin:  ['#FCE6D4','#F7D3B8','#EFC09C','#E2A67E','#CC8B60','#AE6F47','#8D5534','#6E3F24','#512C18','#3B2012'],
+  shape: [['round','Round'],['oval','Oval'],['long','Long'],['square','Square'],['heart','Heart'],['wide','Wide']],
+  cheeks:[['none','None'],['blush','Blush'],['freckles','Freckles'],['both','Both']],
+  eyes:  [['round','Round'],['almond','Almond'],['wide','Wide'],['sleepy','Sleepy'],['happy','Happy'],['lashes','Lashes'],['wink','Wink']],
+  eyeC:  ['#4A2C1B','#6E4527','#8C6A38','#4E7A3A','#3B6FA8','#7C8E9C','#B8862C','#6B4C9E'],
+  brows: [['soft','Soft'],['straight','Straight'],['arched','Arched'],['thick','Thick'],['thin','Thin'],['angled','Angled']],
+  nose:  [['button','Button'],['round','Round'],['long','Long'],['pointed','Pointed'],['wide','Wide'],['snub','Snub']],
+  mouth: [['smile','Smile'],['grin','Grin'],['calm','Calm'],['open','Open'],['smirk','Smirk'],['tongue','Tongue']],
+  facial:[['none','None'],['stubble','Stubble'],['mustache','Mustache'],['goatee','Goatee'],['beard','Beard']],
+  hair:  [['none','Bald',0],['buzz','Buzz',0],['short','Short',0],['bob','Bob',0],['quiff','Quiff',30],['long','Long',30],['ponytail','Ponytail',40],
+          ['bun','Bun',40],['curly','Curly',40],['puffs','Puffs',50],['afro','Afro',50],['spiky','Spiky',60],['mohawk','Mohawk',70]],
+  hairC: ['#1D1714','#3B2519','#6A4328','#8E3B1F','#D6A35A','#EBDDB6','#9B9B9B','#C93A2C','#E78DB6','#3F6FD8','#2E9E6A','#7B4BC4'],
+  hat:   [['none','None',0],['cap','Cap',50],['beanie','Beanie',50],['party','Party hat',60],['flower','Flower',60],['grad','Grad cap',70],
+          ['tophat','Top hat',80],['headphones','Headphones',80],['horns','Horns',120],['halo','Halo',150],['crown','Crown',200]],
+  glasses:[['none','None',0],['round','Round',40],['square','Square',40],['sun','Shades',70],['star','Star',90],['visor','Visor',110]],
+  ears:  [['none','None',0],['studs','Studs',40],['hoops','Hoops',60]],
+  gearC: ['#E03131','#F08C00','#2F9E44','#1C7ED6','#7048E8','#D6336C','#212529','#F1F3F5'],
+  shirt: ['#127A73','#1C7ED6','#7048E8','#C2255C','#E8590C','#F0B429','#2F9E44','#343A40','#ADB5BD','#F8F9FA']
+};
+const AV_DEFAULT = ()=>({v:2,skin:2,shape:'round',cheeks:'none',eyes:'round',eyeC:1,brows:'soft',nose:'button',mouth:'smile',facial:'none',
+  hair:'short',hairC:1,hat:'none',glasses:'none',ears:'none',gearC:3,shirt:0,bg:0});
+/* saves from before the 3D avatars had an emoji face and an emoji accessory */
+const OLD_ACC = {'🎩':'tophat','🎓':'grad','🎧':'headphones','👑':'crown','🌸':'flower'};
+function migrateAvatar(a){
+  if(a && a.v===2) return Object.assign(AV_DEFAULT(),a);
+  const n=AV_DEFAULT(); if(a){ if(a.bg!=null) n.bg=a.bg; if(OLD_ACC[a.acc]) n.hat=OLD_ACC[a.acc]; if(a.face==='😎') n.glasses='sun'; if(a.face==='🤓') n.glasses='round'; }
+  return n;
+}
 const BG_PRICE = 30;
 const GOLD_PACKS = [
   {gold:150,  price:'₱59'},

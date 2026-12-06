@@ -4,8 +4,8 @@ let DBNS=null, UNS=null, UID=null, syncBlocked=false, lbUnsub=null, lbRows=null,
 function playerDoc(){ return {name:S.name,flag:S.flag,avatar:S.avatar,premium:!!S.premium,coins:S.coins,owned:S.owned,
   points:S.points,best:S.best,iq:S.iq,solved:S.solved,streakN:S.streakN,streakLast:S.streakLast,updated:S.updated}; }
 function adoptRemote(r){ ['name','flag','premium','coins','points','iq','solved','streakN','streakLast','updated'].forEach(k=>{ if(r[k]!=null) S[k]=r[k]; });
-  if(r.avatar) S.avatar=Object.assign({bg:0,face:'🙂',acc:'—'},r.avatar);
-  if(r.owned) S.owned=Object.assign({f:['🙂'],a:['—'],b:[0]},r.owned);
+  if(r.avatar) S.avatar=migrateAvatar(r.avatar);
+  if(r.owned) S.owned=Object.assign({f:[],a:[],b:[0],i:[]},r.owned);
   if(r.best) S.best=r.best; }
 let syncT=null;
 function syncUp(){ if(!DBNS||!UID||syncBlocked) return; clearTimeout(syncT);

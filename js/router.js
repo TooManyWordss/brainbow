@@ -28,4 +28,5 @@ function renderView(){
   else el.innerHTML=vProfile();
   if(cur==='profile') wireProfile();
   renderHeader();
+  AV3D.hydrate();
 }
