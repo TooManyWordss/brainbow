@@ -38,6 +38,7 @@ const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4
 const AVD = {
   skin:  ['#FCE6D4','#F7D3B8','#EFC09C','#E2A67E','#CC8B60','#AE6F47','#8D5534','#6E3F24','#512C18','#3B2012'],
   shape: [['round','Round'],['oval','Oval'],['long','Long'],['square','Square'],['heart','Heart'],['wide','Wide']],
+  jaw:   [['soft','Soft'],['defined','Defined'],['strong','Strong']],
   cheeks:[['none','None'],['blush','Blush'],['freckles','Freckles'],['both','Both']],
   eyes:  [['round','Round'],['almond','Almond'],['wide','Wide'],['sleepy','Sleepy'],['happy','Happy'],['lashes','Lashes'],['wink','Wink']],
   eyeC:  ['#4A2C1B','#6E4527','#8C6A38','#4E7A3A','#3B6FA8','#7C8E9C','#B8862C','#6B4C9E'],
@@ -55,7 +56,7 @@ const AVD = {
   gearC: ['#E03131','#F08C00','#2F9E44','#1C7ED6','#7048E8','#D6336C','#212529','#F1F3F5'],
   shirt: ['#127A73','#1C7ED6','#7048E8','#C2255C','#E8590C','#F0B429','#2F9E44','#343A40','#ADB5BD','#F8F9FA']
 };
-const AV_DEFAULT = ()=>({v:2,skin:2,shape:'round',cheeks:'none',eyes:'round',eyeC:1,brows:'soft',nose:'button',mouth:'smile',facial:'none',
+const AV_DEFAULT = ()=>({v:2,skin:2,shape:'round',jaw:'defined',cheeks:'none',eyes:'round',eyeC:1,brows:'soft',nose:'button',mouth:'smile',facial:'none',
   hair:'short',hairC:1,hat:'none',glasses:'none',ears:'none',gearC:3,shirt:0,bg:0});
 /* saves from before the 3D avatars had an emoji face and an emoji accessory */
 const OLD_ACC = {'🎩':'tophat','🎓':'grad','🎧':'headphones','👑':'crown','🌸':'flower'};

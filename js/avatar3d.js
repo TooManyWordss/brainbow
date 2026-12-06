@@ -8,7 +8,7 @@ const AV3D=(()=>{
   const T=window.THREE;
   let ok=false; try{ ok=!!(T && document.createElement('canvas').getContext('webgl')); }catch(e){}
   const key=(av,fr)=>(fr||'icon')+'|'+AVKEYS.map(k=>av[k]).join(',');
-  const AVKEYS=['skin','shape','cheeks','eyes','eyeC','brows','nose','mouth','facial','hair','hairC','hat','glasses','ears','gearC','shirt'];
+  const AVKEYS=['skin','shape','jaw','cheeks','eyes','eyeC','brows','nose','mouth','facial','hair','hairC','hat','glasses','ears','gearC','shirt'];
   if(!ok) return {ok:false,key,hydrate(){},viewer:{mount(){},set(){}}};
 
   /* ----- materials & shared shapes ----- */
@@ -31,12 +31,19 @@ const AV3D=(()=>{
 
   /* ----- head shapes: a sphere sculpted into a cartoon head (big forehead, full cheeks, soft narrow chin) ----- */
   const HS={round:[1,1,.98],oval:[.94,1.07,.97],long:[.88,1.12,.95],square:[1.02,1,1],heart:[1.03,1.04,.97],wide:[1.08,.95,1]};
-  function headGeo(shape){ return geo('head2'+shape,()=>{
+  function headGeo(shape,jawSt){ const J={soft:0,defined:.12,strong:.19}[jawSt]; return geo('head3'+shape+jawSt,()=>{
     const g=new T.SphereGeometry(1,80,60), p=g.attributes.position, s=HS[shape]||HS.round;
     for(let i=0;i<p.count;i++){
       let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
       if(shape==='square'){ const n=Math.pow(Math.pow(Math.abs(x),4)+Math.pow(Math.abs(y),4)+Math.pow(Math.abs(z),4),.25); const k=.6+.4/n; x*=k*.94; y*=k*.94; z*=k*.94; }
       const lo=Math.max(0,-y), hi=Math.max(0,y);
+      /* jawline: corners pushed out just below the cheeks, a crisper taper to the chin, a firm chin and a flatter underside */
+      if(J){ const ax=Math.min(1,Math.abs(x)/.75), back=z>-.35?1:Math.max(0,1+(z+.35)*2.5);
+        const corner=Math.exp(-Math.pow((y+.6)/.15,2))*Math.pow(ax,1.5)*back;
+        x*=1+J*corner;
+        const below=Math.max(0,Math.min(1,(-y-.64)/.34)); x*=1-J*1.1*below*ax;
+        z+=J*.35*Math.exp(-Math.pow((y+.86)/.13,2))*Math.exp(-Math.pow(x/.3,2))*Math.max(0,z);
+        if(y<-.62&&z>-.4) y=-.62+(y+.62)*(1-J*.9); }
       /* soft jaw: narrows toward the chin; heart faces narrow more */
       const jaw=(shape==='heart'?.3:shape==='square'?.08:.17)*Math.pow(lo,1.6);
       x*=1-jaw; z*=1-.1*Math.pow(lo,1.4);
@@ -272,7 +279,7 @@ const AV3D=(()=>{
   function build(av){
     av=migrateAvatar(av);
     const grp=new T.Group(), skinHex=AVD.skin[av.skin]||AVD.skin[2], skin=mat(skinHex,{roughness:.52,emissive:col(shade(skinHex,.55)),emissiveIntensity:.22});
-    const head=new T.Mesh(headGeo(av.shape),skin); grp.add(head); head.updateMatrixWorld(true);
+    const head=new T.Mesh(headGeo(av.shape,av.jaw),skin); grp.add(head); head.updateMatrixWorld(true);
     /* neck + shoulders */
     grp.add(mesh(cyl(.3,.36,.55,28),mat(shade(skinHex,.9),{roughness:.6,emissive:col(shade(skinHex,.5)),emissiveIntensity:.15}),0,-1.08,-.1));
     const shirt=mat(AVD.shirt[av.shirt]||AVD.shirt[0],{roughness:.8});

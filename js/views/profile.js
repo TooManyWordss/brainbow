@@ -11,7 +11,7 @@ const AV_TABS=[['skin','Skin'],['face','Face'],['eyes','Eyes'],['nose','Nose'],[
 /* [field, heading, thumbnail framing] — fields with color lists show swatches instead of thumbnails */
 const AV_SECT={
   skin:[['skin','Skin tone']],
-  face:[['shape','Face shape','face'],['cheeks','Cheeks','face']],
+  face:[['shape','Face shape','face'],['jaw','Jaw','face'],['cheeks','Cheeks','face']],
   eyes:[['eyes','Eyes','eyes'],['eyeC','Eye color'],['brows','Eyebrows','eyes']],
   nose:[['nose','Nose','face']],
   mouth:[['mouth','Mouth','mouth'],['facial','Facial hair','mouth']],
