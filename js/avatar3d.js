@@ -16,7 +16,8 @@ const AV3D=(()=>{
   const MC={};
   function mat(hex,o){ const k=hex+'|'+JSON.stringify(o||{});
     return MC[k]||(MC[k]=new T.MeshStandardMaterial(Object.assign({color:col(hex),roughness:.62,metalness:0},o||{}))); }
-  const shade=(hex,f)=>'#'+new T.Color(hex).multiplyScalar(f).getHexString();
+  /* darker (f<1) or lighter (f>1, mixed toward white) version of a color */
+  const shade=(hex,f)=>'#'+(f>1?new T.Color(hex).lerp(new T.Color('#ffffff'),f-1):new T.Color(hex).multiplyScalar(f)).getHexString();
   const SPH=new T.SphereGeometry(1,32,24);
   const GC={};
   const geo=(k,make)=>GC[k]||(GC[k]=make());
@@ -28,16 +29,23 @@ const AV3D=(()=>{
   const cyl=(rt,rb,h,s,open,ts,tl)=>geo('cyl'+[rt,rb,h,s,open,ts,tl],()=>new T.CylinderGeometry(rt,rb,h,s||32,1,!!open,ts||0,tl||Math.PI*2));
   const cone=(r,h,s)=>geo('cone'+[r,h,s],()=>new T.ConeGeometry(r,h,s||20));
 
-  /* ----- head shapes: a sphere pushed into shape ----- */
-  const HS={round:[1,1,.98],oval:[.94,1.08,.97],long:[.88,1.14,.95],square:[1.02,1,1],heart:[1.03,1.05,.97],wide:[1.1,.94,1]};
-  function headGeo(shape){ return geo('head'+shape,()=>{
-    const g=new T.SphereGeometry(1,72,54), p=g.attributes.position, s=HS[shape]||HS.round;
+  /* ----- head shapes: a sphere sculpted into a cartoon head (big forehead, full cheeks, soft narrow chin) ----- */
+  const HS={round:[1,1,.98],oval:[.94,1.07,.97],long:[.88,1.12,.95],square:[1.02,1,1],heart:[1.03,1.04,.97],wide:[1.08,.95,1]};
+  function headGeo(shape){ return geo('head2'+shape,()=>{
+    const g=new T.SphereGeometry(1,80,60), p=g.attributes.position, s=HS[shape]||HS.round;
     for(let i=0;i<p.count;i++){
       let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-      if(shape==='square'){ const n=Math.pow(Math.pow(Math.abs(x),4)+Math.pow(Math.abs(y),4)+Math.pow(Math.abs(z),4),.25); const k=.55+.45/n; x*=k*.93; y*=k*.93; z*=k*.93; }
-      if(shape==='heart'){ const lo=Math.max(0,-y); x*=1-.24*lo+.04*Math.max(0,y); z*=1-.08*lo; }
-      const lo=Math.max(0,-y); z*=1-.06*lo; /* gentle chin */
-      p.setXYZ(i,x*s[0],y*s[1],z*s[2]);
+      if(shape==='square'){ const n=Math.pow(Math.pow(Math.abs(x),4)+Math.pow(Math.abs(y),4)+Math.pow(Math.abs(z),4),.25); const k=.6+.4/n; x*=k*.94; y*=k*.94; z*=k*.94; }
+      const lo=Math.max(0,-y), hi=Math.max(0,y);
+      /* soft jaw: narrows toward the chin; heart faces narrow more */
+      const jaw=(shape==='heart'?.3:shape==='square'?.08:.17)*Math.pow(lo,1.6);
+      x*=1-jaw; z*=1-.1*Math.pow(lo,1.4);
+      /* full cheeks just below the eyes */
+      const ch=Math.exp(-Math.pow((y+.22)/.24,2))*Math.max(0,z); x*=1+.07*ch; z*=1+.05*ch;
+      /* roomy forehead, flatter face front */
+      x*=1+.03*hi; y*=1+.04*hi;
+      if(z>.55) z=.55+(z-.55)*.8;
+      p.setXYZ(i,x*s[0],y*s[1]*1.04,z*s[2]);
     }
     g.computeVertexNormals(); return g; }); }
   /* a point on the head's surface (and its normal), found by casting a ray at it */
@@ -54,110 +62,139 @@ const AV3D=(()=>{
     obj.position.copy(s.p).addScaledVector(n,out||0);
     obj.lookAt(obj.position.clone().add(n)); parent.add(obj); return obj;
   }
-
-  /* ----- face features (each built facing +z, centered on 0) ----- */
-  const DARK='#2A1B17', LIP='#8E3A3F', MOUTHIN='#4A1A1E';
-  function eyeOpen(av,big,squash){
-    const g=new T.Group(), r=big?.235:.195;
-    g.add(sph(mat('#FFFFFF',{roughness:.25}),0,0,0,r,r*squash,r*.55));
-    g.add(sph(mat(AVD.eyeC[av.eyeC]||AVD.eyeC[0],{roughness:.3}),0,-.005,r*.4,r*.62,r*.62*Math.min(1,squash+.15),r*.3));
-    g.add(sph(mat('#0E0B0A',{roughness:.2}),0,-.005,r*.55,r*.32,r*.32*Math.min(1,squash+.15),r*.2));
-    g.add(sph(mat('#FFFFFF',{emissive:col('#FFFFFF'),emissiveIntensity:.6}),r*.22,r*.22*squash,r*.66,r*.13));
+  /* wrap a flat face part around the head's curve (z drops off to the sides) */
+  function bend(g,k){ const p=g.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i); p.setZ(i,p.getZ(i)-x*x*(k||.55)); } g.computeVertexNormals(); return g; }
+  /* a tapered stroke (brows, closed lips) made of overlapping soft blobs along a curve */
+  function stroke(m,pts,r0,r1,flat){
+    const c=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],p[2]||0))), g=new T.Group(), n=44;
+    for(let i=0;i<=n;i++){ const t=i/n, p=c.getPoint(t), r=r0+(r1-r0)*t, w=r*(1-.55*Math.pow(Math.abs(t-.4)*1.6,2));
+      g.add(sph(m,p.x,p.y,p.z,Math.max(.01,w*1.3),Math.max(.008,w),Math.max(.008,w*(flat||.7)))); }
     return g;
   }
-  function eyeArc(r){ const g=new T.Group(), m=new T.Mesh(torus(r||.13,.032,Math.PI,8,20),mat(DARK)); g.add(m); return g; }
+
+  /* ----- face features (each built facing +z, centered on 0) ----- */
+  const DARK='#2B1A16', LIP='#B5525A', MOUTHIN='#5A1C24';
+  function eyeball(av,skin,o){
+    const g=new T.Group(), r=o.r, ic=AVD.eyeC[av.eyeC]||AVD.eyeC[0];
+    g.add(sph(mat('#FBFBF8',{roughness:.18}),0,0,0,r,r,r*.8));
+    /* iris: darker rim + lighter middle, pupil, two catch-lights */
+    g.add(sph(mat(shade(ic,.62),{roughness:.15}),o.lx||0,-.008,r*.5,r*.68,r*.68,r*.36));
+    g.add(sph(mat(shade(ic,1.18),{roughness:.15}),o.lx||0,-.012,r*.6,r*.52,r*.52,r*.3));
+    g.add(sph(mat('#0B0908',{roughness:.12}),o.lx||0,-.01,r*.7,r*.3,r*.3,r*.22));
+    const hl=mat('#FFFFFF',{emissive:col('#FFFFFF'),emissiveIntensity:.9});
+    g.add(sph(hl,(o.lx||0)+r*.24,r*.24,r*.85,r*.15)); g.add(sph(hl,(o.lx||0)-r*.2,-r*.22,r*.84,r*.06));
+    /* upper lid in skin color with a dark lash line along its rim; both tilt down by the same angle */
+    const lg=new T.Group(); const lid=new T.Mesh(cap(1,Math.PI/2),skin); lid.scale.set(r*1.07,r*1.07,r*.9); lg.add(lid); g.add(lg);
+    const line=new T.Mesh(torus(1,.11,Math.PI,8,32),mat(DARK,{roughness:.5})); line.rotation.x=Math.PI/2; line.scale.set(r*1.08,r*.92,r*1.08);
+    const lineG=new T.Group(); lineG.add(line); g.add(lineG);
+    return {g,lg,lineG};
+  }
   function eyes(av,grp,head,skin){
     [-1,1].forEach(side=>{
-      let e, st=av.eyes;
-      if(st==='wink'&&side>0) st='happy';
-      if(st==='happy'||(st==='wink'&&side>0)) e=eyeArc();
-      else if(st==='almond') e=eyeOpen(av,false,.68);
-      else if(st==='wide') e=eyeOpen(av,true,1);
-      else e=eyeOpen(av,false,1);
-      if(st==='sleepy'){ const lid=new T.Mesh(cap(1,Math.PI/2),skin); lid.scale.set(.21,.21,.13); lid.rotation.x=.55; e.add(lid);
-        const line=new T.Mesh(torus(.15,.014,Math.PI,6,16),mat(DARK)); line.rotation.z=Math.PI; line.position.set(0,-.005,.07); line.scale.set(1,.25,1); e.add(line); }
-      if(st==='lashes'){ for(let i=0;i<3;i++){ const l=sph(mat(DARK),side*(.1+i*.035),.13-i*.03,.03,.045,.016,.02); l.rotation.z=side*(.5+i*.35); e.add(l); } }
-      stick(grp,e,head,side*.34,.08,-.02,true);
+      let st=av.eyes; if(st==='wink'&&side>0) st='happy';
+      let e;
+      if(st==='happy'){ e=new T.Group(); const a=new T.Mesh(bend(new T.TorusGeometry(.17,.038,10,24,Math.PI),.3),mat(DARK)); a.position.y=-.06; e.add(a); }
+      else {
+        const o={r:st==='wide'?.27:.245,lid:{round:.27,almond:.33,wide:.16,sleepy:.56,lashes:.3}[st]||.28};
+        const E=eyeball(av,skin,o); e=E.g;
+        /* lid rim height: rotate lid + lash line about the eye's x axis */
+        const tilt=Math.asin(2*o.lid-1); E.lg.rotation.x=tilt; E.lineG.rotation.x=tilt;
+        if(st==='almond') e.scale.set(1.1,.84,1);
+        if(st==='lashes') for(let i=0;i<3;i++){ const l=sph(mat(DARK),side*(.17+i*.05),.13+(i===2?-.02:.03)-i*.04,.09,.065,.018,.022); l.rotation.z=side*(.35+i*.4); e.add(l); }
+      }
+      stick(grp,e,head,side*.32,.0,-.09,true);
     });
   }
   function brows(av,grp,head){
-    const m=mat(shade(AVD.hairC[av.hairC]||'#3B2519',.85),{roughness:.9});
+    const m=mat(shade(AVD.hairC[av.hairC]||'#3B2519',.8),{roughness:.85});
+    const P={soft:[[-.15,-.01],[0,.03],[.15,0]],straight:[[-.16,0],[0,.01],[.16,0]],arched:[[-.15,-.04],[-.02,.05],[.15,-.02]],
+      thick:[[-.16,-.01],[0,.025],[.16,0]],thin:[[-.14,-.01],[0,.03],[.14,-.005]],angled:[[-.15,-.05],[0,.0],[.15,.05]]}[av.brows]||[[-.15,0],[0,.03],[.15,0]];
+    const R={soft:.034,straight:.03,arched:.032,thick:.052,thin:.019,angled:.034}[av.brows]||.032;
     [-1,1].forEach(side=>{
-      let b;
-      if(av.brows==='arched'){ b=new T.Group(); const t=new T.Mesh(torus(.16,.026,Math.PI*.6,8,16),m); t.rotation.z=Math.PI*.2; t.position.y=-.12; b.add(t); }
-      else { b=new T.Group(); const sx={soft:.14,straight:.16,thick:.16,thin:.14,angled:.15}[av.brows]||.14, sy={soft:.032,straight:.028,thick:.055,thin:.017,angled:.032}[av.brows]||.03;
-        const e=sph(m,0,0,0,sx,sy,.05); e.rotation.z={soft:-side*.1,straight:0,thick:-side*.05,thin:-side*.12,angled:side*.32}[av.brows]||0; b.add(e); }
-      stick(grp,b,head,side*.34,.34,.01,true);
+      const pts=P.map(([x,y])=>[side*x,y+(x*side>0?0:0),-(x*x)*.6]);
+      if(side<0) pts.reverse();
+      /* inner end (toward the nose) is thicker, the outer end tapers */
+      const b=stroke(m,side>0?pts:pts.slice().reverse(),R,R*.45,.6);
+      if(side<0) b.scale.x=1;
+      b.scale.setScalar(1.15); stick(grp,b,head,side*.33,.37,.005,true);
     });
   }
   function nose(av,grp,head,skin){
     const m=skin, n=new T.Group();
     switch(av.nose){
-      case 'round': n.add(sph(m,0,0,.02,.13,.12,.1)); break;
-      case 'long': { const e=sph(m,0,.04,.02,.085,.19,.11); e.rotation.x=-.25; n.add(e); break; }
-      case 'pointed': { const c=new T.Mesh(cone(.085,.24),m); c.rotation.x=Math.PI/2; c.position.z=.08; n.add(c); n.add(sph(m,0,.05,0,.07,.13,.06)); break; }
-      case 'wide': n.add(sph(m,0,0,.01,.16,.095,.09)); n.add(sph(m,-.1,-.02,0,.06)); n.add(sph(m,.1,-.02,0,.06)); break;
-      case 'snub': { const e=sph(m,0,0,.03,.09,.08,.1); e.rotation.x=.5; n.add(e); break; }
-      default: n.add(sph(m,0,0,.02,.085)); /* button */
+      case 'round': n.add(sph(m,0,0,.02,.11,.095,.09)); break;
+      case 'long': { const e=sph(m,0,.05,.0,.065,.17,.09); e.rotation.x=-.2; n.add(e); n.add(sph(m,0,-.06,.03,.075,.06,.07)); break; }
+      case 'pointed': { const c=new T.Mesh(cone(.07,.2,24),m); c.rotation.x=Math.PI/2; c.position.set(0,-.02,.07); n.add(c); n.add(sph(m,0,.04,0,.06,.12,.06)); break; }
+      case 'wide': n.add(sph(m,0,-.01,.01,.085,.07,.08)); n.add(sph(m,-.075,-.035,-.01,.055,.045,.05)); n.add(sph(m,.075,-.035,-.01,.055,.045,.05)); break;
+      case 'snub': { const e=sph(m,0,0,.03,.075,.065,.08); e.rotation.x=.55; n.add(e); break; }
+      default: n.add(sph(m,0,0,.015,.07,.06,.065)); /* button */
     }
-    n.add(sph(mat('#3A2420'),-.04,-.07,.05,.018,.012,.01)); n.add(sph(mat('#3A2420'),.04,-.07,.05,.018,.012,.01));
-    stick(grp,n,head,0,-.1,-.02,true);
+    stick(grp,n,head,0,-.2,-.03,true);
   }
+  /* open smile: a crescent of dark mouth with a band of teeth along the top */
+  function crescent(w,top,bot,lift){ const s=new T.Shape(); s.moveTo(-w,lift||0); s.quadraticCurveTo(0,-top*2+(lift||0),w,lift||0); s.quadraticCurveTo(0,-bot*2,-w,lift||0); return s; }
+  function flatShape(k,shape,d){ return geo(k,()=>bend(new T.ExtrudeGeometry(shape,{depth:d||.02,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:3,curveSegments:24}),.55)); }
   function mouth(av,grp,head){
-    const g=new T.Group(), lip=mat(LIP,{roughness:.45}), inside=mat(MOUTHIN,{roughness:.5}), teeth=mat('#FFFFFF',{roughness:.3});
+    const g=new T.Group(), lip=mat(LIP,{roughness:.4}), inside=mat(MOUTHIN,{roughness:.55}), teeth=mat('#FFFFFF',{roughness:.25}), tongue=mat('#E0707E',{roughness:.45});
+    const openMouth=(w,top,bot,withTongue)=>{
+      g.add(new T.Mesh(flatShape('m'+[w,top,bot],crescent(w,top,bot)),inside));
+      const tb=Math.min(bot*.45,.05);
+      const tm=new T.Mesh(flatShape('t'+[w,top,tb],crescent(w*.9,top,top+tb,-.004)),teeth); tm.position.z=.012; tm.scale.set(.98,1,1); g.add(tm);
+      if(withTongue){ const tg=sph(tongue,0,-bot*1.35,.02,w*.42,bot*.45,.04); g.add(tg); }
+    };
     switch(av.mouth){
-      case 'grin': case 'tongue': {
-        const half=new T.Mesh(geo('halfdisc',()=>new T.SphereGeometry(1,32,16,0,Math.PI*2,Math.PI/2,Math.PI/2)),inside); half.scale.set(.2,.15,.06); g.add(half);
-        g.add(sph(teeth,0,-.025,.03,.17,.035,.02));
-        if(av.mouth==='tongue') g.add(sph(mat('#E36B7A',{roughness:.4}),0,-.11,.035,.08,.05,.03));
-        break; }
-      case 'calm': g.add(sph(lip,0,0,0,.11,.022,.03)); break;
-      case 'open': { const t=new T.Mesh(torus(.065,.03,Math.PI*2,10,24),lip); t.scale.set(1,1.15,1); g.add(t); g.add(sph(inside,0,0,-.01,.07,.08,.03)); break; }
-      case 'smirk': { const t=new T.Mesh(torus(.13,.024,Math.PI*.7,8,20),lip); t.rotation.z=Math.PI*1.18; t.position.set(.03,.09,0); g.add(t); break; }
-      default: { const t=new T.Mesh(torus(.14,.026,Math.PI,8,24),lip); t.rotation.z=Math.PI; t.position.y=.09; g.add(t); } /* smile */
+      case 'grin': openMouth(.28,.045,.17,true); break;
+      case 'tongue': { openMouth(.21,.035,.13,false); const tg=sph(tongue,0,-.2,.05,.085,.1,.05); g.add(tg); break; }
+      case 'calm': g.add(stroke(lip,[[-.13,.005,-.009],[0,-.012,0],[.13,.005,-.009]],.028,.028,.6)); break;
+      case 'open': { g.add(sph(inside,0,-.03,0,.085,.1,.03)); const t=new T.Mesh(torus(.085,.026,Math.PI*2,10,28),lip); t.scale.set(1,1.18,.7); t.position.y=-.03; g.add(t); break; }
+      case 'smirk': g.add(stroke(lip,[[-.12,-.005,-.008],[0,-.02,0],[.1,.01,-.006],[.15,.04,-.012]],.027,.022,.6)); break;
+      default: openMouth(.24,.035,.12,false); /* smile */
     }
-    stick(grp,g,head,0,-.42,-.005,true);
+    stick(grp,g,head,0,-.47,-.01,true);
   }
   function cheeks(av,grp,head){
-    if(av.cheeks==='blush'||av.cheeks==='both') [-1,1].forEach(s=>{ const b=sph(mat('#F07C8C',{transparent:true,opacity:.42,roughness:.8,depthWrite:false}),0,0,0,.14,.085,.03); stick(grp,b,head,s*.5,-.2,-.01); });
-    if(av.cheeks==='freckles'||av.cheeks==='both') [-1,1].forEach(s=>{ [[0,0],[.07,.05],[-.06,.04],[.05,-.05],[-.03,-.06]].forEach(([dx,dy])=>{
-      const f=sph(mat('#8A5536',{roughness:.9}),0,0,0,.018,.018,.008); stick(grp,f,head,s*(.48+dx),-.12+dy,0); }); });
+    const k=av.cheeks==='blush'||av.cheeks==='both'?.42:.16;  /* everyone gets a hint of warmth */
+    [-1,1].forEach(s=>{ const b=sph(mat('#EE7685',{transparent:true,opacity:k,roughness:.8,depthWrite:false}),0,0,0,.15,.09,.03); stick(grp,b,head,s*.52,-.26,-.012); });
+    if(av.cheeks==='freckles'||av.cheeks==='both') [-1,1].forEach(s=>{ [[0,0],[.07,.05],[-.06,.04],[.05,-.05],[-.03,-.06],[.1,-.01]].forEach(([dx,dy])=>{
+      const f=sph(mat('#8A5536',{roughness:.9}),0,0,0,.016,.016,.008); stick(grp,f,head,s*(.5+dx),-.1+dy,0); }); });
   }
   function facial(av,grp,head){
-    const m=mat(AVD.hairC[av.hairC]||'#3B2519',{roughness:.95});
-    if(av.facial==='mustache'){ const g=new T.Group(); [-1,1].forEach(s=>{ const e=sph(m,s*.09,0,0,.11,.045,.05); e.rotation.z=s*.25; g.add(e); }); stick(grp,g,head,0,-.27,.01,true); }
-    if(av.facial==='goatee'){ stick(grp,sph(m,0,0,0,.12,.13,.07),head,0,-.66,-.02,true); }
+    const m=mat(AVD.hairC[av.hairC]||'#3B2519',{roughness:.7});
+    const stache=()=>{ const g=new T.Group(); [-1,1].forEach(s=>g.add(stroke(m,[[0,0,0],[s*.1,-.005,-.006],[s*.2,-.05,-.022]],.045,.022,.7))); stick(grp,g,head,0,-.3,.0,true); };
+    if(av.facial==='mustache') stache();
+    if(av.facial==='goatee'){ stick(grp,sph(m,0,0,0,.11,.12,.06),head,0,-.72,-.02,true); }
     if(av.facial==='stubble'||av.facial==='beard'){
-      const st=av.facial==='stubble', r=st?1.008:1.06;
-      const shell=new T.Mesh(geo('beard'+r,()=>new T.SphereGeometry(r,48,24,0,Math.PI*2,1.98,1.05)),st?mat(AVD.hairC[av.hairC]||'#3B2519',{transparent:true,opacity:.35,roughness:1,depthWrite:false}):m);
-      const s=HS[av.shape]||HS.round; shell.scale.set(s[0]*(av.shape==='heart'?.9:1),s[1],s[2]); grp.add(shell);
-      if(!st){ const g=new T.Group(); [-1,1].forEach(s2=>{ const e=sph(m,s2*.09,0,0,.11,.045,.05); e.rotation.z=s2*.25; g.add(e); }); stick(grp,g,head,0,-.27,.01,true); }
+      const st=av.facial==='stubble', r=st?1.008:1.05;
+      const shell=new T.Mesh(geo('beard2'+r+av.shape,()=>{ const g=new T.SphereGeometry(r,56,28,0,Math.PI*2,2.14,.95); return g; }),st?mat(AVD.hairC[av.hairC]||'#3B2519',{transparent:true,opacity:.3,roughness:1,depthWrite:false}):m);
+      const s=HS[av.shape]||HS.round; shell.scale.set(s[0]*(av.shape==='heart'?.82:.9),s[1]*1.04,s[2]*.97); grp.add(shell);
+      if(!st) stache();
     }
   }
 
   /* ----- hair (built for a unit sphere, then scaled to the head shape) ----- */
   const HAIR_TOP={none:1,buzz:1.03,short:1.12,bob:1.12,quiff:1.3,long:1.12,ponytail:1.1,bun:1.4,curly:1.3,puffs:1.15,afro:1.75,spiky:1.35,mohawk:1.45};
   function fib(n){ const pts=[], g=Math.PI*(3-Math.sqrt(5)); for(let i=0;i<n;i++){ const y=1-(i/(n-1))*2, r=Math.sqrt(1-y*y), t=g*i; pts.push([Math.cos(t)*r,y,Math.sin(t)*r]); } return pts; }
-  function scalp(h,m,r,front,back){
+  function scalp(h,m,r,front,back,bare){
     h.add(new T.Mesh(cap(r,front),m));
     h.add(new T.Mesh(cap(r,back,Math.PI*1.5-1.35,2.7),m)); /* reaches lower at the back */
+    if(!bare) [-1,1].forEach(s=>h.add(sph(m,s*.86*r,.3,-.05,.24,.42,.6))); /* temples / over the ears */
   }
   function hair(av,grp){
-    const m=mat(AVD.hairC[av.hairC]||'#3B2519',{roughness:.78,side:T.DoubleSide}), h=new T.Group();
+    const hc=AVD.hairC[av.hairC]||'#3B2519', m=mat(hc,{roughness:.45,side:T.DoubleSide,emissive:col(shade(hc,.6)),emissiveIntensity:.12}), h=new T.Group();
     switch(av.hair){
       case 'none': return;
-      case 'buzz': scalp(h,mat(AVD.hairC[av.hairC],{roughness:.95}),1.02,1.12,1.95); break;
-      case 'short': scalp(h,m,1.06,1.08,1.95); { const f=sph(m,0,.66,.6,.55,.2,.28); f.rotation.x=.55; h.add(f); } break;
-      case 'quiff': scalp(h,m,1.05,1.12,1.95); { const q=sph(m,0,.95,.4,.48,.3,.48); q.rotation.x=-.35; h.add(q); } break;
+      case 'buzz': scalp(h,mat(AVD.hairC[av.hairC],{roughness:.95}),1.02,1.15,1.95,true); break;
+      case 'short': scalp(h,m,1.07,1.22,1.95); { const f=sph(m,-.12,.6,.6,.7,.26,.36); f.rotation.set(.6,0,.18); h.add(f); h.add(sph(m,.35,.72,.45,.45,.24,.34)); } break;
+      case 'quiff': scalp(h,m,1.06,1.18,1.95); { const q=sph(m,0,.98,.42,.6,.36,.55); q.rotation.x=-.35; h.add(q); } break;
       case 'spiky': scalp(h,m,1.04,1.15,1.95); fib(60).filter(p=>p[1]>.35).forEach(p=>{ const c=new T.Mesh(cone(.13,.42,10),m), v=new T.Vector3(...p);
           c.position.copy(v).multiplyScalar(1.12); c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.clone().add(new T.Vector3(0,.4,0)).normalize()); h.add(c); }); break;
-      case 'mohawk': scalp(h,mat(AVD.hairC[av.hairC],{roughness:.95,transparent:true,opacity:.55}),1.015,1.0,1.9);
+      case 'mohawk': scalp(h,mat(AVD.hairC[av.hairC],{roughness:.95,transparent:true,opacity:.55}),1.015,1.0,1.9,true);
         for(let a=-1.7;a<=.75;a+=.3){ const v=new T.Vector3(0,Math.cos(a),Math.sin(a)); const e=sph(m,0,0,0,.11,.2,.34); e.position.copy(v).multiplyScalar(1.12); e.lookAt(v.clone().multiplyScalar(3)); h.add(e); } break;
       case 'bob': case 'long': {
         h.add(new T.Mesh(cap(1.1,1.35),m));
         const lowT=av.hair==='bob'?2.15:2.5;
         h.add(new T.Mesh(cap(1.12,lowT,Math.PI/2+.95,Math.PI*2-1.9),m));
-        const f=sph(m,0,.62,.66,.72,.2,.32); f.rotation.x=.5; h.add(f);
+        const f=sph(m,0,.6,.66,.8,.26,.36); f.rotation.x=.5; h.add(f);
         if(av.hair==='long'){ h.add(sph(m,0,-.95,-.5,.95,1.05,.38)); [-1,1].forEach(s=>h.add(sph(m,s*.86,-.72,.18,.22,.72,.26))); }
         break; }
       case 'ponytail': scalp(h,m,1.05,1.2,2.0);
@@ -205,23 +242,28 @@ const AV3D=(()=>{
     if(av.glasses==='none') return;
     const c=AVD.gearC[av.gearC]||'#212529', fm=mat(c,{roughness:.35,metalness:.3}), g=new T.Group();
     const lens=(x)=>{ let f;
-      if(av.glasses==='square'){ f=new T.Mesh(torus(.24,.03,Math.PI*2,8,4),fm); f.rotation.z=Math.PI/4; f.scale.set(1,.8,1); }
-      else if(av.glasses==='star'){ const s=new T.Shape(); for(let i=0;i<10;i++){ const r=i%2?.12:.27, a=Math.PI/2+i*Math.PI/5; i?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r); }
+      if(av.glasses==='square'){ f=new T.Mesh(torus(.33,.034,Math.PI*2,8,4),fm); f.rotation.z=Math.PI/4; f.scale.set(1,.78,1); }
+      else if(av.glasses==='star'){ const s=new T.Shape(); for(let i=0;i<10;i++){ const r=i%2?.15:.33, a=Math.PI/2+i*Math.PI/5; i?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r); }
         f=new T.Mesh(geo('star',()=>new T.ExtrudeGeometry(s,{depth:.04,bevelEnabled:true,bevelSize:.015,bevelThickness:.015,bevelSegments:2})),mat(c,{roughness:.35})); }
-      else f=new T.Mesh(torus(.2,.026,Math.PI*2,10,32),fm);
+      else f=new T.Mesh(torus(.26,.03,Math.PI*2,10,36),fm);
       f.position.x=x; g.add(f);
-      if(av.glasses==='sun') g.add(rx(mesh(cyl(.2,.2,.02,32),mat('#151518',{roughness:.08,metalness:.6}),x,0,-.005),Math.PI/2));
-      else if(av.glasses!=='star'){ const l=mesh(cyl(.19,.19,.01,32),mat('#BFE3F0',{transparent:true,opacity:.18,roughness:.05}),x,0,0); l.rotation.x=Math.PI/2; g.add(l); }
+      if(av.glasses==='sun') g.add(rx(mesh(cyl(.255,.255,.02,32),mat('#151518',{roughness:.08,metalness:.6}),x,0,-.005),Math.PI/2));
+      else if(av.glasses!=='star'){ const l=mesh(cyl(.25,.25,.01,32),mat('#BFE3F0',{transparent:true,opacity:.18,roughness:.05}),x,0,0); l.rotation.x=Math.PI/2; g.add(l); }
     };
     if(av.glasses==='visor'){ const v=new T.Mesh(cyl(1.1,1.1,.26,48,true,-1.15,2.3),mat(c,{transparent:true,opacity:.6,roughness:.05,metalness:.6,side:T.DoubleSide})); v.rotation.y=Math.PI; v.position.set(0,.09,-.12); grp.add(v);
       [-1,1].forEach(s=>grp.add(sph(mat('#C9CED6',{metalness:.8,roughness:.3}),s*1.02,.09,.32,.06))); return; }
-    lens(-.34); lens(.34);
-    g.add(rz(mesh(cyl(.02,.02,.2,8),fm,0,.03,0),Math.PI/2));
-    const s=surf(head,0,.08); g.position.set(0,.08,s.p.z+.06); grp.add(g);
-    [-1,1].forEach(sd=>{ const arm=mesh(geo('arm',()=>new T.BoxGeometry(.035,.035,.9)),fm,sd*.95*(HS[av.shape]||HS.round)[0],.1,s.p.z-.45); grp.add(arm); });
+    lens(-.36); lens(.36);
+    g.add(rz(mesh(cyl(.022,.022,.16,8),fm,0,.04,0),Math.PI/2));
+    const s=surf(head,.32,0); const zf=s.p.z+.1; g.position.set(0,.0,zf); grp.add(g);
+    const hx=(HS[av.shape]||HS.round)[0];
+    [-1,1].forEach(sd=>{ const a=new T.Vector3(sd*.62,.04,zf-.02), e=surf(head,sd,0,'side').p, b2=new T.Vector3(e.x+sd*.04,.06,-.12);
+      const len=a.distanceTo(b2), arm=mesh(geo('arm',()=>new T.BoxGeometry(.04,.04,1)),fm); arm.scale.z=len;
+      arm.position.copy(a).add(b2).multiplyScalar(.5); arm.lookAt(b2); grp.add(arm); });
   }
   function earsAndRings(av,grp,head,skin){
-    [-1,1].forEach(sd=>{ const s=surf(head,sd,.02,'side'); const e=sph(skin,0,0,0,.09,.17,.13); e.position.copy(s.p).add(new T.Vector3(sd*.02,0,0)); grp.add(e);
+    [-1,1].forEach(sd=>{ const s=surf(head,sd,-.02,'side'); const ear=new T.Group(); ear.position.copy(s.p).add(new T.Vector3(sd*.03,0,.02));
+      ear.add(sph(skin,0,0,0,.1,.2,.15)); const inner=sph(mat(shade(AVD.skin[av.skin]||AVD.skin[2],.82),{roughness:.7}),sd*.045,0,.03,.045,.13,.09); ear.add(inner);
+      ear.rotation.y=sd*.35; grp.add(ear);
       if(av.ears==='studs') grp.add(sph(mat('#F1F3F5',{metalness:.9,roughness:.15}),s.p.x+sd*.06,s.p.y-.16,s.p.z+.03,.04));
       if(av.ears==='hoops'){ const t=mesh(torus(.08,.016,Math.PI*2,8,24),mat('#E9B949',{metalness:.9,roughness:.2}),s.p.x+sd*.06,s.p.y-.25,s.p.z+.02); t.rotation.y=Math.PI/2; grp.add(t); }
     });
@@ -229,28 +271,28 @@ const AV3D=(()=>{
 
   function build(av){
     av=migrateAvatar(av);
-    const grp=new T.Group(), skinHex=AVD.skin[av.skin]||AVD.skin[2], skin=mat(skinHex,{roughness:.58});
+    const grp=new T.Group(), skinHex=AVD.skin[av.skin]||AVD.skin[2], skin=mat(skinHex,{roughness:.52,emissive:col(shade(skinHex,.55)),emissiveIntensity:.22});
     const head=new T.Mesh(headGeo(av.shape),skin); grp.add(head); head.updateMatrixWorld(true);
     /* neck + shoulders */
-    grp.add(mesh(cyl(.33,.38,.5,28),mat(shade(skinHex,.93),{roughness:.6}),0,-1.05,-.08));
+    grp.add(mesh(cyl(.3,.36,.55,28),mat(shade(skinHex,.9),{roughness:.6,emissive:col(shade(skinHex,.5)),emissiveIntensity:.15}),0,-1.08,-.1));
     const shirt=mat(AVD.shirt[av.shirt]||AVD.shirt[0],{roughness:.8});
-    grp.add(sph(shirt,0,-1.78,-.08,1.12,.66,.78));
-    grp.add(rx(mesh(torus(.4,.07,Math.PI*2,10,28),shirt,0,-1.22,-.06),Math.PI/2*1.05));
+    grp.add(sph(shirt,0,-1.82,-.1,1.05,.6,.72));
+    grp.add(rx(mesh(torus(.4,.07,Math.PI*2,10,28),shirt,0,-1.3,-.08),Math.PI/2*1.05));
     earsAndRings(av,grp,head,skin);
-    cheeks(av,grp,head); eyes(av,grp,head,skin); brows(av,grp,head); nose(av,grp,head,mat(shade(skinHex,.97),{roughness:.55})); mouth(av,grp,head);
+    cheeks(av,grp,head); eyes(av,grp,head,skin); brows(av,grp,head); nose(av,grp,head,mat(shade(skinHex,.98),{roughness:.5,emissive:col(shade(skinHex,.55)),emissiveIntensity:.22})); mouth(av,grp,head);
     facial(av,grp,head); hair(av,grp); hat(av,grp); glasses(av,grp,head);
     return grp;
   }
 
   /* ----- scene, lights, cameras ----- */
   function lights(scene){
-    scene.add(new T.HemisphereLight(0xffffff,0x9c8a78,.75));
-    const k=new T.DirectionalLight(0xffffff,1.05); k.position.set(2.5,4,5); scene.add(k);
-    const f=new T.DirectionalLight(0xfff4e8,.38); f.position.set(-4,1,3); scene.add(f);
-    const r=new T.DirectionalLight(0xffffff,.55); r.position.set(0,3,-5); scene.add(r);
+    scene.add(new T.HemisphereLight(0xffffff,0xb8a48e,.9));
+    const k=new T.DirectionalLight(0xfff6ec,.95); k.position.set(2,3.5,6); scene.add(k);
+    const f=new T.DirectionalLight(0xf0f4ff,.42); f.position.set(-5,1.5,3); scene.add(f);
+    const r=new T.DirectionalLight(0xffffff,.6); r.position.set(0,4,-5); scene.add(r);
   }
   /* framing per use: the icon shows head and shoulders; face options zoom in */
-  const FRAMES={icon:[0,-.05,7.6,-.2],face:[0,.02,4.9,0],eyes:[0,.15,3.6,.12],mouth:[0,-.3,3.8,-.3],hair:[0,.25,7.2,.15],hat:[0,.5,6.8,.45],full:[0,-.2,8.8,-.32]};
+  const FRAMES={icon:[0,.1,6.3,-.06],face:[0,.02,4.9,0],eyes:[0,.15,3.6,.12],mouth:[0,-.3,3.8,-.3],hair:[0,.25,7.2,.15],hat:[0,.5,6.8,.45],full:[0,-.1,7.9,-.22]};
   function camFor(fr){ const f=FRAMES[fr]||FRAMES.icon, c=new T.PerspectiveCamera(30,1,.1,50); c.position.set(f[0],f[1],f[2]); c.lookAt(0,f[3],0); return c; }
 
   /* snapshots for icons and option thumbnails */
