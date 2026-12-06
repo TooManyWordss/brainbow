@@ -3,7 +3,13 @@
 let curGame=null, gSession=0;
 /* Timers tied to the open puzzle: they are dropped when it closes or another one opens. */
 function gLater(fn,ms){ const s=gSession; return setTimeout(()=>{ if(s===gSession) fn(); },ms); }
-const rnd=n=>Math.floor(Math.random()*n);
+/* Puzzles come from a seeded generator, so a given day + game + difficulty is always the same puzzle
+   (that is what lets you go back and play an earlier day). */
+let rngS=null;
+function seedRng(str){ let h=1779033703^str.length; for(let i=0;i<str.length;i++){ h=Math.imul(h^str.charCodeAt(i),3432918353); h=h<<13|h>>>19; } rngS=h>>>0; }
+function rand(){ if(rngS===null) return Math.random();
+  rngS=(rngS+0x6D2B79F5)|0; let t=Math.imul(rngS^rngS>>>15,1|rngS); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
+const rnd=n=>Math.floor(rand()*n);
 const pick=a=>a[rnd(a.length)];
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 /* pick a per-difficulty value: byDiff([easy,medium,hard,super,omega]) */
@@ -108,12 +114,14 @@ function hintShow(el,msg,sel){
 }
 
 function openGame(id){
-  if(id==='?') id=pick(GAMES).id;
+  if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   gSession++; clearFx(); curGame=g;
   const ov=$('#gameovl'), I=INTEL[g.intel];
-  ov.style.setProperty('--c',I.c);
-  $('#gtitle').innerHTML='<span class="gtitle">'+gameIcon(g)+'<span><span class="gi">'+I.n+' · <span class="dtag" style="--dc:'+DIFFS[diffLv()].c+'">'+DIFFS[diffLv()].n+'</span></span><span class="gn">'+esc(g.name)+'</span></span></span>';
+  ov.style.setProperty('--c',g.c);
+  const when=isToday()?'':' · '+parseDay(playDate).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  $('#gtitle').innerHTML='<span class="gtitle">'+gameIcon(g)+'<span><span class="gi">'+I.n+' · <span class="dtag">'+DIFFS[diffLv()].n+'</span>'+when+'</span><span class="gn">'+esc(g.name)+'</span></span></span>';
+  seedRng(playDate+'|'+id+'|'+diffLv());
   ov.hidden=false; document.body.style.overflow='hidden';
   const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; body.innerHTML='';
   gHint(null);
@@ -126,11 +134,12 @@ function finishGame(score){
   const g=curGame; if(!g) return 0;
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
   S.solved++;
-  const t=freshToday(); if(!t.ids.includes(g.id)) t.ids.push(g.id);
+  const dd=S.days[playDate]=S.days[playDate]||{}; dd[g.id]=Math.max(dd[g.id]||0,score);
   const today=todayStr();
-  if(S.streakLast!==today){
-    const y=new Date(Date.now()-86400000).toISOString().slice(0,10);
-    S.streakN = (S.streakLast===y)?S.streakN+1:1; S.streakLast=today;
+  /* only today's puzzles count towards today's list and the streak */
+  if(playDate===today){
+    const t=freshToday(); if(!t.ids.includes(g.id)) t.ids.push(g.id);
+    if(S.streakLast!==today){ S.streakN=(S.streakLast===addDays(today,-1))?S.streakN+1:1; S.streakLast=today; }
   }
   const reward=Math.round((Math.round(score/10)+3)*DIFFS[diffLv()].gold)*(S.premium?2:1);
   S.coins+=reward; S.points+=score; S.updated=Date.now();

@@ -1,29 +1,34 @@
 'use strict';
-/* Path & Paradox — drag from a colored dot to its partner without crossing */
+/* Path & Paradox — connect every pair of matching dots and fill the whole board: no square may stay empty */
 IMPL.path=function(el){
-  const COLS={rose:'var(--w5)',blue:'var(--w2)',teal:'var(--w6)',gold:'var(--w3)',violet:'var(--w4)',orange:'var(--w1)'};
-  /* grid size, pairs, × blocks, path length range */
-  const CFG=byDiff([{N:5,k:2,b:2,len:[4,7]},{N:5,k:3,b:1,len:[4,7]},{N:6,k:4,b:2,len:[4,8]},{N:6,k:5,b:2,len:[4,8]},{N:7,k:6,b:3,len:[5,10]}]);
-  const N=CFG.N;
-  /* lay down k random non-crossing routes, keep their ends as the dots (so it is always solvable) */
+  const COLS={rose:'var(--w5)',blue:'var(--w2)',teal:'var(--w6)',gold:'var(--w3)',violet:'var(--w4)',orange:'var(--w1)',sky:'var(--w8)',brown:'var(--w7)'};
+  /* grid size and number of pairs; bigger boards with long winding paths are harder */
+  const CFG=byDiff([{N:5,k:4},{N:6,k:5},{N:7,k:6},{N:8,k:7},{N:9,k:8}]);
+  const N=CFG.N, D=[[1,0],[-1,0],[0,1],[0,-1]], same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  /* One random path through every square (a snake reshaped by "backbite" moves), cut into k pieces.
+     The pieces' ends become the dots, so the puzzle always has a full-board answer. */
   function makeLevel(){
-    const names=Object.keys(COLS).slice(0,CFG.k), D=[[1,0],[-1,0],[0,1],[0,-1]];
-    for(let tries=0;tries<800;tries++){
-      const used=new Set(), key=(r,c)=>r+','+c, pairs={}, sol={}; let ok=true;
-      for(const nm of names){ let got=null;
-        for(let t=0;t<60&&!got;t++){
-          let cur=[rnd(N),rnd(N)]; if(used.has(key(...cur))) continue;
-          const want=CFG.len[0]+rnd(CFG.len[1]-CFG.len[0]+1), path=[cur], seen=new Set([key(...cur)]);
-          while(path.length<want){ const nb=shuffle(D).map(d=>[cur[0]+d[0],cur[1]+d[1]])
-              .filter(x=>x[0]>=0&&x[0]<N&&x[1]>=0&&x[1]<N&&!used.has(key(...x))&&!seen.has(key(...x)));
-            if(!nb.length) break; cur=nb[0]; path.push(cur); seen.add(key(...cur)); }
-          const a=path[0], z=path[path.length-1];
-          if(path.length>=CFG.len[0] && Math.abs(a[0]-z[0])+Math.abs(a[1]-z[1])>=2) got=path; }
-        if(!got){ ok=false; break; }
-        got.forEach(x=>used.add(key(...x))); pairs[nm]=[got[0],got[got.length-1]]; sol[nm]=got; }
-      if(!ok) continue;
-      const free=[]; for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(!used.has(key(r,c))) free.push([r,c]);
-      return {pairs,sol,blocks:shuffle(free).slice(0,CFG.b)};
+    const names=Object.keys(COLS).slice(0,CFG.k);
+    for(let tries=0;tries<300;tries++){
+      let p=[]; for(let r=0;r<N;r++) for(let c=0;c<N;c++) p.push([r,r%2?N-1-c:c]);
+      if(rnd(2)) p=p.map(x=>[x[1],x[0]]);
+      for(let m=0;m<N*N*40;m++){
+        if(rnd(2)) p.reverse();
+        const h=p[0], d=D[rnd(4)], n=[h[0]+d[0],h[1]+d[1]];
+        if(n[0]<0||n[0]>=N||n[1]<0||n[1]>=N) continue;
+        const i=p.findIndex(x=>same(x,n)); if(i<=1) continue;
+        p=p.slice(0,i).reverse().concat(p.slice(i));
+      }
+      /* piece lengths: at least 3 each, the rest shared out unevenly */
+      const lens=names.map(()=>3), w=names.map(()=>.4+rand()); let left=N*N-3*names.length;
+      const ws=w.reduce((a,b)=>a+b,0); names.forEach((_,i)=>{ const a=Math.floor(left*w[i]/ws); lens[i]+=a; });
+      for(let r=N*N-lens.reduce((a,b)=>a+b,0);r>0;r--) lens[rnd(lens.length)]++;
+      const pairs={}, sol={}; let at=0, ok=true;
+      names.forEach((nm,i)=>{ const seg=p.slice(at,at+lens[i]); at+=lens[i];
+        const a=seg[0], z=seg[seg.length-1];
+        if(Math.abs(a[0]-z[0])+Math.abs(a[1]-z[1])<2) ok=false;
+        pairs[nm]=[a,z]; sol[nm]=seg; });
+      if(ok) return {pairs,sol,blocks:[]};
     }
   }
   const levels=[makeLevel(),makeLevel()];
@@ -33,14 +38,17 @@ IMPL.path=function(el){
   function endpointAt(r,c){ const P=levels[li].pairs; for(const k in P){ if(P[k].some(x=>x[0]===r&&x[1]===c)) return k; } return null; }
   function doneColor(k){ const P=levels[li].pairs[k], p=paths[k];
     if(p.length<2) return false; const a=p[0], b=p[p.length-1];
-    return P.some(x=>x[0]===a[0]&&x[1]===a[1]) && P.some(x=>x[0]===b[0]&&x[1]===b[1]) && !(a[0]===b[0]&&a[1]===b[1]); }
+    return P.some(x=>same(x,a)) && P.some(x=>same(x,b)) && !same(a,b); }
+  const cellsTotal=()=>N*N-levels[li].blocks.length;
+  const filled=()=>Object.keys(paths).reduce((n,k)=>n+paths[k].length,0);
   function draw(msg,kind){
     const L=levels[li], keys=Object.keys(L.pairs);
-    const done=keys.filter(doneColor).length;
+    const done=keys.filter(doneColor).length, pct=Math.round(filled()/cellsTotal()*100);
     if(!msg){ msg=active?'Keep dragging to the matching dot':'Drag from a colored dot to its partner'; kind=''; }
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat">'+keys.map(k=>'<span class="idot" style="background:'+COLS[k]+';opacity:'+(doneColor(k)?1:.3)+'"></span>').join('')+'<span class="num">'+done+'/'+keys.length+'</span></span></div>'+
-      '<div class="ghint">Drag to connect each pair of matching dots. Paths can’t cross each other or the × blocks. Drag back over a path to undo it.</div>'+
-      '<div class="grid5 trace'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr)">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
+    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat">'+keys.map(k=>'<span class="idot" style="background:'+COLS[k]+';opacity:'+(doneColor(k)?1:.3)+'"></span>').join('')+'<span class="num">'+done+'/'+keys.length+'</span></span>'+
+      '<span class="gstat num" title="Board filled">'+pct+'% filled</span></div>'+
+      '<div class="ghint">Connect each pair of matching dots <b>and fill every square</b>. Paths can’t cross. Drag back over a path to undo it.</div>'+
+      '<div class="grid5 trace'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>7?4:N>5?5:6)+'px">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         if(L.blocks.some(x=>x[0]===r&&x[1]===c)) return '<span class="gcell blk"></span>';
         const ep=endpointAt(r,c), own=cellOwner(r,c);
         const isFresh=freshRC&&freshRC[0]===r&&freshRC[1]===c;
@@ -51,9 +59,19 @@ IMPL.path=function(el){
     freshRC=null; shakeG=false;
   }
   function bad(msg,quiet){ if(quiet) return; shakeG=true; sfx('bad'); draw(msg,'bad'); }
+  /* after a pair links up: win only when every pair is linked AND the board is full */
+  function afterLink(){
+    const L=levels[li];
+    if(!Object.keys(L.pairs).every(doneColor)){ sfx('good'); draw('Pair connected','ok'); return; }
+    const empty=cellsTotal()-filled();
+    if(empty>0){ sfx('bad'); draw('Every pair is linked, but '+empty+' square'+(empty>1?'s are':' is')+' still empty — reroute a path to fill '+(empty>1?'them':'it'),'bad'); return; }
+    busy=true; draw('Board filled — all pairs connected!','ok');
+    gLater(()=>stageClear('Board filled!','+50 pts',()=>{ total+=50; li++;
+      if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
+  }
   /* one tap, or one step of a drag (tr: 'start' | 'move' | undefined for taps) */
   function act(r,c,tr){
-    const L=levels[li]; const ep=endpointAt(r,c); const own=cellOwner(r,c); const quiet=tr==='move';
+    const ep=endpointAt(r,c); const own=cellOwner(r,c); const quiet=tr==='move';
     if(tr==='start'){
       /* pressing a dot (even a finished one) restarts that color from here */
       if(ep && !(own&&own!==ep)){ active=ep; paths[ep]=[[r,c]]; freshRC=[r,c]; sfx('tap'); draw(); return; }
@@ -79,13 +97,7 @@ IMPL.path=function(el){
     if(ep && ep!==active){ bad('Wrong endpoint',quiet); return; }
     if(doneColor(active)) return;
     p.push([r,c]); freshRC=[r,c]; tone(300+p.length*35,.06);
-    if(ep===active && doneColor(active)){ active=null;
-      if(Object.keys(L.pairs).every(doneColor)){
-        busy=true; draw('All pairs connected!','ok');
-        gLater(()=>stageClear('Paths connected!','+50 pts',()=>{ total+=50; li++;
-          if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
-        return; }
-      sfx('good'); draw('Pair connected','ok'); return; }
+    if(ep===active && doneColor(active)){ active=null; afterLink(); return; }
     draw();
   }
   el.onclick=e=>{
@@ -95,36 +107,23 @@ IMPL.path=function(el){
     const [r,c]=b.dataset.rc.split(',').map(Number); act(r,c);
   };
   gTrace(el,'.gcell[data-rc]',(cell,first)=>{ if(busy) return; const [r,c]=cell.dataset.rc.split(',').map(Number); act(r,c,first?'start':'move'); });
-  /* a set of non-crossing paths for every pair, for hints */
-  function solve(fixed){
-    const L=levels[li], keys=Object.keys(L.pairs), k=x=>x[0]+','+x[1];
-    const taken=new Set(L.blocks.map(k)); let budget=200000;
-    keys.forEach(c=>{ if(fixed[c]) fixed[c].forEach(x=>taken.add(k(x))); });
-    keys.forEach(c=>L.pairs[c].forEach(x=>taken.add(k(x))));
-    const out={};
-    const rec=ci=>{ if(ci===keys.length) return true; const col=keys[ci];
-      if(fixed[col]){ out[col]=fixed[col]; return rec(ci+1); }
-      const [a,b]=L.pairs[col], path=[a];
-      const dfs=cur=>{ if(--budget<0) return false;
-        const nb=[[1,0],[-1,0],[0,1],[0,-1]].map(d=>[cur[0]+d[0],cur[1]+d[1]])
-          .filter(x=>x[0]>=0&&x[0]<N&&x[1]>=0&&x[1]<N)
-          .sort((x,y)=>(Math.abs(x[0]-b[0])+Math.abs(x[1]-b[1]))-(Math.abs(y[0]-b[0])+Math.abs(y[1]-b[1])));
-        for(const n of nb){
-          if(n[0]===b[0]&&n[1]===b[1]){ path.push(n); out[col]=path.slice(); if(rec(ci+1)) return true; path.pop(); continue; }
-          if(taken.has(k(n))) continue;
-          taken.add(k(n)); path.push(n); if(dfs(n)) return true; path.pop(); taken.delete(k(n)); }
-        return false; };
-      return dfs(a); };
-    return rec(0)?out:null;
-  }
+  /* hint: lay down the answer's route for one color, clearing anything in its way */
+  const samePath=(a,b)=>a.length===b.length&&(a.every((x,i)=>same(x,b[i]))||a.every((x,i)=>same(x,b[b.length-1-i])));
   gHint(()=>{
     if(busy) return null;
-    const keys=Object.keys(levels[li].pairs), col=keys.find(c=>!doneColor(c)); if(!col) return null;
-    const fixed={}; keys.forEach(c=>{ if(doneColor(c)) fixed[c]=paths[c]; });
-    const fit=solve(fixed), s=fit||solve({})||levels[li].sol; if(!s) return null;
-    return ()=>{ active=null; draw();
-      hintShow(el,'Here’s a route for the '+col+' pair'+(fit?'':' — you may need to redo another path'));
-      s[col].forEach(x=>{ const c=el.querySelector('.gcell[data-rc="'+x[0]+','+x[1]+'"]'); if(c){ c.classList.add('ghintc'); c.style.setProperty('--hc',COLS[col]); } }); };
+    const L=levels[li], keys=Object.keys(L.pairs);
+    const col=keys.find(c=>!doneColor(c)&&!samePath(paths[c],L.sol[c]))||keys.find(c=>!samePath(paths[c],L.sol[c]));
+    if(!col) return null;
+    return ()=>{
+      const route=L.sol[col].map(x=>x.slice());
+      keys.forEach(c=>{ if(c===col) return; const p=paths[c], k=p.findIndex(x=>route.some(y=>same(x,y)));
+        if(k>=0) paths[c]=k>1?p.slice(0,k):[]; });
+      paths[col]=route; active=null;
+      afterLink();
+      if(busy) return;
+      hintShow(el,'Here’s the '+col+' route');
+      route.forEach(x=>{ const c=el.querySelector('.gcell[data-rc="'+x[0]+','+x[1]+'"]'); if(c) c.classList.add('hintglow'); });
+    };
   });
   start();
 };

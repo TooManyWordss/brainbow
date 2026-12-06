@@ -15,5 +15,5 @@ function glyphSVG(id){
   return '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(GLYPHS[id]||'')+'</svg>';
 }
 function gameIcon(g,cls){
-  return '<span class="gicon'+(cls?' '+cls:'')+'" style="--c:'+INTEL[g.intel].c+'">'+glyphSVG(g.id)+'</span>';
+  return '<span class="gicon'+(cls?' '+cls:'')+'" style="--c:'+g.c+'">'+glyphSVG(g.id)+'</span>';
 }

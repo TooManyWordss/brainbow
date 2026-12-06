@@ -2,13 +2,26 @@
 /* ---------- state ---------- */
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:{bg:0,face:'🙂',acc:'—'},coins:20,points:0,iq:100,
   owned:{f:['🙂'],a:['—'],b:[0]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
-  today:{d:'',ids:[]},selfEval:null,updated:0,diff:1});
+  today:{d:'',ids:[]},days:{},selfEval:null,updated:0,diff:1});
 let S = DEF();
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=Object.assign({bg:0,face:'🙂',acc:'—'},p.avatar); S.owned=Object.assign({f:['🙂'],a:['—'],b:[0]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today);} }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=Object.assign({bg:0,face:'🙂',acc:'—'},p.avatar); S.owned=Object.assign({f:['🙂'],a:['—'],b:[0]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days);} }catch(e){}
 function diffLv(){ return Math.max(0,Math.min(4,S.diff|0)); }
 function save(){ try{ localStorage.setItem('brainbow', JSON.stringify(S)); }catch(e){} }
-const todayStr = ()=> new Date().toISOString().slice(0,10);
+/* dates are local calendar days, written YYYY-MM-DD */
+const dayStr = d=> d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayStr = ()=> dayStr(new Date());
+const parseDay = s=>{ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (s,n)=>{ const d=parseDay(s); d.setDate(d.getDate()+n); return dayStr(d); };
+const addMonths = (s,n)=>{ const d=parseDay(s), day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+n);
+  d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate())); return dayStr(d); };
+/* which day's puzzles are showing: today, or a past day picked from the archive */
+let playDate = todayStr();
+const isToday = ()=> playDate===todayStr();
 function freshToday(){ const t=todayStr(); if(S.today.d!==t){ S.today={d:t,ids:[]}; } return S.today; }
+/* scores per day: S.days['2026-12-05'] = {ripple:84, ...} */
+function dayDone(d){ return S.days[d]||{}; }
+/* old saves only knew today's list */
+if(S.today.d && S.today.ids.length && !S.days[S.today.d]){ S.days[S.today.d]={}; S.today.ids.forEach(id=>{ S.days[S.today.d][id]=S.best[id]||0; }); }
 
 function perfByType(){
   const m={};

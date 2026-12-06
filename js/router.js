@@ -27,6 +27,5 @@ function renderView(){
   else if(cur==='mind') el.innerHTML=vMind();
   else el.innerHTML=vProfile();
   if(cur==='profile') wireProfile();
-  if(cur==='daily') BALL.mount($('#ballhost'));
   renderHeader();
 }

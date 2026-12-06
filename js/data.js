@@ -19,16 +19,17 @@ const DIFFS = [
   {n:'Omega',     c:'var(--w4)', gold:4}
 ];
 const IORDER = ['linguistic','logical','interpersonal','intrapersonal','musical','spatial','naturalistic','kinaesthetic'];
+/* each puzzle has its own tile color; it also fills the screen while you play it */
 const GAMES = [
-  {id:'ripple', name:'Word Ripple', tag:'Word ladder', intel:'linguistic', wide:true},
-  {id:'link',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic'},
-  {id:'tumble', name:'Target Tumble', tag:'Number fusion', intel:'logical'},
-  {id:'forge',  name:'Shape Forge', tag:'Fit the pieces', intel:'spatial'},
-  {id:'path',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial'},
-  {id:'locks',  name:'Number Locks', tag:'Deduction', intel:'logical'},
-  {id:'echo',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical'},
-  {id:'mood',   name:'Mood Match', tag:'Read the room', intel:'interpersonal'},
-  {id:'trail',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic'}
+  {id:'ripple', c:'#E8590C', name:'Word Ripple', tag:'Word ladder', intel:'linguistic', wide:true},
+  {id:'link', c:'#2F9E44',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic'},
+  {id:'tumble', c:'#1C7ED6', name:'Target Tumble', tag:'Number fusion', intel:'logical'},
+  {id:'forge', c:'#7048E8',  name:'Shape Forge', tag:'Fit the pieces', intel:'spatial'},
+  {id:'path', c:'#0C8599',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial'},
+  {id:'locks', c:'#8C5A2B',  name:'Number Locks', tag:'Deduction', intel:'logical'},
+  {id:'echo', c:'#C2255C',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical'},
+  {id:'mood', c:'#C98200',   name:'Mood Match', tag:'Read the room', intel:'interpersonal'},
+  {id:'trail', c:'#E03131',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic'}
 ];
 const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4E0','#D7D7CF'];
 const FACES = [['🙂',0],['😎',40],['🤓',40],['😜',60],['🤠',80],['🥸',90],['👽',120],['🤖',120],['🐼',150],['🦊',180]];
