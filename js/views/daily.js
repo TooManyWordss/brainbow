@@ -35,7 +35,7 @@ function calendarHTML(){
   const [y,m]=calMonth.split('-').map(Number), first=new Date(y,m-1,1), nd=new Date(y,m,0).getDate(), lead=(first.getDay()+6)%7;
   const minMonth=addMonths(today,-12).slice(0,7), canBack=calMonth>minMonth, canFwd=calMonth<today.slice(0,7);
   const T=parseDay(today), n=Object.keys(dayDone(playDate)).filter(k=>GAMES.some(g=>g.id===k)).length;
-  const quick=[['Yesterday',addDays(today,-1)],['Week ago',addDays(today,-7)],['Month ago',addMonths(today,-1)],['Year ago',addMonths(today,-12)]];
+  const quick=[['1d',addDays(today,-1)],['1w',addDays(today,-7)],['1m',addMonths(today,-1)],['1y',addMonths(today,-12)]];
   let cells=''; for(let i=0;i<lead;i++) cells+='<span></span>';
   for(let d=1;d<=nd;d++){
     const ds=calMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, lv=fut?0:heatLv(ds), mins=Math.round(dayMinutes(ds));
@@ -45,17 +45,17 @@ function calendarHTML(){
   return '<section class="calcard" aria-label="Activity calendar">'+
     '<div class="calsum">'+
       '<div class="datebox" aria-label="Today is '+esc(fmtDay(today,{weekday:'long',month:'long',day:'numeric'}))+'"><span>'+T.toLocaleDateString(undefined,{month:'short'})+'</span><b class="num">'+T.getDate()+'</b><span>'+T.toLocaleDateString(undefined,{weekday:'short'})+'</span></div>'+
-      '<div class="calinfo"><div class="eyebrow">'+(isToday()?'Playing today':'Playing a past day')+'</div>'+
+      '<div class="calinfo">'+
         '<div class="vtitle">'+esc(isToday()?'Today':fmtDay(playDate,{weekday:'short',month:'short',day:'numeric',year:playDate.slice(0,4)!==today.slice(0,4)?'numeric':undefined}))+'</div>'+
         '<div class="sub">'+n+' of '+GAMES.length+' solved'+(isToday()?'':' that day')+'</div></div>'+
       (isToday()?'':'<button class="btn sm" data-act="godate" data-d="'+today+'">Today</button>')+
     '</div>'+
-    '<div class="quickd">'+quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'">'+l+'</button>').join('')+'</div>'+
-    '<div class="calhead"><button class="xbtn" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>‹</button>'+
-      '<b>'+first.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</b>'+
-      '<button class="xbtn" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>›</button></div>'+
+    '<div class="calnav"><b>'+first.toLocaleDateString(undefined,{month:'short',year:'numeric'})+'</b>'+
+      quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'" aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago">'+l+'</button>').join('')+
+      '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>‹</button>'+
+      '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>›</button></div>'+
     '<div class="heat">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw">'+x+'</span>').join('')+cells+'</div>'+
-    '<div class="hlegend"><span>Less play</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More play</span></div>'+
+    '<div class="hlegend"><span>Less</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More</span></div>'+
   '</section>';
 }
 function vDaily(){
