@@ -2,9 +2,9 @@
 /* ---------- state ---------- */
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:100,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
-  today:{d:'',ids:[]},days:{},time:{},selfEval:null,updated:0,diff:1});
+  today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1});
 let S = DEF();
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time);} }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp);} }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
@@ -29,16 +29,17 @@ function dayMinutes(d){ const t=S.time[d]; return t!=null?t/60:Object.keys(dayDo
 /* old saves only knew today's list */
 if(S.today.d && S.today.ids.length && !S.days[S.today.d]){ S.days[S.today.d]={}; S.today.ids.forEach(id=>{ S.days[S.today.d][id]=S.best[id]||0; }); }
 
-function perfByType(){
-  const m={};
-  GAMES.forEach(g=>{ const b=S.best[g.id]; if(b!=null){ (m[g.intel]=m[g.intel]||[]).push(b); } });
-  const out={}; Object.keys(m).forEach(k=> out[k]=Math.round(m[k].reduce((a,b)=>a+b,0)/m[k].length));
-  return out;
-}
-function recomputeIQ(){
-  const p=perfByType(); const ks=Object.keys(p);
-  S.iq = ks.length ? Math.round(70 + (ks.reduce((a,k)=>a+p[k],0)/ks.length)*0.6) : 100;
-}
+/* ---------- multiple-intelligence scores ----------
+   Every finished puzzle adds points ("xp") to the intelligence it trains, and to any it partly trains (g.w).
+   Better scores and harder difficulties add more. A level of 0–100 grows with xp, quickly at first, then more slowly. */
+const XP_K=220;
+function gameIntels(g){ const o={}; o[g.intel]=1; Object.assign(o,g.w||{}); return o; }
+function xpGain(score,dlv,weight){ return Math.max(score>0?1:0,Math.round((score/100)*(8+4*dlv)*weight)); }
+const intelLevel=xp=>Math.round(100*(1-Math.exp(-(xp||0)/XP_K)));
+/* level per intelligence that has any points: {linguistic: 42, ...} */
+function perfByType(){ const out={}; IORDER.forEach(k=>{ if(S.xp[k]>0) out[k]=intelLevel(S.xp[k]); }); return out; }
+/* the mind score covers all eight, so growing every side pays off */
+function recomputeIQ(){ const p=perfByType(); S.iq=Math.round(70+IORDER.reduce((a,k)=>a+(p[k]||0),0)/8*.6); }
 function tier(iq){ return iq>=126?'Full Spectrum':iq>=116?'Prism':iq>=100?'Glow':'Spark'; }
 
 /* items bought before the 3D avatars carry over: old hats and backgrounds */
@@ -51,3 +52,10 @@ function tier(iq){ return iq>=126?'Full Spectrum':iq>=116?'Prism':iq>=100?'Glow'
 /* price of an avatar option, and whether this player may wear it */
 function avPrice(f,v){ if(f==='bg') return Number(v)===0?0:BG_PRICE; const L=AVD[f]; const it=L&&Array.isArray(L[0])&&L.find(x=>x[0]===v); return it&&it[2]||0; }
 function avOwned(f,v){ return S.premium||avPrice(f,v)===0||S.owned.i.includes(f+':'+v); }
+
+/* players from before xp: credit each game they've solved once, at its best score */
+if(!Object.keys(S.xp).length && Object.keys(S.best).length){
+  Object.keys(S.best).forEach(id=>{ const g=GAMES.find(x=>x.id===id); if(!g) return; const w=gameIntels(g);
+    Object.keys(w).forEach(k=>{ S.xp[k]=(S.xp[k]||0)+xpGain(S.best[id],1,w[k]); }); });
+  recomputeIQ();
+}

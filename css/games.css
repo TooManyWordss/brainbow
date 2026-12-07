@@ -237,3 +237,112 @@
 .ovl .trailgrid .tac.done{opacity:.25}
 .ovl .clear .cbox{color:var(--ink)}
 .ovl .gmsg.hint span{background:var(--card);color:var(--ink);border-color:transparent}
+.rgains{width:100%;max-width:300px;display:flex;flex-direction:column;gap:9px}
+.rgain .plus{color:var(--good);font-weight:800;margin-left:4px}
+
+/* ===== intelligence games ===== */
+/* Letter Swap */
+.lslots,.ltiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lslot{width:54px;height:60px;font-family:Outfit;font-weight:800;font-size:26px;text-transform:uppercase;border-style:dashed;background:rgba(255,255,255,.75)}
+.lslot.full{border-style:solid;background:var(--card)}
+.ltile{width:48px;height:52px;font-family:Outfit;font-weight:800;font-size:22px;text-transform:uppercase}
+.ltile.gone{visibility:hidden}
+.rowbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+/* Word Pairs */
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcol{display:flex;flex-direction:column;gap:8px}
+.pleft{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:9px 10px;min-height:58px;display:flex;flex-direction:column;justify-content:center;gap:3px;color:var(--ink)}
+.pleft.ok{border-style:solid;border-color:var(--good)}
+.pleft.dropover{border-color:var(--c);border-style:solid}
+.pdrop{font-size:11px;color:var(--mut)}
+.pmatch{font-size:13px;color:var(--good);font-weight:700}
+.pright{padding:12px 8px;font-weight:700;min-height:58px}
+.pright.gone{visibility:hidden}
+/* Number Run */
+.seqrow{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+.sq{min-width:48px;height:54px;padding:0 8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border-radius:12px;font-family:Outfit;font-weight:800;font-size:20px;border:2px solid var(--line)}
+.sq.gap{border-style:dashed;color:var(--mut)}
+.ovl .sq.gap{background:rgba(255,255,255,.2);color:#fff}
+.seqopts{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+.seqopts .opt{font-size:20px}
+/* Kind Words */
+.bubble{font-size:16px;line-height:1.45;position:relative;background:var(--card);color:var(--ink);border-style:solid}
+.replies{display:flex;flex-direction:column;gap:8px}
+.reply{padding:12px 14px;text-align:left;font-size:14.5px;line-height:1.35}
+/* Gift Guess */
+.friends{display:flex;flex-direction:column;gap:8px}
+.friend{display:flex;align-items:center;gap:12px;padding:10px 12px;color:var(--ink)}
+.friend>div:nth-child(2){flex:1;min-width:0}
+.friend.ok{border-color:var(--good)}
+.friend.dropover{outline:3px solid #fff}
+.fav{width:38px;height:38px;flex:none;border-radius:50%;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;font-family:Outfit;font-weight:800;font-size:17px}
+.fgift{font-size:26px;flex:none}
+.fgift.empty{opacity:.25}
+.gifts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.giftb{padding:8px 12px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.giftb .em{font-size:22px}
+.giftb.gone{visibility:hidden}
+/* Sure Thing */
+.bigq{font-family:Outfit;font-weight:800;font-size:22px;text-align:center;padding:22px 14px;color:var(--ink)}
+.confb{letter-spacing:0;font-size:14px}
+/* Steady Breath */
+.breathbox{position:relative;height:220px;display:flex;align-items:center;justify-content:center}
+.bring{position:absolute;width:170px;height:170px;border-radius:50%;border:4px solid rgba(255,255,255,.85);transition:transform .25s linear}
+.bpad{width:120px;height:120px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-family:Outfit;font-weight:800;font-size:15px;box-shadow:0 6px 0 rgba(0,0,0,.22);touch-action:none;-webkit-user-select:none;user-select:none;position:relative;z-index:1}
+.bpad.held{transform:translateY(4px) scale(.96);box-shadow:0 2px 0 rgba(0,0,0,.22);background:color-mix(in srgb,var(--c) 18%,#fff)}
+/* Hold Back */
+.hbpad{height:230px;border-radius:24px;border:0;background:rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;width:100%;touch-action:manipulation;transition:background-color .15s}
+.hbpad.ok{background:color-mix(in srgb,var(--good) 55%,transparent)}
+.hbpad.no{background:color-mix(in srgb,var(--bad) 60%,transparent);animation:shk .32s}
+.sign{width:110px;height:110px;display:block;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.sign.c{border-radius:50%}.sign.s{border-radius:14px}
+.sign.g{background:#2fb344}.sign.r{background:#e03131}
+.dotc{width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.8)}
+/* Pitch Climb */
+.notes{display:flex;gap:10px;justify-content:center}
+.note{width:64px;height:76px;font-family:Outfit;font-weight:800;font-size:24px;position:relative;transition:transform .12s}
+.note.lit{transform:translateY(-6px) scale(1.08);background:var(--cs);border-color:var(--c)}
+.note.picked{opacity:.55}
+.note small{position:absolute;top:3px;right:6px;font-size:11px;color:var(--mut)}
+.note:disabled{opacity:1}
+.note.picked:disabled{opacity:.5}
+/* Beat Keeper */
+.beatpad{height:220px;width:100%;border:0;border-radius:24px;background:rgba(0,0,0,.16);position:relative;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none}
+.beatpad.hit{animation:bhit .18s}
+@keyframes bhit{0%{background:rgba(255,255,255,.3)}100%{background:rgba(0,0,0,.16)}}
+.bdot{position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.22)}
+.bdot.p{animation:bpulse .3s ease-out}
+@keyframes bpulse{0%{transform:scale(1.35);background:rgba(255,255,255,.7)}100%{transform:scale(1);background:rgba(255,255,255,.22)}}
+.blab{position:relative;color:#fff;font-family:Outfit;font-weight:800;font-size:28px}
+/* Turn It */
+.shpbase{display:flex;justify-content:center;padding:16px}
+.shp{display:grid;gap:2px;width:64px;aspect-ratio:1}
+.shp.big{width:110px}
+.shp i{display:block;aspect-ratio:1;border-radius:3px}
+.shp i.on{background:var(--c)}
+.shpopts{display:grid;gap:10px}
+.shpopt{padding:12px;display:flex;justify-content:center}
+/* Odd One Out */
+.oddgrid{display:grid;gap:9px}
+.oddb{padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600}
+.oddb .em{font-size:32px;line-height:1.1}
+/* Sort It */
+.bins{display:grid;gap:8px}
+.bin{min-height:120px;display:flex;flex-direction:column;gap:6px;padding:8px}
+.bhead{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:12.5px;color:#fff;text-align:center}
+.bhead .em{font-size:24px}
+.bitems{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.bit{font-size:21px}
+.sortitems{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.sitem2{padding:7px 11px;display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px}
+.sitem2 .em{font-size:21px}
+/* Quick Catch */
+.catcharea{position:relative;height:min(52vh,380px);border-radius:22px;background:rgba(0,0,0,.16);overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+.catchgo{background:#fff;color:var(--c);font-weight:800}
+.ctgt{position:absolute;border:0;border-radius:50%;background:var(--card);box-shadow:0 4px 0 rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s,opacity .2s}
+.ctgt.bomb{background:#343a40}
+.ctgt.hit{transform:scale(1.35);opacity:0}
+.ctgt.boom{background:var(--bad);transform:scale(1.2)}
+.ctgt.gone{transform:scale(.4);opacity:0}
+.cw{color:#fff;padding:0 7px;border-radius:7px;box-shadow:0 0 0 1.5px #fff;white-space:nowrap}
+.cw.g{background:#2fb344}.cw.r{background:#e03131}

@@ -8,8 +8,16 @@ const TILE_ICONS={
   quiz:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="5" width="20" height="23" rx="3"/><path d="M11 12h10M11 17h10M11 22h6"/></svg>'
 };
 /* tile sizes: m = 2×2, w = 4×2, s = 1×1 (the grid is 4 columns; the order fills it with no gaps) */
-const TILE_LAYOUT=[['ripple','m'],['link','m'],['tumble','w'],['forge','m'],['path','s'],['locks','s'],['echo','s'],['mood','s'],
-  ['trail','m'],['?','s'],['mind','s'],['ranks','s'],['quiz','s']];
+/* bands that each fill whole rows of the 4-column grid: [m,m] · [m,s,s,s,s] · [w] · [s,s,m,s,s] */
+const TILE_LAYOUT=[['ripple','m'],['link','m'],
+  ['forge','m'],['anagram','s'],['pitch','s'],['kind','s'],['odd','s'],
+  ['tumble','w'],
+  ['sequence','s'],['breath','s'],['path','m'],['rotate','s'],['catch','s'],
+  ['locks','m'],['echo','m'],
+  ['mood','m'],['pairs','s'],['beat','s'],['gift','s'],['sort','s'],
+  ['trail','w'],
+  ['?','s'],['mind','s'],['sure','m'],['ranks','s'],['quiz','s'],
+  ['holdback','w']];
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 
 function gameTile(g,size,done){

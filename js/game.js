@@ -150,9 +150,12 @@ function finishGame(score){
     if(S.streakLast!==today){ S.streakN=(S.streakLast===addDays(today,-1))?S.streakN+1:1; S.streakLast=today; }
   }
   const reward=Math.round((Math.round(score/10)+3)*DIFFS[diffLv()].gold)*(S.premium?2:1);
+  /* intelligence points for every intelligence this game trains */
+  const w=gameIntels(g), gains={};
+  Object.keys(w).forEach(k=>{ const before=intelLevel(S.xp[k]); const add=xpGain(score,diffLv(),w[k]); S.xp[k]=(S.xp[k]||0)+add; gains[k]={add,before,after:intelLevel(S.xp[k])}; });
   S.coins+=reward; S.points+=score; S.updated=Date.now();
   recomputeIQ(); save(); syncUp(); renderHeader();
-  return reward;
+  return {reward,gains};
 }
 
 /* results: stars, counting score, and the intelligence bar growing */
@@ -166,10 +169,8 @@ function countUp(el,to,ms){
 }
 function showResult(score,sub){
   const g=curGame; if(!g) return;
-  const I=INTEL[g.intel];
-  const before=perfByType()[g.intel], prevBest=S.best[g.id]||0;
-  const reward=finishGame(score);
-  const after=perfByType()[g.intel];
+  const prevBest=S.best[g.id]||0, iqBefore=S.iq;
+  const {reward,gains}=finishGame(score);
   score=Math.max(0,Math.min(100,Math.round(score)));
   const st=score>=90?3:score>=60?2:1;
   const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; gHint(null);
@@ -180,11 +181,13 @@ function showResult(score,sub){
     (prevBest>0&&score>prevBest?'<span class="chip a-pop" style="background:color-mix(in srgb,var(--good) 18%,var(--card));animation-delay:.7s">New best!</span>':'')+
     '<div class="chip" style="font-size:14px"><span class="coinic"></span>&nbsp;+'+reward+' gold'+(S.premium?' (2× Plus)':'')+'</div>'+
     '<div class="muted small">'+DIFFS[diffLv()].n+' difficulty'+(DIFFS[diffLv()].gold>1?' · '+DIFFS[diffLv()].gold+'× gold':'')+'</div>'+
-    '<div class="rgain"><div class="lbl"><span>'+I.n+'</span><span class="num">'+(before!=null&&before!==after?before+' → ':'')+after+'</span></div><div class="bar"><i style="width:'+(before||0)+'%"></i></div></div>'+
-    '<div class="muted small">Best: '+S.best[g.id]+' · mind score '+S.iq+'</div>'+
+    '<div class="rgains">'+Object.keys(gains).map(k=>{ const G=gains[k];
+      return '<div class="rgain"><div class="lbl"><span>'+INTEL[k].n+' <span class="plus num">+'+G.add+'</span></span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
+        '<div class="bar"><i style="width:'+G.before+'%;background:'+INTEL[k].c+'" data-to="'+G.after+'"></i></div></div>'; }).join('')+'</div>'+
+    '<div class="muted small">Best: '+S.best[g.id]+' · mind score '+(S.iq!==iqBefore?iqBefore+' → ':'')+S.iq+'</div>'+
     '<div class="rowbtns" style="justify-content:center;margin-top:8px"><button class="btn" data-act="replay" data-g="'+g.id+'">Play again</button><button class="btn primary" data-act="closegame">Done</button></div></div>';
   countUp($('#rscore'),score,750);
-  gLater(()=>{ const b=body.querySelector('.rgain .bar i'); if(b) b.style.width=after+'%'; },60);
+  gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
   if(st>=2) burst(st===3?64:36);
   sfx('win');
 }

@@ -22,14 +22,28 @@ const IORDER = ['linguistic','logical','interpersonal','intrapersonal','musical'
 /* each puzzle has its own tile color; it also fills the screen while you play it */
 const GAMES = [
   {id:'ripple', c:'#E8590C', name:'Word Ripple', tag:'Word ladder', intel:'linguistic', wide:true},
-  {id:'link', c:'#2F9E44',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic'},
+  {id:'link', c:'#2F9E44',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic', w:{linguistic:.4}},
   {id:'tumble', c:'#1C7ED6', name:'Target Tumble', tag:'Number fusion', intel:'logical'},
   {id:'forge', c:'#7048E8',  name:'Shape Forge', tag:'Fit the pieces', intel:'spatial'},
-  {id:'path', c:'#0C8599',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial'},
-  {id:'locks', c:'#8C5A2B',  name:'Number Locks', tag:'Deduction', intel:'logical'},
-  {id:'echo', c:'#C2255C',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical'},
-  {id:'mood', c:'#C98200',   name:'Mood Match', tag:'Read the room', intel:'interpersonal'},
-  {id:'trail', c:'#E03131',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic'}
+  {id:'path', c:'#0C8599',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial', w:{logical:.3}},
+  {id:'locks', c:'#8C5A2B',  name:'Number Locks', tag:'Deduction', intel:'logical', w:{intrapersonal:.2}},
+  {id:'echo', c:'#C2255C',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical', w:{kinaesthetic:.2}},
+  {id:'mood', c:'#C98200',   name:'Mood Match', tag:'Read the room', intel:'interpersonal', w:{intrapersonal:.3}},
+  {id:'trail', c:'#E03131',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic', w:{spatial:.2}},
+  {id:'anagram', c:'#9C36B5', name:'Letter Swap', tag:'Unscramble words', intel:'linguistic'},
+  {id:'pairs', c:'#4263EB',  name:'Word Pairs', tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
+  {id:'sequence', c:'#1864AB', name:'Number Run', tag:'What comes next', intel:'logical'},
+  {id:'kind', c:'#F06595',   name:'Kind Words', tag:'Say the right thing', intel:'interpersonal', w:{intrapersonal:.3,linguistic:.2}},
+  {id:'gift', c:'#A61E4D',   name:'Gift Guess', tag:'Know your friends', intel:'interpersonal', w:{logical:.3}},
+  {id:'sure', c:'#5F3DC4',   name:'Sure Thing', tag:'Know what you know', intel:'intrapersonal', w:{logical:.3}},
+  {id:'breath', c:'#1098AD', name:'Steady Breath', tag:'Calm your rhythm', intel:'intrapersonal', w:{kinaesthetic:.2}},
+  {id:'holdback', c:'#C92A2A', name:'Hold Back', tag:'Stop and think', intel:'intrapersonal', w:{kinaesthetic:.3}},
+  {id:'pitch', c:'#D6336C',  name:'Pitch Climb', tag:'Higher or lower', intel:'musical'},
+  {id:'beat', c:'#0CA678',   name:'Beat Keeper', tag:'Keep the tempo', intel:'musical', w:{kinaesthetic:.3}},
+  {id:'rotate', c:'#6741D9', name:'Turn It', tag:'Spot the rotation', intel:'spatial'},
+  {id:'odd', c:'#5C940D',    name:'Odd One Out', tag:'Nature sorting', intel:'naturalistic', w:{logical:.2}},
+  {id:'sort', c:'#2B8A3E',   name:'Sort It', tag:'Group by kind', intel:'naturalistic'},
+  {id:'catch', c:'#F76707',  name:'Quick Catch', tag:'Fast reflexes', intel:'kinaesthetic', w:{spatial:.2}}
 ];
 const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4E0','#D7D7CF'];
 /* ---------- 3D avatar options ----------
