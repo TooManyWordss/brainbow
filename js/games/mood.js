@@ -40,7 +40,7 @@ IMPL.mood=function(el){
       '<div class="emorow" style="grid-template-columns:repeat('+Math.min(4,R.o.length)+',1fr)">'+R.o.map(o=>{ let cls='';
         if(picked){ if(o===R.a) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
         return '<button class="tac emo'+(picked?'':' drg')+cls+'" data-o="'+o+'" aria-label="Feeling '+FEEL[o]+'">'+o+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(right?'Read it right · +20':(picked==='⏱'?'Out of time — ':'')+'Most would feel '+FEEL[R.a]+' '+R.a):'',picked?(right?'ok':'bad'):'')+'</div>';
+      gMsg(picked?(right?'Read it right · +20':(picked==='⏱'?'Out of time — ':'')+'Most would feel '+FEEL[R.a]+' '+R.a):'',picked?(right?'ok':'bad'):'')+gBar()+'</div>';
     enter=false;
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) pick('⏱'); },CFG.sec*1000); }

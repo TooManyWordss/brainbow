@@ -47,7 +47,7 @@ IMPL.tumble=function(el){
       '<div class="oprow">'+OPS.map(o=>'<button data-o="'+o+'" class="tac'+(op===o?' sel':'')+'" '+(selA<0?'disabled':'')+' aria-label="'+OPN[o]+'">'+o+'</button>').join('')+'</div>'+
       '<div class="eqs">'+eqs.map((q,i)=>'<span class="'+(i===eqs.length-1&&fresh>=0?'a-fade':'')+'">'+q+'</span>').join('')+'</div>'+
       gMsg(msg,kind)+
-      '<div class="rowbtns"><button class="btn sm" data-r="undo" '+(hist.length?'':'disabled')+'>Undo</button><button class="btn sm" data-r="reset">Restart</button></div></div>';
+      gBar([['undo','Undo',!hist.length]],[['reset','Restart']])+'</div>';
     fresh=-1;
   }
   function finishRound(){

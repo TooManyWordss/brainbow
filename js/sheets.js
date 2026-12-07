@@ -1,7 +1,11 @@
 'use strict';
 /* ---------- sheets ---------- */
-function openSheet(html){ $('#sheet').innerHTML=html; $('#sheetwrap').hidden=false; }
-function closeSheet(){ $('#sheetwrap').hidden=true; }
+/* openSheet(html, {center, onClose}): center = a small dialog in the middle instead of a bottom sheet;
+   onClose runs once when this sheet goes away (closed, or replaced by another sheet). */
+let sheetOnClose=null;
+function openSheet(html,o){ o=o||{}; const f=sheetOnClose; sheetOnClose=null; if(f) f();
+  $('#sheet').innerHTML=html; const w=$('#sheetwrap'); w.classList.toggle('center',!!o.center); w.hidden=false; sheetOnClose=o.onClose||null; }
+function closeSheet(){ $('#sheetwrap').hidden=true; const f=sheetOnClose; sheetOnClose=null; if(f) f(); }
 function sheetHead(title){ return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b class="disp" style="font-size:18px">'+title+'</b><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>'; }
 
 let payPlan='annual';

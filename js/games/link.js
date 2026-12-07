@@ -50,7 +50,7 @@ IMPL.link=function(el){
           if(picked){ if(o===R.ans) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
           return '<button class="tac opt'+(picked?'':' drg')+cls+'" data-o="'+o+'">'+o+'</button>'; }).join('')+'</div>'+gMsg(msg,kind);
     }
-    el.innerHTML=h+'</div>'; enter=false;
+    el.innerHTML=h+gBar()+'</div>'; enter=false;
   }
   function toggle(i,want){
     const has=sel.includes(i); if(want==null) want=!has;
