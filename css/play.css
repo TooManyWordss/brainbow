@@ -1,0 +1,184 @@
+/* ===== the screens around a puzzle: title, play bar, pause, hint check, how to play, results =====
+   Everything sits on the puzzle's own color (--c on #gameovl) with white type. */
+
+/* --- game logo: glyph on a tilted badge, name stacked — first word solid, the rest outlined --- */
+.logo{--lg:28px;--lgc:#fff;display:inline-flex;align-items:center;gap:calc(var(--lg) * .45);color:#fff;text-align:left}
+.lgic{flex:none;display:grid;place-items:center;width:calc(var(--lg) * 2.05);aspect-ratio:1;border-radius:calc(var(--lg) * .6);
+  background:#fff;color:var(--c);transform:rotate(-8deg);box-shadow:0 calc(var(--lg) * .18) 0 rgba(0,0,0,.22)}
+.lgic svg{width:60%;height:60%}
+.lgtx{display:flex;flex-direction:column;align-items:flex-start;font-family:Outfit;font-weight:800;font-size:var(--lg);line-height:.95;
+  text-transform:uppercase;letter-spacing:-.01em}
+.lgtx b{font-weight:800;text-shadow:0 calc(var(--lg) * .1) 0 rgba(0,0,0,.2)}
+.lgtx b+b{color:transparent;-webkit-text-stroke:calc(var(--lg) * .07) var(--lgc);text-shadow:none;letter-spacing:.02em;
+  paint-order:stroke fill}
+@supports not (-webkit-text-stroke:1px #000){.lgtx b+b{color:inherit;opacity:.8}}
+.logo.xl{--lg:40px}.logo.sm{--lg:19px}
+/* on a light card (how-to sheet) the logo takes the puzzle color */
+.howto .logo{color:var(--c);--lgc:var(--c)}
+.howto .lgic{background:var(--c);color:#fff}
+.howto .lgtx b{text-shadow:none}
+
+/* five rising difficulty bars */
+.dbars{display:inline-flex;align-items:flex-end;gap:2px;margin-right:6px;vertical-align:-1px}
+.dbars i{width:4px;border-radius:1.5px;background:rgba(255,255,255,.35)}
+.dbars i:nth-child(1){height:5px}.dbars i:nth-child(2){height:7px}.dbars i:nth-child(3){height:9px}.dbars i:nth-child(4){height:11px}.dbars i:nth-child(5){height:13px}
+.dbars i.on{background:#fff}
+
+/* --- round buttons on the color --- */
+.pbtn{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff;flex:none;
+  transition:transform .09s,background-color .15s}
+.pbtn:active{transform:scale(.92);background:rgba(255,255,255,.3)}
+.pbtn svg{width:22px;height:22px}
+.ovl .pbtn:focus-visible{outline-color:#fff}
+
+/* --- play bar: pause · clock + round · help --- */
+.playbar{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:10px;margin-bottom:14px}
+.pclock{display:flex;flex-direction:column;align-items:center;color:#fff;line-height:1.1;min-width:0}
+.pclock b{font-family:Outfit;font-weight:800;font-size:24px;letter-spacing:.02em}
+.pclock span{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;opacity:.85;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ovl .gstatus{justify-content:center;flex-wrap:wrap}
+.ovl .gstatus:empty{display:none}
+
+/* --- action bar under the board: game buttons either side of the hint --- */
+.abar{display:flex;justify-content:center;gap:8px;margin-top:2px}
+.abtn{flex:1 1 0;min-width:0;height:44px;border-radius:13px;background:rgba(0,0,0,.2);color:#fff;font-weight:800;font-size:12.5px;
+  letter-spacing:.07em;text-transform:uppercase;box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform .09s,box-shadow .09s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.abtn:not(:disabled):active{transform:translateY(3px);box-shadow:0 0 0 rgba(0,0,0,.22)}
+.abtn:disabled{opacity:.4;cursor:default}
+.abtn.hint{background:#fff;color:var(--c)}
+.abtn.hint:only-child{flex:0 1 190px}
+.abtn .hcost{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;color:var(--mut);letter-spacing:0}
+.abtn .hcost .coinic{width:11px;height:11px}
+.ovl .abtn:focus-visible{outline-color:#fff}
+
+/* --- paused: everything on the board holds still; with the pause screen the board is hidden --- */
+.ovl.paused #gbody *,.ovl.paused #gbody *::before,.ovl.paused #gbody *::after{animation-play-state:paused!important}
+.ovl.pscreen #gbody,.ovl.pscreen #playbar{visibility:hidden}
+.pausescr{position:fixed;inset:0;z-index:41;background:var(--c);display:grid;place-items:center;overflow-y:auto;
+  padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));
+  animation:fadeup .2s ease-out backwards}
+.pzin{width:100%;max-width:360px;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ptitle{font-family:Outfit;font-weight:800;font-size:34px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.ptime{font-weight:700;font-size:17px;opacity:.85}
+.pava{margin:14px 0 6px;animation:bob 2.8s ease-in-out infinite}
+.pava .ava.big{width:132px;height:132px;box-shadow:0 8px 0 rgba(0,0,0,.18)}
+.pmsg{margin:0 0 8px;opacity:.92;max-width:290px}
+.pnote{margin:0;font-size:12px;opacity:.75}
+.pzin .btn{width:100%}
+
+/* --- shared big buttons on the color --- */
+.ibtns{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.ovl .btn.ibig{padding:15px;font-size:15.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;border-radius:15px}
+.btn.ibig svg{width:17px;height:17px}
+.ovl .btn.iline{background:transparent;border:2px solid rgba(255,255,255,.55);color:#fff;box-shadow:none;padding:12px;
+  font-weight:800;font-size:13.5px;letter-spacing:.07em;text-transform:uppercase;border-radius:15px}
+.ovl .btn.iline:active{background:rgba(255,255,255,.14);transform:none}
+.ovl .btn.iline.quiet{border-color:transparent;opacity:.85}
+
+/* --- title screen --- */
+.itop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ichip{background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.intro{display:flex;flex-direction:column;min-height:calc(100dvh - 40px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.ihero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;color:#fff;padding:26px 0}
+.ihero .logo{margin-bottom:8px}
+.imeta{display:flex;align-items:center;gap:14px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;opacity:.95}
+.idiff{display:inline-flex;align-items:center}
+.igoal{margin:0;font-size:16.5px;font-weight:500;max-width:310px;line-height:1.45}
+.isolved{background:#fff;color:var(--c);border-radius:999px;padding:5px 13px;font-weight:800;font-size:13px}
+.ibest{text-align:center;color:#fff;font-size:13px;opacity:.88;margin-top:2px}
+
+/* --- hint check: a small dialog in the middle --- */
+.sheetwrap.center{align-items:center;padding:20px}
+.sheetwrap.center .sheet{border-radius:22px;max-width:340px;padding:22px 20px 16px;animation:pop .3s cubic-bezier(.3,1.5,.5,1) backwards}
+.hask{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.hask>b{font-size:21px;font-weight:800}
+.hask p{margin:0}
+.hask .btn.primary{padding:12px;font-weight:700;background:var(--c);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.hask .btn .coinic{width:12px;height:12px;margin-left:2px}
+.hbulb{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--gold) 18%,var(--card));color:var(--gold)}
+.hbulb svg{width:28px;height:28px}
+
+/* --- how to play sheet --- */
+.hlogo{display:flex;justify-content:center;margin:4px 0 2px}
+.hgoal{text-align:center;font-weight:600;margin:0 6px 10px}
+.acc{border-top:1px solid var(--line)}
+.acc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 2px;font-weight:700;font-family:Outfit;font-size:16px}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::before{content:'';width:0;height:0;border-left:7px solid var(--c);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s}
+.acc[open] summary::before{transform:rotate(90deg)}
+.acc ul{margin:0 0 12px;padding-left:22px;color:var(--mut);display:flex;flex-direction:column;gap:5px}
+
+/* mini demos */
+.demo{height:150px;border-radius:18px;background:color-mix(in srgb,var(--c) 13%,var(--card));display:grid;place-items:center;margin:12px 0;overflow:hidden}
+.dm{display:flex;gap:6px;align-items:center}
+.dm.col{flex-direction:column}
+.dm .row{display:flex;gap:5px;justify-content:center}
+.dt{display:grid;place-items:center;width:30px;height:32px;border-radius:8px;background:var(--card);border:1.5px solid var(--line);
+  font-family:Outfit;font-weight:800;font-size:15px;color:var(--ink);box-shadow:0 2px 0 var(--lipn)}
+.dt.s{width:22px;height:21px;font-size:12px;border-radius:6px}
+.dt.on{background:var(--c);border-color:transparent;color:#fff}
+.w{animation:dwave 5s var(--d,0s) infinite backwards}
+@keyframes dwave{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:none}78%{opacity:1;transform:none}90%,100%{opacity:0}}
+.fl{animation:dflash 3.4s var(--d,0s) infinite backwards}
+@keyframes dflash{0%,100%{opacity:0}3%{opacity:1}11%{opacity:0}}
+.dc{position:relative;display:grid;place-items:center;width:44px;height:46px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-size:23px;box-shadow:0 2px 0 var(--lipn)}
+.dc .ring{position:absolute;inset:-4px;border:3px solid var(--c);border-radius:15px}
+.dc .dim{position:absolute;inset:0;border-radius:11px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.dchip{background:var(--c);color:#fff;font-family:Outfit;font-weight:800;letter-spacing:.06em;font-size:13px;border-radius:8px;padding:3px 10px}
+.dok{color:var(--good);font-weight:800;font-size:12.5px}
+.dtarget{font-family:Outfit;font-weight:800;font-size:22px;line-height:1;background:var(--card);border:2px solid var(--c);color:var(--ink);border-radius:10px;padding:3px 14px}
+.dgrid{display:grid;gap:4px}
+.dg{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:6px;background:var(--card);border:1.5px solid var(--line);
+  font-family:Outfit;font-weight:800;font-size:14px;color:var(--ink);overflow:hidden}
+.dg.guide{border-style:dashed;border-color:color-mix(in srgb,var(--c) 55%,var(--line))}
+.dg i{position:absolute;inset:0;font-style:normal;display:grid;place-items:center}
+.dg b{position:absolute;width:56%;height:56%;border-radius:50%;z-index:1}
+.dgrid .dg.num i{background:var(--c);color:#fff}
+.ddial{display:flex;flex-direction:column;align-items:center;gap:1px}
+.ddial small{font-size:9.5px;font-weight:800;color:var(--mut)}
+.ddial b{position:relative;display:grid;place-items:center;width:34px;height:36px;border-radius:9px;background:var(--card);border:1.5px solid var(--line);font-family:Outfit;font-size:18px;color:var(--mut)}
+.ddial b i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;background:var(--card);color:var(--ink);border-radius:8px}
+.dclue{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:700;background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:1px 9px}
+.dclue i{font-style:normal;color:var(--good)}
+.dpads{display:grid;grid-template-columns:repeat(2,46px);gap:9px}
+.dpad{position:relative;aspect-ratio:1;border-radius:13px;background:var(--pc);opacity:.85;overflow:visible}
+.dpad i{position:absolute;inset:0;border-radius:13px;background:#fff;opacity:0}
+.dpad i.fl{background:color-mix(in srgb,#fff 55%,transparent)}
+.dpad i.tap{background:none;inset:-5px;border:3px solid var(--ink);border-radius:17px}
+.dscene{background:var(--card);border-left:4px solid var(--c);border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:240px}
+@media (prefers-reduced-motion:reduce){
+  .w{animation:none;opacity:1}.fl{animation:none;opacity:0}
+  .pava{animation:none}
+}
+
+/* --- results --- */
+.result{display:flex;flex-direction:column;gap:14px;color:#fff;padding-bottom:10px}
+.rhero{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-top:6px}
+.rhead{margin:6px 0 0;font-weight:800;font-size:30px;letter-spacing:.01em;text-transform:uppercase;line-height:1.05}
+.rsub{opacity:.9;font-weight:600}
+.ovl .result .stars span{color:rgba(255,255,255,.28)}
+.ovl .result .stars span.on{color:#FFD43B;filter:drop-shadow(0 3px 0 rgba(0,0,0,.22))}
+.rstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rst{background:var(--card);color:var(--ink);border-radius:16px;padding:9px 4px 10px;text-align:center;display:flex;flex-direction:column;gap:1px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.rst span{font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+.rst b{font-family:Outfit;font-weight:800;font-size:27px;line-height:1.15}
+.rst small{font-size:11px;color:var(--mut);font-weight:600}
+.rst.pts{background:#FFF3BF;color:#3B2F00}
+.rst.pts span,.rst.pts small{color:#7A6400}
+.ovl .result .rgain{max-width:none;margin:0;background:rgba(0,0,0,.18);border-radius:16px;padding:11px 13px}
+.ovl .result .rgain .bar{background:rgba(255,255,255,.25)}
+.ovl .result .rgain .bar i{background:#fff}
+.rnote{font-size:12px;opacity:.85;margin-top:6px}
+.rboard{background:var(--card);color:var(--ink);border-radius:18px;padding:12px;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.rbhead{display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-bottom:9px}
+.rbgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rbc{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 9px 5px 5px;border-radius:12px;background:color-mix(in srgb,var(--line) 50%,var(--card));opacity:.6}
+.rbc.on{opacity:1;background:color-mix(in srgb,var(--gc) 13%,var(--card))}
+.rbc.me{outline:2.5px solid var(--gc);outline-offset:-1px}
+.rbi{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:var(--gc);color:#fff;flex:none}
+.rbc:not(.on) .rbi{background:var(--mut)}
+.rbi svg{width:18px;height:18px}
+.rbc b{font-family:Outfit;font-weight:800;font-size:16px}
+.howto>.btn.primary{background:var(--c);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--c) 60%,#000)}

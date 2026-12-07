@@ -49,13 +49,13 @@ IMPL.forge=function(el){
     el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat num">'+covered+'/'+L.guides.length+' covered · '+miss+' misses</span></div>'+
       '<div class="ghint">Cover every dashed cell exactly. Drag a piece onto the board — tap it to rotate first if needed.</div>'+
       '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', tap again to rotate')+'">'+mini(idx)+p.name+(placed[idx]?' ✓':'')+'</button>').join('')+
-      '<button class="btn sm" data-r="rot">↻ Rotate</button><button class="btn sm" data-r="clear">Clear</button></div>'+
+      '</div>'+
       '<div class="grid5'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr)">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         const g=L.guides.some(x=>x[0]===r&&x[1]===c); const f=o[r+','+c];
         if(f!=null){ const k=placed[f].findIndex(x=>x[0]===r&&x[1]===c);
           return '<button class="gcell fill drg'+(f===freshP?' a-pop':'')+'" data-rc="'+r+','+c+'" style="--pc:'+PCOL[f]+';animation-delay:'+(k*45)+'ms" aria-label="Placed piece, tap to lift"></button>'; }
         return '<button class="gcell'+(g?' guide':'')+'" data-rc="'+r+','+c+'" aria-label="'+(g?'Target cell':'Empty cell')+'"></button>'; }).join('')+'</div>'+
-      gMsg(msg,kind)+'</div>';
+      gMsg(msg,kind)+gBar([['clear','Clear']],[['rot','↻ Rotate']])+'</div>';
     freshP=-1; shakeG=false;
   }
   function checkWin(){ const o=occ(); return levels[li].guides.every(g=>o[g[0]+','+g[1]]!=null); }

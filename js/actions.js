@@ -3,7 +3,12 @@
 const ACTIONS={
   nav:d=>setView(d.v),
   open:d=>openGame(d.g),
-  replay:d=>{ openGame(d.g); },
+  replay:d=>{ openGame(d.g); startPlay(); },
+  play:()=>startPlay(),
+  howto:()=>openHowTo(),
+  pause:()=>gPause(true),
+  resume:()=>gResume(),
+  usehint:()=>takeHint(),
   closegame:()=>closeGame(),
   hint:()=>useHint(),
   calm:d=>{ calMonth=addMonths(calMonth+'-01',Number(d.k)).slice(0,7); renderView(); },
