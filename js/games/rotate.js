@@ -34,7 +34,7 @@ IMPL.rotate=function(el){
       '<div class="card shpbase">'+shapeHTML(Q.base,'big')+'</div>'+
       '<div class="shpopts" style="grid-template-columns:repeat('+Math.min(Q.opts.length,5)+',1fr)">'+Q.opts.map((o,i)=>{ let c=''; if(picked!=null){ if(o.ok) c=' good'; else if(i===picked) c=' bad'; }
         return '<button class="tac shpopt'+c+'" data-i="'+i+'" aria-label="Choice '+(i+1)+'">'+shapeHTML(o.cs)+'</button>'; }).join('')+'</div>'+
-      gMsg(picked!=null?(picked>=0&&Q.opts[picked].ok?'Yes — that’s the same piece, turned':picked===-1?'Out of time':'That one is flipped, not turned'):'',picked!=null?(picked>=0&&Q.opts[picked].ok?'ok':'bad'):'')+'</div>';
+      gMsg(picked!=null?(picked>=0&&Q.opts[picked].ok?'Yes — that’s the same piece, turned':picked===-1?'Out of time':'That one is flipped, not turned'):'',picked!=null?(picked>=0&&Q.opts[picked].ok?'ok':'bad'):'')+gBar()+'</div>';
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose(-1); },CFG.sec*1000); }
   function choose(i){ if(busy) return; busy=true; tok++; picked=i; const ok=i>=0&&rounds[ri].opts[i].ok;

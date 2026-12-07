@@ -26,7 +26,7 @@ IMPL.sort=function(el){
       '<div class="bins" style="grid-template-columns:repeat('+R.bins.length+',1fr)">'+R.bins.map((b,i)=>'<div class="bin dropzone" data-b="'+i+'"><div class="bhead"><span class="em">'+b.e+'</span>'+esc(b.n)+'</div><div class="bitems">'+
         R.items.map((it,k)=>placed[k]===i?'<span class="bit a-pop" title="'+esc(it.n)+'">'+it.e+'</span>':'').join('')+'</div></div>').join('')+'</div>'+
       '<div class="sortitems">'+R.items.map((it,k)=>placed[k]!=null?'':'<button class="tac sitem2 drg'+(sel===k?' sel':'')+'" data-k="'+k+'"><span class="em">'+it.e+'</span><span>'+esc(it.n)+'</span></button>').join('')+'</div>'+
-      gMsg(msg,kind)+'</div>';
+      gMsg(msg,kind)+gBar()+'</div>';
   }
   function drop(k,b){
     const R=rounds[ri]; if(busy||placed[k]!=null) return; const it=R.items[k];

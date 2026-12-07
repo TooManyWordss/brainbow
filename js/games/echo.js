@@ -14,7 +14,7 @@ IMPL.echo=function(el){
       '<div class="ghint">Watch and listen, then tap the pads in the same order. Each round adds a note.</div>'+
       '<div class="pads" style="'+(CFG.p===6?'grid-template-columns:repeat(3,1fr);max-width:330px':CFG.p===3?'grid-template-columns:repeat(3,1fr);max-width:330px':'')+'">'+colors.map((c,i)=>'<button class="pad" data-i="'+i+'" style="--pc:'+c+'" aria-label="Pad '+names[i]+'" '+(phase!=='input'?'disabled':'')+'></button>').join('')+'</div>'+
       '<div class="seqdots" aria-hidden="true">'+seq.map(()=>'<i></i>').join('')+'</div>'+
-      (phase==='idle'?'<button class="btn primary" data-r="start">Start</button>':gMsg(note,kind))+'</div>';
+      (phase==='idle'?'<button class="btn primary" data-r="start">Start</button>':gMsg(note,kind))+gBar()+'</div>';
   }
   function lit(i,on){ const p=el.querySelector('.pad[data-i="'+i+'"]'); if(p) p.classList.toggle('lit',on); }
   function play(){

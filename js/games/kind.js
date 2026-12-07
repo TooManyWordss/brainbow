@@ -31,7 +31,7 @@ IMPL.kind=function(el){
       '<div class="card scene dropzone bubble" data-zone="said">'+esc(Q.s)+'</div>'+
       '<div class="replies">'+Q.o.map((o,i)=>{ let c=''; if(picked){ if(o===Q.b) c=' good'; else if(o===picked) c=' bad'; }
         return '<button class="tac reply'+(picked?'':' drg')+c+'" data-i="'+i+'">'+esc(o)+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(picked===Q.b?'Kind and caring · '+Q.why:(picked==='⏱'?'Out of time. ':'')+'A kinder reply: '+Q.why):'',picked?(picked===Q.b?'ok':'bad'):'')+'</div>';
+      gMsg(picked?(picked===Q.b?'Kind and caring · '+Q.why:(picked==='⏱'?'Out of time. ':'')+'A kinder reply: '+Q.why):'',picked?(picked===Q.b?'ok':'bad'):'')+gBar()+'</div>';
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose('⏱'); },CFG.sec*1000); }
   function choose(o){

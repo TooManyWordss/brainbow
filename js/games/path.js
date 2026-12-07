@@ -55,7 +55,7 @@ IMPL.path=function(el){
         const inner=ep?'<span class="pdot'+(active===ep?' act':'')+'" style="--pc:'+COLS[ep]+'"></span>':'';
         return '<button class="gcell'+(own?' fill':'')+(isFresh?' a-pop':'')+'" data-rc="'+r+','+c+'"'+(own?' style="--pc:'+COLS[own]+'"':'')+' aria-label="'+(ep?ep+' endpoint':own?own+' path':'Empty square')+'">'+inner+'</button>'; }).join('')+'</div>'+
       gMsg(msg,kind)+
-      '<div class="rowbtns"><button class="btn sm" data-r="reset">Restart level</button></div></div>';
+      gBar([['reset','Restart']])+'</div>';
     freshRC=null; shakeG=false;
   }
   function bad(msg,quiet){ if(quiet) return; shakeG=true; sfx('bad'); draw(msg,'bad'); }

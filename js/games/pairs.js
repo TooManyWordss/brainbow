@@ -20,7 +20,7 @@ IMPL.pairs=function(el){
       '<div class="ghint">Match words that mean <b>'+(R.kind==='same'?'the same':'the opposite')+'</b>. Drag each word on the right onto its partner'+(CFG.x?' — some words have no partner.':'.')+'</div>'+
       '<div class="pcols"><div class="pcol">'+R.left.map(w=>'<div class="pleft'+(done[w]?' ok':'')+'" data-w="'+w+'"><b>'+w+'</b>'+(done[w]?'<span class="pmatch a-pop">'+done[w]+'</span>':'<span class="pdrop">drop here</span>')+'</div>').join('')+'</div>'+
       '<div class="pcol">'+R.right.map(w=>'<button class="tac pright'+(placed.includes(w)?' gone':' drg')+'" data-r="'+w+'"'+(placed.includes(w)?' disabled':'')+'>'+w+'</button>').join('')+'</div></div>'+
-      gMsg(msg,kind)+'</div>';
+      gMsg(msg,kind)+gBar()+'</div>';
   }
   let sel=null;
   function tryPair(l,r){

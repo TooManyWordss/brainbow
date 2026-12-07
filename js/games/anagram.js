@@ -21,7 +21,7 @@ IMPL.anagram=function(el){
       '<div class="ghint">Drag the letters into the slots to spell a 4-letter word.'+(CFG.x?' '+(CFG.x>1?CFG.x+' letters don’t':'One letter doesn’t')+' belong.':'')+' Tap a slot to take a letter back.</div>'+
       '<div class="lslots">'+slots.map((t,i)=>'<button class="lslot tac'+(t!=null?' full':'')+'" data-slot="'+i+'" aria-label="Slot '+(i+1)+(t!=null?', '+R.tiles[t].c:', empty')+'">'+(t!=null?R.tiles[t].c:'')+'</button>').join('')+'</div>'+
       '<div class="ltiles">'+R.tiles.map((t,i)=>'<button class="ltile tac'+(used(i)?' gone':' drg')+'" data-t="'+i+'"'+(used(i)?' disabled':'')+' aria-label="Letter '+t.c+'">'+t.c+'</button>').join('')+'</div>'+
-      gMsg(msg,kind)+'<div class="rowbtns"><button class="btn sm" data-r="clear">Clear</button><button class="btn sm" data-r="shuffle">Shuffle</button></div></div>';
+      gMsg(msg,kind)+gBar([['clear','Clear']],[['shuffle','Shuffle']])+'</div>';
   }
   function place(t,slot){
     if(busy||used(t)) return;

@@ -19,7 +19,7 @@ IMPL.holdback=function(el){
       '<div class="ghint">'+rule.txt+'</div>'+
       '<button class="hbpad'+(state==='sign'?' live':'')+'" id="hbpad" aria-label="Tap pad">'+
         (state==='idle'?'<span class="btn primary">Start</span>':state==='sign'?'<span class="sign '+T.c+' '+T.s+' a-pop"></span>':'<span class="dotc">'+(note||'')+'</span>')+'</button>'+
-      gMsg(state==='flip'?'Rule flip! Now tap RED':'',state==='flip'?'bad':'')+'</div>';
+      gMsg(state==='flip'?'Rule flip! Now tap RED':'',state==='flip'?'bad':'')+gBar()+'</div>';
   }
   function next(){
     ti++; tapped=false;

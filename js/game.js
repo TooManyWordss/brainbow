@@ -1,8 +1,41 @@
 'use strict';
 /* ---------- game flow ---------- */
 let curGame=null, gSession=0;
-/* Timers tied to the open puzzle: they are dropped when it closes or another one opens. */
-function gLater(fn,ms){ const s=gSession; return setTimeout(()=>{ if(s===gSession) fn(); },ms); }
+/* Where the open puzzle is: 'intro' (title screen), 'play', 'done' (results) or 'off' (closed). */
+let gStage='off';
+/* ---------- the play clock ----------
+   Pausing stops the clock, every puzzle timer and every animation on the board. gNow() is a clock
+   that does not move while paused, so timed puzzles can use it instead of Date.now(). */
+let gPaused=false, gPauseAt=0, gPausedMs=0, gStartAt=0, gClockI=null, gHints=0, gRound=null;
+const gNow=()=>Date.now()-gPausedMs-(gPaused?Date.now()-gPauseAt:0);
+const gElapsed=()=>Math.max(0,(gNow()-gStartAt)/1000);
+const fmtT=s=>{ s=Math.max(0,Math.floor(s)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+/* Timers tied to the open puzzle: they are dropped when it closes or another one opens,
+   and they hold still while the puzzle is paused. */
+const gTimers=new Set();
+function armT(t){ t.due=Date.now()+t.rem; t.h=setTimeout(()=>{ gTimers.delete(t); if(t.s===gSession) t.fn(); },t.rem); }
+function gLater(fn,ms){ const t={fn,s:gSession,rem:ms||0,due:0,h:null}; gTimers.add(t); if(!gPaused) armT(t); return t; }
+function newSession(){ gSession++; gTimers.forEach(t=>clearTimeout(t.h)); gTimers.clear(); }
+function tickClock(){
+  const c=$('#gclock'); if(c) c.textContent=fmtT(gElapsed());
+  const r=$('#ground'); if(r&&curGame) r.textContent=curGame.name+(gRound?' · Round '+gRound[0]+' of '+gRound[1]:'');
+}
+function startClock(){ clearInterval(gClockI); tickClock(); gClockI=setInterval(tickClock,250); }
+function stopClock(){ clearInterval(gClockI); gClockI=null; }
+function gPause(withScreen){
+  if(gStage!=='play'||gPaused) return false;
+  gPaused=true; gPauseAt=Date.now();
+  gTimers.forEach(t=>{ clearTimeout(t.h); t.rem=Math.max(0,t.due-Date.now()); });
+  $('#gameovl').classList.add('paused'); tickClock();
+  if(withScreen) drawPause();
+  return true;
+}
+function gResume(){
+  if(!gPaused) return;
+  gPausedMs+=Date.now()-gPauseAt; gPaused=false;
+  $('#gameovl').classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
+  gTimers.forEach(armT); tickClock();
+}
 /* Puzzles come from a seeded generator, so a given day + game + difficulty is always the same puzzle
    (that is what lets you go back and play an earlier day). */
 let rngS=null;
@@ -17,8 +50,15 @@ const byDiff=arr=>arr[diffLv()];
 const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* shared puzzle UI pieces */
-function pips(cur,n){ let s='<span class="pips" aria-label="Stage '+Math.min(cur+1,n)+' of '+n+'">';
-  for(let i=0;i<n;i++) s+='<i class="'+(i<cur?'done':i===cur?'now':'')+'"></i>'; return s+'</span>'; }
+/* the round now shows in the play bar ("Round 2 of 3") instead of on the board */
+function pips(cur,n){ gRound=[Math.min(cur+1,n),n]; tickClock(); return ''; }
+/* the bar under each board: the game's own buttons either side of the hint button.
+   left/right: [[data-r, label, disabled], ...] */
+function gBar(left,right){
+  const b=x=>'<button class="abtn" data-r="'+x[0]+'"'+(x[2]?' disabled':'')+'>'+x[1]+'</button>';
+  return '<div class="abar">'+(left||[]).map(b).join('')+
+    '<button class="abtn hint" data-act="hint" aria-label="Hint, costs '+HINT_COST+' gold">Hint <span class="hcost"><span class="coinic"></span>'+HINT_COST+'</span></button>'+
+    (right||[]).map(b).join('')+'</div>'; }
 function gMsg(msg,kind){ return '<div class="gmsg'+(kind?' '+kind:'')+'" role="status">'+(msg?'<span class="a-fade">'+msg+'</span>':'')+'</div>'; }
 function burst(n){
   const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
@@ -97,15 +137,21 @@ function gTrace(el,sel,onCell){
    Each game registers gHint(fn). fn() returns a function that reveals the hint, or a string / null
    when no hint applies right now (nothing is charged then). */
 const HINT_COST=5;
-let hintFn=null;
-function gHint(fn){ hintFn=fn; const b=$('#hintbtn'); if(b) b.hidden=!fn; }
+let hintFn=null, pendingHint=null;
+function gHint(fn){ hintFn=fn; }
+/* asking for a hint pauses the clock and asks first; the gold is only taken on "Use hint" */
 function useHint(){
-  if(!hintFn||!curGame) return;
+  if(!hintFn||!curGame||gStage!=='play'||gPaused) return;
   const r=hintFn();
   if(typeof r!=='function'){ toast(r||'No hint needed right now'); return; }
-  if(S.coins<HINT_COST){ toast('A hint costs '+HINT_COST+' gold — solve puzzles to earn more'); openGold(); return; }
-  S.coins-=HINT_COST; S.updated=Date.now(); save(); syncUp(); renderHeader();
-  r(); toast('Hint used · −'+HINT_COST+' gold');
+  pendingHint=r; gPause(false);
+  openHintAsk();
+}
+function takeHint(){
+  const r=pendingHint; pendingHint=null; if(!r||!curGame) return closeSheet();
+  if(S.coins<HINT_COST){ closeSheet(); toast('A hint costs '+HINT_COST+' gold — solve puzzles to earn more'); openGold(); return; }
+  S.coins-=HINT_COST; gHints++; S.updated=Date.now(); save(); syncUp(); renderHeader();
+  closeSheet(); r(); toast('Hint used · −'+HINT_COST+' gold');
 }
 /* show a hint message in the game's status line and make matching elements glow */
 function hintShow(el,msg,sel){
@@ -118,28 +164,40 @@ let playT0=null;
 function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const s=Math.min(1800,(Date.now()-playT0)/1000); playT0=null;
   if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s); save(); } }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(true); });
+/* Opening a puzzle shows its title screen first; "Play puzzle" starts the clock. */
 function openGame(id){
   if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
   const g=GAMES.find(x=>x.id===id); if(!g) return;
-  gSession++; clearFx(); curGame=g;
+  closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime(); curDiff=dayDiff(playDate,id);
-  const ov=$('#gameovl'), I=INTEL[g.intel];
-  ov.style.setProperty('--c',g.c);
-  const when=isToday()?'':' · '+parseDay(playDate).toLocaleDateString(undefined,{month:'short',day:'numeric'});
-  $('#gtitle').innerHTML='<span class="gtitle">'+gameIcon(g)+'<span><span class="gi">'+I.n+' · <span class="dtag">'+DIFFS[diffLv()].n+'</span>'+when+'</span><span class="gn">'+esc(g.name)+'</span></span></span>';
-  seedRng(playDate+'|'+id+'|'+diffLv());
-  playT0=Date.now();
+  gStage='intro'; gPaused=false; gRound=null;
+  const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
   ov.hidden=false; document.body.style.overflow='hidden';
+  $('#playbar').hidden=true; gHint(null);
+  const body=$('#gbody'); body.onclick=null; body.onpointerdown=null;
+  drawIntro(); ov.scrollTop=0;
+}
+function startPlay(){
+  const g=curGame; if(!g) return;
+  closeSheet(); newSession(); clearFx();
+  gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow();
+  seedRng(playDate+'|'+g.id+'|'+diffLv());
+  playT0=Date.now();
+  $('#playbar').hidden=false;
   const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; body.innerHTML='';
   gHint(null);
-  IMPL[id](body);
-  ov.scrollTop=0;
+  IMPL[g.id](body);
+  startClock(); $('#gameovl').scrollTop=0;
 }
-function closeGame(){ flushTime(); gSession++; clearFx(); $('#gameovl').hidden=true; document.body.style.overflow=''; $('#gbody').innerHTML=''; $('#gbody').onclick=null; $('#gbody').onpointerdown=null; gHint(null); curGame=null; renderView(); }
-function finishGame(score){
+function closeGame(){ flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
+  const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
+  document.body.style.overflow=''; $('#gbody').innerHTML=''; $('#gbody').onclick=null; $('#gbody').onpointerdown=null; gHint(null); curGame=null; renderView(); }
+function finishGame(score,secs){
   score=Math.max(0,Math.min(100,Math.round(score)));
-  const g=curGame; if(!g) return 0;
+  const g=curGame; if(!g) return {reward:0,gains:{}};
   flushTime();
+  const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
   S.solved++;
   const dd=S.days[playDate]=S.days[playDate]||{}; dd[g.id]=Math.max(dd[g.id]||0,score);
@@ -158,8 +216,7 @@ function finishGame(score){
   return {reward,gains};
 }
 
-/* results: stars, counting score, and the intelligence bar growing */
-const STAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5-4.8-4.5 6.5-.8z"/></svg>';
+/* counting score on the results screen */
 function countUp(el,to,ms){
   if(!el) return; if(reducedMotion()){ el.textContent=to; return; }
   let t0=null, done=false; const s=gSession;
@@ -167,29 +224,14 @@ function countUp(el,to,ms){
   requestAnimationFrame(f);
   gLater(()=>{ done=true; el.textContent=to; },ms+150); /* guarantees the final value even if frames are throttled */
 }
+/* the results screen itself is drawn in play.js (drawResult) */
 function showResult(score,sub){
-  const g=curGame; if(!g) return;
-  const prevBest=S.best[g.id]||0, iqBefore=S.iq;
-  const {reward,gains}=finishGame(score);
-  score=Math.max(0,Math.min(100,Math.round(score)));
-  const st=score>=90?3:score>=60?2:1;
-  const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; gHint(null);
-  body.innerHTML='<div class="card resultbox a-pop">'+
-    '<div class="stars" aria-label="'+st+' of 3 stars">'+[0,1,2].map(i=>'<span class="'+(i<st?'on':'')+'" style="animation-delay:'+(0.25+i*0.15)+'s">'+STAR+'</span>').join('')+'</div>'+
-    '<div class="muted small">'+(sub?esc(sub):'Puzzle complete')+'</div>'+
-    '<div class="bigscore num" id="rscore">'+score+'</div>'+
-    (prevBest>0&&score>prevBest?'<span class="chip a-pop" style="background:color-mix(in srgb,var(--good) 18%,var(--card));animation-delay:.7s">New best!</span>':'')+
-    '<div class="chip" style="font-size:14px"><span class="coinic"></span>&nbsp;+'+reward+' gold'+(S.premium?' (2× Plus)':'')+'</div>'+
-    '<div class="muted small">'+DIFFS[diffLv()].n+' difficulty'+(DIFFS[diffLv()].gold>1?' · '+DIFFS[diffLv()].gold+'× gold':'')+'</div>'+
-    '<div class="rgains">'+Object.keys(gains).map(k=>{ const G=gains[k];
-      return '<div class="rgain"><div class="lbl"><span>'+INTEL[k].n+' <span class="plus num">+'+G.add+'</span></span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
-        '<div class="bar"><i style="width:'+G.before+'%;background:'+INTEL[k].c+'" data-to="'+G.after+'"></i></div></div>'; }).join('')+'</div>'+
-    '<div class="muted small">Best: '+S.best[g.id]+' · mind score '+(S.iq!==iqBefore?iqBefore+' → ':'')+S.iq+'</div>'+
-    '<div class="rowbtns" style="justify-content:center;margin-top:8px"><button class="btn" data-act="replay" data-g="'+g.id+'">Play again</button><button class="btn primary" data-act="closegame">Done</button></div></div>';
-  countUp($('#rscore'),score,750);
-  gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
-  if(st>=2) burst(st===3?64:36);
-  sfx('win');
+  const g=curGame; if(!g||gStage!=='play') return;
+  const secs=gElapsed(); stopClock(); gResume();
+  const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
+  const {reward,gains}=finishGame(score,secs);
+  gStage='done'; $('#playbar').hidden=true;
+  drawResult({score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains});
 }
 
 /* ---------- game implementations ---------- */

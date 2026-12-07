@@ -33,7 +33,7 @@ IMPL.odd=function(el){
       '<div class="ghint">All but one of these belong together. Tap the odd one out.'+(hinted?' They’re mostly <b>'+Q.g+'</b>.':'')+'</div>'+
       '<div class="oddgrid" style="grid-template-columns:repeat('+(Q.items.length>4?Math.ceil(Q.items.length/2):Q.items.length)+',1fr)">'+Q.items.map((it,i)=>{ let c=''; if(picked!=null){ if(it===Q.odd) c=' good'; else if(i===picked) c=' bad'; }
         return '<button class="tac oddb'+c+'" data-i="'+i+'"><span class="em">'+it[0]+'</span><span>'+it[1]+'</span></button>'; }).join('')+'</div>'+
-      gMsg(picked!=null?(Q.items[picked]===Q.odd?'Right! ':'Not that one. ')+Q.odd[2]+' — the rest are '+Q.g+'.':'',picked!=null?(Q.items[picked]===Q.odd?'ok':'bad'):'')+'</div>';
+      gMsg(picked!=null?(Q.items[picked]===Q.odd?'Right! ':'Not that one. ')+Q.odd[2]+' — the rest are '+Q.g+'.':'',picked!=null?(Q.items[picked]===Q.odd?'ok':'bad'):'')+gBar()+'</div>';
   }
   el.onclick=e=>{ const b=e.target.closest('.oddb'); if(!b||busy) return; busy=true; picked=+b.dataset.i; const Q=rounds[ri], ok=Q.items[picked]===Q.odd;
     if(ok){ total+=hinted?per*.6:per; sfx('good'); } else sfx('bad'); draw();

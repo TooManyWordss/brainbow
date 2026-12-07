@@ -46,7 +46,7 @@ IMPL.locks=function(el){
       '<div class="steppers'+(CFG.n>3?' n4':'')+(shakeS?' shake':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>'<div class="stepper" data-slot="'+i+'"><div class="eyebrow">Digit '+n+'</div><div class="val num"><span class="'+(roll&&roll.i===i?(roll.d>0?'a-up':'a-down'):'')+'">'+v[i]+'</span></div>'+
         '<div class="pm"><button class="tac" data-s="'+i+',-1" aria-label="Decrease '+n+'">−</button><button class="tac" data-s="'+i+',1" aria-label="Increase '+n+'">+</button></div></div>').join('')+'</div>'+
       gMsg(msg,kind)+
-      '<button class="btn primary" data-r="check">Check the lock</button></div>';
+      '<button class="btn primary" data-r="check">Check the lock</button>'+gBar()+'</div>';
     prevOk=oks; roll=null; shakeS=false;
   }
   function setDigit(i,nv){ if(nv!==v[i]){ roll={i,d:nv>v[i]?1:-1}; v[i]=nv; tone(330+nv*30,.05); } draw(); }

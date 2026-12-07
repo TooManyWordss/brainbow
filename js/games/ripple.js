@@ -27,7 +27,7 @@ IMPL.ripple=function(el){
       '<div class="goalrow" aria-label="Target '+L.t+'"><span class="lbl">GOAL</span>'+L.t.split('').map((c,i)=>'<span class="g'+(cur[i]===c?' hit':'')+'">'+c+'</span>').join('')+'</div>'+
       gMsg(msg,kind)+
       '<div class="alpha">'+ABC.map(c=>'<button class="tac drg" data-c="'+c+'">'+c+'</button>').join('')+'</div>'+
-      '<div class="rowbtns"><button class="btn sm" data-r="reset">Restart ladder</button><button class="btn sm" data-r="skip">Skip (0 pts)</button></div></div>';
+      gBar([['reset','Restart']],[['skip','Skip']])+'</div>';
     flipI=-1; bad=false;
   }
   function start(){ cur=ladders[li].f; moves=0; sel=-1; trail=[cur]; busy=false; draw(); }

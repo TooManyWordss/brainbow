@@ -27,7 +27,7 @@ IMPL.sure=function(el){
       '<div class="card bigq">'+esc(Qn.q)+(Qn.q.endsWith('?')?'':' = ?')+'</div>'+
       (stage==='conf'?'<div class="optrow"><button class="tac opt confb" data-c="sure">💪 I’m sure</button><button class="tac opt confb" data-c="guess">🤔 Not sure</button></div>':
        '<div class="optrow">'+Qn.opts.map(o=>{ let c=''; if(picked){ if(o===Qn.a) c=' good'; else if(o===picked) c=' bad'; } return '<button class="tac opt'+c+'" data-o="'+esc(o)+'">'+esc(o)+'</button>'; }).join('')+'</div>')+
-      gMsg(picked?((picked===Qn.a?'Right':'Not quite — it’s '+Qn.a)+(conf==='sure'?(picked===Qn.a?' · and you knew it':' · you felt sure, but weren’t'):(picked===Qn.a?' · trust yourself more!':' · good call to be unsure'))):(stage==='ans'?'You said: '+(conf==='sure'?'I’m sure':'Not sure'):''),picked?(picked===Qn.a?'ok':'bad'):'')+'</div>';
+      gMsg(picked?((picked===Qn.a?'Right':'Not quite — it’s '+Qn.a)+(conf==='sure'?(picked===Qn.a?' · and you knew it':' · you felt sure, but weren’t'):(picked===Qn.a?' · trust yourself more!':' · good call to be unsure'))):(stage==='ans'?'You said: '+(conf==='sure'?'I’m sure':'Not sure'):''),picked?(picked===Qn.a?'ok':'bad'):'')+gBar()+'</div>';
   }
   function answer(o){
     if(busy||stage!=='ans') return; const Qn=rounds[ri]; busy=true; picked=o; tok++;

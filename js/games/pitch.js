@@ -17,7 +17,7 @@ IMPL.pitch=function(el){
       '<div class="ghint">'+(CFG.n===2?'Listen to two notes. Was the second one <b>higher</b> or <b>lower</b>?':'Listen to the notes '+L.slice(0,CFG.n).split('').join(', ')+'. Tap them in order from <b>lowest to highest</b>.')+'</div>'+
       '<div class="notes">'+N.map((_,i)=>'<button class="tac note'+(order.includes(i)?' picked':'')+'" data-n="'+i+'"'+(CFG.n===2||order.includes(i)||!played?' disabled':'')+'>'+L[i]+(order.includes(i)?'<small>'+(order.indexOf(i)+1)+'</small>':'')+'</button>').join('')+'</div>'+
       (CFG.n===2?'<div class="optrow"><button class="tac opt" data-a="up"'+(played?'':' disabled')+'>⬆ Higher</button><button class="tac opt" data-a="down"'+(played?'':' disabled')+'>⬇ Lower</button></div>':'')+
-      gMsg(msg||(played?'':'Listening…'),kind)+'<div class="rowbtns"><button class="btn sm" data-r="again"'+(busy?' disabled':'')+'>🔁 Play again</button>'+(CFG.n>2&&order.length?'<button class="btn sm" data-r="undo">Undo</button>':'')+'</div></div>';
+      gMsg(msg||(played?'':'Listening…'),kind)+gBar([['again','🔁 Again',busy]],CFG.n>2?[['undo','Undo',busy||!order.length]]:[])+'</div>';
   }
   function finish(ok){
     const pts=ok?Math.max(per*.3,per-wrong*per*.4):0; total+=pts; busy=true; sfx(ok?'good':'bad');

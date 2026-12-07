@@ -35,7 +35,7 @@ IMPL.gift=function(el){
       '<div class="friends">'+R.friends.map(f=>'<div class="friend card'+(given[f.n]?' ok':'')+'" data-f="'+f.n+'"><div class="fav">'+f.n[0]+'</div><div><b>'+f.n+'</b><div class="muted small">'+esc(f.clue)+'</div></div>'+
         (given[f.n]?'<span class="fgift a-pop">'+given[f.n]+'</span>':'<span class="fgift empty">🎁</span>')+'</div>').join('')+'</div>'+
       '<div class="gifts">'+R.gifts.map((g,i)=>'<button class="tac giftb'+(out.includes(g[0])?' gone':' drg')+(sel===i?' sel':'')+'" data-g="'+i+'"'+(out.includes(g[0])?' disabled':'')+'><span class="em">'+g[0]+'</span><span>'+g[1]+'</span></button>').join('')+'</div>'+
-      gMsg(msg,kind)+'</div>';
+      gMsg(msg,kind)+gBar()+'</div>';
   }
   function give(gi,fn){
     const R=rounds[ri], f=R.friends.find(x=>x.n===fn), g=R.gifts[gi]; if(busy||!f||!g||given[fn]) return;
