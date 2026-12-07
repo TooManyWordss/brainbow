@@ -8,19 +8,17 @@ const TILE_ICONS={
   quiz:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="5" width="20" height="23" rx="3"/><path d="M11 12h10M11 17h10M11 22h6"/></svg>'
 };
 /* tile sizes: m = 2×2, w = 4×2, s = 1×1 (the grid is 4 columns; the order fills it with no gaps) */
-const TILE_LAYOUT=[['ripple','m'],['link','m'],['tumble','w'],['forge','m'],['path','s'],['locks','s'],['echo','s'],['mood','s'],
-  ['trail','m'],['?','s'],['mind','s'],['ranks','s'],['quiz','s']];
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 
+/* lobby tiles: w = full width, t2 / t3 = one column, two or three rows tall */
+const LOBBY=[['ripple','w'],['link','t2'],['tumble','t3'],['forge','t3'],['path','t2'],['locks','t2'],['echo','t2'],['mood','t2'],['trail','t2']];
 function gameTile(g,size,done){
-  const sc=done[g.id], dv=dayDiff(playDate,g.id);
-  const solved=sc!=null;
+  const sc=done[g.id], dv=dayDiff(playDate,g.id), solved=sc!=null;
   const label=(solved?'Solved':'Play')+' '+g.name+', '+DIFFS[dv].n+(solved?', score '+sc+'. Tap to play again':'');
-  return '<button class="mt '+size+(solved?' done':'')+'" style="--c:'+g.c+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
-    '<span class="mtic">'+glyphSVG(g.id)+'</span>'+
-    '<span class="mtd">'+DIFFS[dv].n+'</span>'+
-    (size==='w'?'<span class="mtx"><b>'+esc(g.name)+'</b><span>'+esc(g.tag)+'</span></span>':'<span class="mtn">'+esc(g.name)+'</span>')+
-    (solved?'<span class="mtb num">✓ '+sc+'</span>':'')+'</button>';
+  return '<button class="lt '+size+(solved?' done':'')+'" style="--c:'+g.c+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
+    '<span class="ltd">'+diffBars(dv)+DIFFS[dv].n+'</span>'+
+    (solved?'<span class="ltok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b class="num">'+sc+'</b></span>':'')+
+    logoHTML(g,size==='w'?'':size==='t3'?'md stack':'sm stack')+'</button>';
 }
 function utilTile(k){
   const T={'?':['Surprise','open','data-g="?"','surprise'],mind:['Mind map','nav','data-v="mind"','mind'],ranks:['Ranks','nav','data-v="live"','ranks'],quiz:['Self-check','quiz','','quiz']}[k];
@@ -60,10 +58,14 @@ function calendarHTML(){
 }
 function vDaily(){
   freshToday();
-  const done=dayDone(playDate);
+  const done=dayDone(playDate), n=GAMES.filter(g=>done[g.id]!=null).length;
   return calendarHTML()+
-    '<div class="metro">'+TILE_LAYOUT.map(([k,sz])=>{ const g=GAMES.find(x=>x.id===k); return g?gameTile(g,sz,done):utilTile(k); }).join('')+'</div>'+
-    '<p class="muted small" style="text-align:center;margin-top:14px">Each game gets a random difficulty every day — harder ones pay more gold. Solved tiles turn grey for the day.</p>';
+    '<div class="sect"><span class="eyebrow">'+(isToday()?'Today’s puzzles':'Puzzles that day')+'</span><span class="sub num">'+n+' of '+GAMES.length+' solved</span></div>'+
+    '<div class="lspec" aria-hidden="true">'+GAMES.map(g=>'<i'+(done[g.id]!=null?' class="on"':'')+' style="--c:'+g.c+'"></i>').join('')+'</div>'+
+    '<div class="lobby">'+LOBBY.map(([k,sz])=>gameTile(GAMES.find(x=>x.id===k),sz,done)).join('')+'</div>'+
+    '<div class="sect"><span class="eyebrow">More ways to play</span></div>'+
+    '<div class="metro">'+['?','mind','ranks','quiz'].map(utilTile).join('')+'</div>'+
+    '<p class="muted small" style="text-align:center;margin-top:14px">Each game gets a random difficulty every day — harder ones pay more gold. Solved puzzles turn grey for the day.</p>';
 }
 function goDate(d){
   const today=todayStr(); if(d>today) d=today;
