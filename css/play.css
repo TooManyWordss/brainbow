@@ -56,6 +56,8 @@
 /* --- paused: everything on the board holds still; with the pause screen the board is hidden --- */
 .ovl.paused #gbody *,.ovl.paused #gbody *::before,.ovl.paused #gbody *::after{animation-play-state:paused!important}
 .ovl.pscreen #gbody,.ovl.pscreen #playbar{visibility:hidden}
+/* a "stage cleared" card sits above the pause screen; it holds still until Resume, but must not cover that button */
+.ovl.pscreen .clear{visibility:hidden}
 .pausescr{position:fixed;inset:0;z-index:41;background:var(--c);display:grid;place-items:center;overflow-y:auto;
   padding:calc(20px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));
   animation:fadeup .2s ease-out backwards}
@@ -91,7 +93,7 @@
 
 /* --- hint check: a small dialog in the middle --- */
 .sheetwrap.center{align-items:center;padding:20px}
-.sheetwrap.center .sheet{border-radius:22px;max-width:340px;padding:22px 20px 16px;animation:pop .3s cubic-bezier(.3,1.5,.5,1) backwards}
+.sheetwrap.center .sheet{border-radius:22px;max-width:340px;padding:22px 20px 16px}
 .hask{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .hask>b{font-size:21px;font-weight:800}
 .hask p{margin:0}
@@ -119,9 +121,10 @@
   font-family:Outfit;font-weight:800;font-size:15px;color:var(--ink);box-shadow:0 2px 0 var(--lipn)}
 .dt.s{width:22px;height:21px;font-size:12px;border-radius:6px}
 .dt.on{background:var(--c);border-color:transparent;color:#fff}
-.w{animation:dwave 5s var(--d,0s) infinite backwards}
+/* scoped to the how-to demos: a bare .w also matched the lobby's wide tiles (.lt.w) and faded them out every 5s */
+.dm .w{animation:dwave 5s var(--d,0s) infinite backwards}
 @keyframes dwave{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:none}78%{opacity:1;transform:none}90%,100%{opacity:0}}
-.fl{animation:dflash 3.4s var(--d,0s) infinite backwards}
+.dm .fl{animation:dflash 3.4s var(--d,0s) infinite backwards}
 @keyframes dflash{0%,100%{opacity:0}3%{opacity:1}11%{opacity:0}}
 .dc{position:relative;display:grid;place-items:center;width:44px;height:46px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-size:23px;box-shadow:0 2px 0 var(--lipn)}
 .dc .ring{position:absolute;inset:-4px;border:3px solid var(--c);border-radius:15px}
@@ -149,7 +152,7 @@
 .dpad i.tap{background:none;inset:-5px;border:3px solid var(--ink);border-radius:17px}
 .dscene{background:var(--card);border-left:4px solid var(--c);border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:600;max-width:240px}
 @media (prefers-reduced-motion:reduce){
-  .w{animation:none;opacity:1}.fl{animation:none;opacity:0}
+  .dm .w{animation:none;opacity:1}.dm .fl{animation:none;opacity:0}
   .pava{animation:none}
 }
 
@@ -184,3 +187,9 @@
 .howto>.btn.primary{background:var(--c);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--c) 60%,#000)}
 .ovl .result .rgain .bar{margin-bottom:9px}
 .ovl .result .rgain .plus{color:inherit;opacity:.8}
+
+/* quick taps on the board must not double-tap-zoom the page (scrolling and pinch still work),
+   and scrolling to the end of a puzzle must not drag the page behind it along (iOS) */
+#gameovl{touch-action:manipulation;overscroll-behavior:contain}
+/* the toast is only a message: it must not swallow taps on the buttons it floats over (Next, the action bar) */
+#toast{pointer-events:none}
