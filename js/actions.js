@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- global actions ---------- */
-const ACTIONS={
+onAct({
   nav:d=>setView(d.v),
   open:d=>openGame(d.g),
   replay:d=>{ openGame(d.g); startPlay(); },
@@ -28,7 +28,7 @@ const ACTIONS={
   avbuy:()=>avBuy(),
   avundo:()=>{ avDraft=Object.assign({},S.avatar); refreshAv(); },
   avrand:()=>avRandom()
-};
+});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return;
   const fn=ACTIONS[b.dataset.act]; if(fn) fn(b.dataset,b);

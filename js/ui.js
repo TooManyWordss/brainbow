@@ -1,6 +1,10 @@
 'use strict';
 /* ---------- helpers ---------- */
 const $=s=>document.querySelector(s);
+const $$=(s,root)=>Array.from((root||document).querySelectorAll(s));
+/* [data-act] buttons: every module adds its own handlers with onAct({name:(dataset,el)=>…}); actions.js routes the clicks */
+const ACTIONS={};
+function onAct(map){ Object.assign(ACTIONS,map); }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let toastT=null;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{t.hidden=true;},2300); }
