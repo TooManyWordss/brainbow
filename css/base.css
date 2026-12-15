@@ -1,25 +1,46 @@
+/* phone shell: no font inflation on rotate, no pull-to-refresh bounce fighting the app, no grey tap flash
+   (every control below has its own pressed state) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;accent-color:var(--accent)}
+body{overscroll-behavior-y:none}
+::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 body{
   background:var(--bg); color:var(--ink);
   font-family:Inter,system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.5;
   padding-left:max(16px,env(safe-area-inset-left,0px));
   padding-right:max(16px,env(safe-area-inset-right,0px));
-  padding-block:0 96px;
+  padding-block:0 calc(96px + env(safe-area-inset-bottom,0px));
 }
+/* while a sheet is open the page behind it stays put */
+html.sheetlock,html.sheetlock body{overflow:hidden}
 [hidden]{display:none!important}
 #app{max-width:520px;margin:0 auto}
 h1,h2,h3,.disp{font-family:Outfit,Inter,sans-serif}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+/* taps fire at once: no 300ms wait for a double-tap zoom */
+:where(button,a,input,select,label,summary,[data-act]){touch-action:manipulation}
+/* the ring follows each control's own shape */
+:where(button,input,a,select,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input,select{font:inherit;color:var(--ink)}
 .num{font-variant-numeric:tabular-nums}
 
 /* header */
-header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:16px 12px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:calc(16px + env(safe-area-inset-top,0px)) 12px}
+.hright{display:flex;align-items:center;gap:8px}
+/* the quiet "?" that replays the intro */
+.hbtn{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--mut);
+  transition:transform .09s,color .15s}
+.hbtn svg{width:18px;height:18px}
+.hbtn:active{transform:scale(.92);color:var(--ink)}
+/* small controls keep their look but get a 44px hit area */
+.hbtn::after,.xbtn::after,button.hstat::after{content:'';position:absolute;inset:-5px}
+button.hstat::after{inset:-5px 0}
 .brand{font-family:Outfit;font-weight:800;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:7px}
 .dot8{display:inline-grid;grid-template-columns:repeat(4,5px);gap:2px}
 .dot8 i{width:5px;height:5px;border-radius:50%}
-.hstats{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.hstat{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-weight:700;font-size:14px}
+.hstats{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.hstat{position:relative;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-weight:700;font-size:14px}
+button.hstat{border-radius:0 11px 11px 0;transition:background-color .12s}
+button.hstat:active{background:var(--accent-soft)}
 .hstat+.hstat{border-left:1px solid var(--line)}
 .hstat svg{width:15px;height:15px;color:var(--w3)}
 .coinic{display:inline-block;width:13px;height:13px;background:var(--gold);clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
@@ -30,7 +51,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:10p
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.block{display:flex;width:100%}
-.btn.sm{padding:6px 11px;font-size:13px;border-radius:10px}
+.btn.sm{padding:6px 11px;font-size:13px;border-radius:10px;gap:6px;white-space:nowrap}
 .btn:disabled{opacity:.45;cursor:default}
 .btn:not(.ghost){box-shadow:0 3px 0 var(--lipn);transition:transform .09s,box-shadow .09s}
 .btn.primary{box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,#000)}
@@ -49,7 +70,8 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--ca
   padding-bottom:env(safe-area-inset-bottom,0px)}
 .navbar{max-width:520px;margin:0 auto;display:flex}
 .navbtn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 9px;color:var(--mut);font-weight:600;font-size:11.5px}
-.navbtn svg{width:22px;height:22px;flex:none}
+.navbtn svg{width:22px;height:22px;flex:none;transition:transform .12s}
+.navbtn:active svg{transform:scale(.88)}
 .navbtn.on{color:var(--accent)}
 .navbtn.on::before{content:'';position:absolute;top:-1px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
 
@@ -60,10 +82,33 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--ca
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .ovl .inner{max-width:520px;margin:0 auto}
 .ovlhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.xbtn{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:17px}
-.sheetwrap{position:fixed;inset:0;z-index:50;background:rgba(12,14,20,.45);display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;
-  padding:20px max(18px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+.xbtn{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);transition:transform .09s}
+.xbtn svg{width:18px;height:18px}
+.xbtn:active{transform:scale(.92)}
+
+/* sheets: slide up from the bottom (a centered dialog fades and grows); closing is quicker than opening */
+.sheetwrap{--dim:1;position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(12,14,20,0);transition:background-color .3s ease-out}
+.sheetwrap.open{background:rgba(12,14,20,calc(.45 * var(--dim)))}
+.sheet{position:relative;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;width:100%;max-width:560px;
+  max-height:92vh;max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain;
+  padding:0 max(18px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));
+  transform:translateY(100%);transition:transform .36s cubic-bezier(.22,1,.36,1)}
+.sheet:focus{outline:none}
+.sheetwrap.open .sheet{transform:none}
+.sheetwrap.closing{transition-duration:.2s}
+.sheetwrap.closing .sheet{transition:transform .22s cubic-bezier(.5,0,.75,0)}
+.sheetwrap.center .sheet{transform:scale(.94);opacity:0;transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease-out}
+.sheetwrap.center.open .sheet{transform:none;opacity:1}
+.sheetwrap.center.closing .sheet{transition:transform .16s ease-in,opacity .16s ease-in}
+.sheetwrap.drag,.sheetwrap.drag .sheet{transition:none}
+@media (prefers-reduced-motion:reduce){.sheetwrap,.sheet,.sheetwrap.center .sheet,.sheetwrap.closing .sheet{transition:none}}
+/* the drag handle stays pinned at the top while a long sheet scrolls; it and the title row take the swipe */
+.sgrab{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:24px;margin:0 calc(-1 * max(18px,env(safe-area-inset-right,0px))) 6px calc(-1 * max(18px,env(safe-area-inset-left,0px)));
+  background:var(--card);touch-action:none;cursor:grab}
+.sgrab i{width:38px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--mut) 40%,var(--card))}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;touch-action:none}
+.shead b{font-size:18px}
 
 /* toast */
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;

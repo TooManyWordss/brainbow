@@ -33,6 +33,7 @@ function utilTile(k){
 }
 /* --- activity calendar: today's date, the month's days shaded by how long you played, tap a day to play it --- */
 let calMonth=null;
+const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
 /* 0 = no play; 1 (darkest green, a little play) … 4 (lightest green, a lot of play) */
 function heatLv(d){ const m=dayMinutes(d); return m<=0?0:m<5?1:m<15?2:m<30?3:4; }
 function calendarHTML(){
@@ -57,8 +58,8 @@ function calendarHTML(){
     '</div>'+
     '<div class="calnav"><b>'+first.toLocaleDateString(undefined,{month:'short',year:'numeric'})+'</b>'+
       quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'" aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago">'+l+'</button>').join('')+
-      '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>‹</button>'+
-      '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>›</button></div>'+
+      '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>'+CAL_AR[0]+'</button>'+
+      '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>'+CAL_AR[1]+'</button></div>'+
     '<div class="heat">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw">'+x+'</span>').join('')+cells+'</div>'+
     '<div class="hlegend"><span>Less</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More</span></div>'+
   '</section>';
