@@ -8,7 +8,9 @@ const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,poi
   /* when this device last confirmed its progress with the cloud (ms, 0 = never); bookkeeping for js/sync.js, never synced */
   syncedAt:0});
 let S = DEF();
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
+/* true when the saved avatar predates the v3 3D avatars (its worn items are carried over as owned, once) */
+let legacyAvatar=false;
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
@@ -60,11 +62,22 @@ function tier(iq){ return iq>=126?'Full Spectrum':iq>=116?'Prism':iq>=100?'Glow'
   (o.f||[]).forEach(e=>{ const k=e==='😎'?'sun':e==='🤓'?'round':null; if(k&&!o.i.includes('glasses:'+k)) o.i.push('glasses:'+k); });
   (o.b||[]).forEach(b=>{ if(b&&!o.i.includes('bg:'+b)) o.i.push('bg:'+b); });
   if(o.i.includes('hair:curly')&&!o.i.includes('hair:curls')) o.i.push('hair:curls');
-  if(S.avatar.hat!=='none'&&!o.i.includes('hat:'+S.avatar.hat)) o.i.push('hat:'+S.avatar.hat);
+  /* only a pre-v3 save keeps what it was wearing: a v3 save already records every purchase, so wearing an item
+     (say, during Plus) must never turn it into a free permanent unlock */
+  if(legacyAvatar) Object.keys(S.avatar).forEach(f=>{ if(f==='v'||f==='bg') return; const v=S.avatar[f];
+    const L=AVD[f]; const it=L&&Array.isArray(L[0])&&L.find(x=>x[0]===v); if(it&&it[2]&&!o.i.includes(f+':'+v)) o.i.push(f+':'+v); });
 })();
 /* price of an avatar option, and whether this player may wear it */
 function avPrice(f,v){ if(f==='bg') return Number(v)===0?0:BG_PRICE; const L=AVD[f]; const it=L&&Array.isArray(L[0])&&L.find(x=>x[0]===v); return it&&it[2]||0; }
 function avOwned(f,v){ return S.premium||avPrice(f,v)===0||S.owned.i.includes(f+':'+v); }
+/* items worn without owning them (Plus ended, or a cloud copy from a Plus device) go back to the free default look */
+function avStripLocked(){
+  if(S.premium) return false;
+  const d=AV_DEFAULT(); let changed=false;
+  Object.keys(S.avatar).forEach(f=>{ if(f!=='v'&&!avOwned(f,S.avatar[f])){ S.avatar[f]=d[f]; changed=true; } });
+  return changed;
+}
+avStripLocked();
 
 /* players from before xp: credit each game they've solved once, at its best score */
 if(!Object.keys(S.xp).length && Object.keys(S.best).length){

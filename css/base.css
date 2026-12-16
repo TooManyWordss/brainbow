@@ -43,6 +43,8 @@ button.hstat{border-radius:0 11px 11px 0;transition:background-color .12s}
 button.hstat:active{background:var(--accent-soft)}
 .hstat+.hstat{border-left:1px solid var(--line)}
 .hstat svg{width:15px;height:15px;color:var(--w3)}
+/* 320px phones: a 4-digit gold count must still fit beside the logo */
+@media (max-width:340px){header.top{gap:6px}.hright{gap:5px}.hstat{padding:6px 7px;gap:4px;font-size:13px}.hstat svg{width:13px;height:13px}.brand{font-size:19px}.hbtn{width:32px;height:32px}}
 .coinic{display:inline-block;width:13px;height:13px;background:var(--gold);clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
 
 /* cards & buttons */

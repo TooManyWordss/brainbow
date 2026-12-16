@@ -1376,7 +1376,32 @@ const AV3D=(()=>{
     }
 
     root.userData.rig={char, torsoGrp, headPivot, arms, eyeRefs, mode};
+    root.userData.fit=measureHead(root,headGrp);
     return root;
+  }
+
+  /* how far the head reaches with its hair and headwear: top (highest point), rad (widest reach around the
+     vertical axis, so any turn of the 360° stage is covered) and topRad (reach near the top, where a hat brim
+     sits closer to the camera). Big hair under a party hat or top hat stands far above a bare head. */
+  const _v=new T.Vector3();
+  function measureHead(root,headGrp){
+    root.updateMatrixWorld(true);
+    let top=-9, rad=0;
+    const pts=[];
+    headGrp.traverse(o=>{
+      if(!o.isMesh||!o.visible||!o.geometry||!o.geometry.attributes.position) return;
+      const pa=o.geometry.attributes.position, step=pa.count>600?3:1;
+      for(let i=0;i<pa.count;i+=step){
+        _v.fromBufferAttribute(pa,i).applyMatrix4(o.matrixWorld);
+        const r=Math.hypot(_v.x,_v.z);
+        if(_v.y>top) top=_v.y;
+        if(r>rad) rad=r;
+        pts.push(_v.y,r);
+      }
+    });
+    let topRad=0;
+    for(let i=0;i<pts.length;i+=2) if(pts[i]>top-0.3&&pts[i+1]>topRad) topRad=pts[i+1];
+    return {top,rad,topRad};
   }
 
   /* ----- warm studio lighting & cameras ----- */
@@ -1423,8 +1448,37 @@ const AV3D=(()=>{
     card:     [0, 1.00, 6.6,  0.96],  /* compact profile tile — head only */
     cardBust: [0, 0.72, 5.55, 0.66]   /* compact profile tile — half body cleanly cut at bottom edge! */
   };
-  function camFor(fr,aspect){
-    const f=FRAMES[fr]||FRAMES.icon;
+  /* Auto-framing: each framing is a starting point that grows to fit the model it shows.
+     'feet' framings keep the shoes and the top of the head in view (sliding into spare room before zooming out);
+     'crop' framings keep their bottom cut line where it is (half body, head only) and pull back just enough
+     that the hair or headwear is never cut at the top or sides. Close-ups (face, outfit, shoes) stay as they are. */
+  const TAN=Math.tan(14*Math.PI/180), FEET=-2.34;
+  const FIT={full:'feet',preset:'feet',bust:'crop',cardBust:'crop',presetB:'crop',head:'crop',card:'crop',presetH:'crop',icon:'crop',hat:'crop',hair:'crop'};
+  const SIDES={card:1,cardBust:1,presetH:1,head:1,hat:1,hair:1,bust:1,presetB:1};
+  function frameFor(fr,fit,aspect){
+    const f=(FRAMES[fr]||FRAMES.icon).slice(), how=FIT[fr];
+    if(!how||!fit||!isFinite(fit.top)) return f;
+    const a=Math.max(0.5,aspect||1), lift=f[1]-f[3], cz=f[2];
+    const T0=fit.top+0.1, r=Math.min(fit.topRad,1.6);
+    let z=cz, ty=f[3];
+    if(how==='feet'){
+      /* the toes and the soft floor shadow reach toward the camera as the figure turns */
+      const B=FEET-0.1, rb=0.8;
+      z=Math.max(cz,((T0-B)/TAN+r+rb)/2);
+      /* slide up into spare room before pulling back */
+      const lo=T0-(z-r)*TAN, hi=B+(z-rb)*TAN;
+      ty=Math.min(hi,Math.max(lo,f[3]));
+    } else {
+      const B=f[3]-cz*TAN;
+      z=Math.max(cz,(T0+r*TAN-B)/(2*TAN));
+      if(SIDES[fr]) z=Math.max(z,(fit.rad+0.08)/(TAN*a)+fit.rad*0.5);
+      ty=B+z*TAN;
+    }
+    if(z===cz&&ty===f[3]) return f;
+    return [f[0], ty+lift*(z/cz), z, ty];
+  }
+  function camFor(fr,aspect,fit){
+    const f=frameFor(fr,fit,aspect);
     const c=new T.PerspectiveCamera(28, aspect||1, 0.1, 60);
     c.position.set(f[0],f[1],f[2]);
     c.lookAt(0,f[3],0);
@@ -1459,17 +1513,21 @@ const AV3D=(()=>{
       g.userData.rig.headPivot.rotation.z=-0.05;
     }
     snapScene.add(g);
-    snapR.render(snapScene, camFor(fr,1));
+    snapR.render(snapScene, camFor(fr,1,g.userData.fit));
     const url=snapR.domElement.toDataURL('image/png');
     snapScene.remove(g); free(g);
     cache.set(k,url); if(cache.size>CACHE_MAX) cache.delete(cache.keys().next().value);
     return url;
   }
 
-  const want={};
+  /* keys the page asked for, oldest first; capped so a long customizing session can't grow it forever */
+  const want=new Map(), WANT_MAX=600;
   function register(av,fr){
     const m=snapModeFor(fr);
-    const k=key(av,fr,m); want[k]=[av,fr||'icon']; return k;
+    const k=key(av,fr,m);
+    want.delete(k); want.set(k,[Object.assign({},av),fr||'icon']);
+    if(want.size>WANT_MAX) want.delete(want.keys().next().value);
+    return k;
   }
   let hyQ=false;
   function hydrate(){
@@ -1478,7 +1536,7 @@ const AV3D=(()=>{
       hyQ=false; if(snapLost) return;
       const imgs=[...document.querySelectorAll('img[data-avk]:not([src])')].slice(0,6);
       imgs.forEach(im=>{
-        const w=want[im.dataset.avk];
+        const w=want.get(im.dataset.avk);
         if(!w){ im.removeAttribute('data-avk'); return; }
         try{ im.src=snap(w[0],w[1]); }catch(e){ im.removeAttribute('data-avk'); }
       });
@@ -1494,13 +1552,17 @@ const AV3D=(()=>{
   /* ----- live interactive 3D Character Creator stage ----- */
   const viewer=(()=>{
     let R=null, scene=null, cam=null, model=null, host=null, raf=0, ro=null;
-    let rotY=-0.24, rotX=0, vel=0, drag=null, t0=0, cur='', lost=false, inView=true, io=null, mo=null;
-    let camMode='bust', curCam=[0,0.62,7.2,0.46], tgtCam=[0,0.62,7.2,0.46], bodyMode='bust';
+    let rotY=-0.24, rotX=0, vel=0, drag=null, t0=0, last=0, cur='', lost=false, inView=true, io=null, mo=null;
+    let camMode='bust', curCam=[0,0.62,7.2,0.46], tgtCam=[0,0.62,7.2,0.46], bodyMode='bust', turnTo=null;
     let popT=0, waveT=0, nextBlink=2.8, blinkT=0;
+    const WAVE_LEN=1.85;
 
     const live=()=>host&&host.isConnected&&inView&&!document.hidden&&!lost;
-    function wake(){ if(!raf&&live()) raf=requestAnimationFrame(loop); }
+    const calmNow=()=>typeof reducedMotion==='function'&&reducedMotion();
+    function wake(){ if(!raf&&live()){ last=0; raf=requestAnimationFrame(loop); } }
     function sleep(){ cancelAnimationFrame(raf); raf=0; }
+    /* the framing for the current zone, fitted to the model on stage and the canvas shape */
+    const aim=()=>frameFor(camMode,model&&model.userData.fit,cam?cam.aspect:1);
 
     function resize(){
       if(!R||!host||!cam) return;
@@ -1509,34 +1571,38 @@ const AV3D=(()=>{
       R.setSize(w,h,false);
       cam.aspect=w/Math.max(1,h);
       cam.updateProjectionMatrix();
+      tgtCam=aim();
+      wake();
     }
 
     function unmount(){
       sleep();
       if(io) io.disconnect(); if(mo) mo.disconnect(); if(ro) ro.disconnect();
       io=mo=ro=null;
-      if(host){ host.onpointerdown=host.onpointermove=host.onpointerup=host.onpointercancel=host.onlostpointercapture=null; }
+      if(host){ host.onpointerdown=host.onpointermove=host.onpointerup=host.onpointercancel=host.onlostpointercapture=host.onkeydown=null; }
       if(model){ scene.remove(model); free(model); model=null; }
-      host=null; cur=''; drag=null;
+      host=null; cur=''; drag=null; turnTo=null;
     }
 
     function focus(mode){
-      camMode=mode||'full';
-      tgtCam=(FRAMES[camMode]||FRAMES.full).slice();
+      camMode=FRAMES[mode]?mode:'full';
+      tgtCam=aim();
       wake();
     }
     function pulse(withWave){
       popT=1.0;
-      if(withWave) waveT=1.55;
+      if(withWave) waveT=WAVE_LEN;
       wake();
     }
+    /* wave hello: turn back to face the viewer the short way round, then wave */
     function wave(){
-      waveT=1.85;
-      rotY=-0.22; vel=0;
+      waveT=WAVE_LEN; vel=0;
+      const tgt=-0.22, k=Math.round((rotY-tgt)/(Math.PI*2));
+      rotY-=k*Math.PI*2; turnTo=tgt;
       wake();
     }
     function resetView(){
-      rotY=-0.24; rotX=0; vel=0;
+      rotY=-0.24; rotX=0; vel=0; turnTo=null;
       wake();
     }
 
@@ -1548,30 +1614,46 @@ const AV3D=(()=>{
         R=new T.WebGLRenderer({antialias:true,alpha:true});
         setupRenderer(R);
         scene=new T.Scene(); lights(scene);
-        cam=camFor(mode||bodyMode,1);
+        cam=new T.PerspectiveCamera(28,1,0.1,60);
         R.domElement.setAttribute('aria-hidden','true');
-        guard(R,()=>{ lost=true; sleep(); },()=>{ lost=false; wake(); });
+        guard(R,()=>{ lost=true; sleep(); },()=>{ lost=false; cur=''; if(host&&lastAv) set(lastAv); wake(); });
       }
       el.appendChild(R.domElement);
-      camMode=mode||bodyMode;
-      curCam=(FRAMES[camMode]||FRAMES.bust).slice();
-      tgtCam=curCam.slice();
+      camMode=FRAMES[mode]?mode:bodyMode;
       resize();
       set(av, bodyMode);
-      waveT=bodyMode==='head'?0:1.05; /* friendly wave when upper or full body opens */
+      curCam=aim(); tgtCam=curCam.slice();
+      /* a friendly wave when the upper or full body opens (not for head only, nor with reduced motion) */
+      waveT=(bodyMode==='head'||calmNow())?0:1.05;
 
       el.style.touchAction='pan-y';
+      /* keyboard: the stage is focusable and turns with the arrow keys */
+      if(!el.hasAttribute('tabindex')) el.tabIndex=0;
+      /* a group, not an image: the Studio's stage also holds the finish and wave buttons */
+      el.setAttribute('role','group');
+      el.setAttribute('aria-label','Your 3D avatar. Drag or use the arrow keys to turn it.');
+      el.onkeydown=e=>{
+        if(e.target!==el) return;
+        const k=e.key;
+        if(k==='ArrowLeft'||k==='ArrowRight'){ e.preventDefault(); turnTo=null; vel=0; rotY+=(k==='ArrowLeft'?-1:1)*0.35; wake(); }
+        else if(k==='ArrowUp'||k==='ArrowDown'){ e.preventDefault(); rotX=Math.max(-0.28,Math.min(0.28,rotX+(k==='ArrowUp'?-0.08:0.08))); wake(); }
+        else if(k==='Home'){ e.preventDefault(); resetView(); }
+      };
       el.onpointerdown=e=>{
         if(e.target.closest('button')) return;
         if(drag) return;
-        drag={id:e.pointerId,x:e.clientX,y:e.clientY,ry:rotY,rx:rotX};
+        turnTo=null;
+        drag={id:e.pointerId,x:e.clientX,y:e.clientY,ry:rotY,rx:rotX,t:performance.now()};
         try{ el.setPointerCapture(e.pointerId); }catch(err){}
+        wake();
       };
       el.onpointermove=e=>{
         if(!drag||e.pointerId!==drag.id) return;
-        const nx=drag.ry+(e.clientX-drag.x)*0.012;
-        vel=nx-rotY; rotY=nx;
+        const nx=drag.ry+(e.clientX-drag.x)*0.012, now=performance.now();
+        /* fling speed in radians per 1/60 s, whatever the pointer's event rate */
+        vel=(nx-rotY)*Math.min(1,16.7/Math.max(1,now-drag.t)); drag.t=now; rotY=nx;
         rotX=Math.max(-0.28,Math.min(0.28,drag.rx+(e.clientY-drag.y)*0.005));
+        wake();
       };
       el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
         if(!drag||e.pointerId!==drag.id) return;
@@ -1596,77 +1678,96 @@ const AV3D=(()=>{
       wake();
     }
 
+    let lastAv=null;
     function set(av,m){
       if(m!=null) bodyMode=normMode(m);
+      if(!scene||!host) return;
+      lastAv=Object.assign({},av);
       const k=key(av,bodyMode,bodyMode);
-      if(k===cur||!scene||!host) return;
+      if(k===cur) return;
       cur=k;
       if(model){ scene.remove(model); free(model); }
       model=build(av,{mode:bodyMode});
       scene.add(model);
+      /* new hair or headwear can be taller or wider: glide the camera to keep it all in frame */
+      tgtCam=aim();
+      wake();
     }
 
-    function loop(){
+    function loop(now){
       raf=0;
       if(!host||!host.isConnected){ unmount(); return; }
       if(!live()) return;
       raf=requestAnimationFrame(loop);
 
-      const dt=1/60; t0+=dt;
-      const calm=typeof reducedMotion==='function'&&reducedMotion();
+      /* real frame time, so motion runs at the same speed on 60, 90 and 120 Hz screens */
+      const dt=last?Math.min(0.05,Math.max(0.001,(now-last)/1000)):1/60; last=now;
+      const f60=dt*60; t0+=dt;
+      const calm=calmNow();
+      const ease=k=>1-Math.pow(1-k,f60);
 
-      /* smooth camera zoom transition */
-      for(let i=0;i<4;i++) curCam[i]+=(tgtCam[i]-curCam[i])*(calm?1:0.12);
-      /* only pull back for very narrow portrait canvases; keep cardBust/bust cropped cleanly! */
+      /* smooth camera glide between framings */
+      const ck=calm?1:ease(0.12);
+      for(let i=0;i<4;i++) curCam[i]+=(tgtCam[i]-curCam[i])*ck;
+      /* only pull back for very narrow portrait canvases; keep cardBust/bust cropped cleanly */
       const fitZ=(cam.aspect<0.88 && camMode!=='cardBust' && camMode!=='bust')?curCam[2]*(0.92/Math.max(0.6,cam.aspect)):curCam[2];
       cam.position.set(curCam[0], curCam[1], fitZ);
       cam.lookAt(0, curCam[3], 0);
 
       if(!drag){
-        rotY+=vel; vel*=0.91;
-        if(Math.abs(vel)<0.0008){ vel=0; if(!calm) rotY+=Math.sin(t0*0.65)*0.0018; rotX*=0.94; }
+        if(turnTo!=null){
+          rotY+=(turnTo-rotY)*(calm?1:ease(0.16));
+          if(Math.abs(turnTo-rotY)<0.002){ rotY=turnTo; turnTo=null; }
+        } else {
+          rotY+=vel*f60; vel*=Math.pow(0.91,f60);
+          if(Math.abs(vel)<0.0008){ vel=0; if(!calm) rotY+=Math.sin(t0*0.65)*0.0018*f60; rotX*=Math.pow(0.94,f60); }
+        }
       }
 
       if(model){
         model.rotation.y=rotY;
         model.rotation.x=rotX;
         const rig=model.userData.rig;
-        if(rig && !calm){
-          /* gentle idle breathing & subtle head sway */
-          const br=Math.sin(t0*2.1);
-          rig.torsoGrp.position.y=br*0.022;
-          rig.headPivot.rotation.z=Math.sin(t0*1.05)*0.028;
-          rig.headPivot.rotation.x=Math.sin(t0*1.4)*0.018;
+        if(rig){
+          if(!calm){
+            /* gentle idle breathing & subtle head sway */
+            const br=Math.sin(t0*2.1);
+            rig.torsoGrp.position.y=br*0.022;
+            rig.headPivot.rotation.z=Math.sin(t0*1.05)*0.028;
+            rig.headPivot.rotation.x=Math.sin(t0*1.4)*0.018;
+            /* relaxed left arm idle sway */
+            if(rig.arms.L) rig.arms.L.rotation.z=-0.24+Math.sin(t0*1.9)*0.025;
+          } else {
+            rig.torsoGrp.position.y=0; rig.headPivot.rotation.x=0; rig.headPivot.rotation.z=0;
+          }
 
-          /* relaxed left arm idle sway */
-          if(rig.arms.L) rig.arms.L.rotation.z=-0.24+Math.sin(t0*1.9)*0.025;
-
-          /* right arm: friendly wave or gentle idle sway */
+          /* right arm: a wave (always on request — it was asked for) or a gentle idle sway */
           if(rig.arms.R){
             if(waveT>0){
               waveT=Math.max(0,waveT-dt);
-              const env=Math.min(1,waveT*3.5)*Math.min(1,(1.85-waveT)*4.2+0.25);
-              const wv=Math.sin(t0*12.5)*0.24;
+              const env=Math.min(1,waveT*3.5)*Math.min(1,(WAVE_LEN-waveT)*4.2+0.25);
+              const wv=calm?0:Math.sin(t0*12.5)*0.24;
               rig.arms.R.rotation.z=0.24 + (2.05+wv)*Math.min(1,env);
               rig.arms.R.rotation.x=-0.26*Math.min(1,env);
               rig.headPivot.rotation.z-=0.06*Math.min(1,env);
             } else {
-              rig.arms.R.rotation.z+=(0.24-Math.sin(t0*1.9)*0.025-rig.arms.R.rotation.z)*0.12;
-              rig.arms.R.rotation.x+=(0-rig.arms.R.rotation.x)*0.12;
+              const rest=calm?0.24:0.24-Math.sin(t0*1.9)*0.025, k=ease(0.12);
+              rig.arms.R.rotation.z+=(rest-rig.arms.R.rotation.z)*k;
+              rig.arms.R.rotation.x+=(0-rig.arms.R.rotation.x)*k;
             }
           }
 
           /* springy pop reaction when changing an avatar item */
-          if(popT>0){
+          if(popT>0&&!calm){
             popT=Math.max(0,popT-dt*3.2);
             const sc=1+Math.sin(popT*Math.PI)*0.065;
             rig.char.scale.set(1/Math.sqrt(sc), sc, 1/Math.sqrt(sc));
           } else {
-            rig.char.scale.set(1,1,1);
+            popT=0; rig.char.scale.set(1,1,1);
           }
 
           /* natural periodic eye blink */
-          if(rig.eyeRefs && rig.eyeRefs.length){
+          if(rig.eyeRefs && rig.eyeRefs.length && !calm){
             nextBlink-=dt;
             if(nextBlink<=0 && blinkT<=0){ blinkT=0.16; nextBlink=3.0+Math.random()*2.8; }
             if(blinkT>0){
@@ -1688,8 +1789,8 @@ const AV3D=(()=>{
       else wake();
     });
 
-    return {mount,set,focus,pulse,wave,resetView,get mode(){return camMode;}};
+    return {mount,set,focus,pulse,wave,resetView,get mode(){return camMode;},get camera(){return curCam.slice();}};
   })();
 
-  return {ok:true,key,register,hydrate,cached,snap,viewer,build};
+  return {ok:true,key,register,hydrate,cached,snap,viewer,build,frameFor};
 })();

@@ -97,8 +97,24 @@ const V2_EYE = {round:'bright',almond:'cat',lashes:'sparkle'};
 const V2_MOUTH = {calm:'chill'};
 const V2_HAIR = {curly:'curls'};
 const V2_NOSE = {long:'soft'};
+/* every field is checked against the option lists: saves, cloud copies and other players' leaderboard rows
+   can hold unknown ids (newer/older versions), wrong types or hostile strings, and these values reach the page */
+const AV_IDX_FIELDS = ['skin','eyeC','hairC','gearC','shirt','bottomC','shoeC'];
+function cleanAvatar(n){
+  const d=AV_DEFAULT(), out={v:3};
+  Object.keys(d).forEach(k=>{
+    if(k==='v') return;
+    const v=n[k];
+    if(k==='bg'||AV_IDX_FIELDS.includes(k)){
+      const len=k==='bg'?ABGS.length:AVD[k].length, i=typeof v==='string'&&v.trim()!==''?Number(v):v;
+      out[k]=(typeof i==='number'&&Number.isInteger(i)&&i>=0&&i<len)?i:d[k];
+    } else out[k]=(typeof v==='string'&&AVD[k].some(x=>x[0]===v))?v:d[k];
+  });
+  return out;
+}
 function migrateAvatar(a){
-  if(a && a.v===3) return Object.assign(AV_DEFAULT(),a);
+  if(!a||typeof a!=='object'||Array.isArray(a)) a=null;
+  if(a && a.v===3) return cleanAvatar(Object.assign(AV_DEFAULT(),a));
   if(a && a.v===2){
     const n=Object.assign(AV_DEFAULT(),a,{v:3});
     if(V2_EYE[n.eyes]) n.eyes=V2_EYE[n.eyes];
@@ -108,10 +124,10 @@ function migrateAvatar(a){
     if(a.hat==='none') n.hat='none';
     if(a.cheeks==='none') n.detail='none';
     n.top='layered'; n.bottom='baggy'; n.bottomC=1; n.shoes='sneakers'; n.shoeC=0; n.style='clay';
-    return n;
+    return cleanAvatar(n);
   }
   const n=AV_DEFAULT(); if(a){ if(a.bg!=null) n.bg=a.bg; if(OLD_ACC[a.acc]) n.hat=OLD_ACC[a.acc]; if(a.face==='😎') n.glasses='sun'; if(a.face==='🤓') n.glasses='round'; }
-  return n;
+  return cleanAvatar(n);
 }
 const BG_PRICE = 30;
 const GOLD_PACKS = [

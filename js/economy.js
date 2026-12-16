@@ -40,7 +40,7 @@ function avBuy(){
 /* shuffle the free look (skin, face, features, outfits, colors) — keeps owned items only */
 function avRandom(){
   const r=n=>Math.floor(Math.random()*n), ids=f=>AVD[f].filter(x=>avOwned(f,x[0])).map(x=>x[0]);
-  ['shape','cheeks','detail','eyes','brows','nose','mouth','hair','hat','glasses','ears','top','bottom','shoes'].forEach(f=>{
+  ['shape','jaw','cheeks','detail','eyes','brows','nose','mouth','hair','hat','glasses','ears','top','bottom','shoes'].forEach(f=>{
     const o=ids(f);
     /* bias accessories toward clean looks so random characters stay cohesive */
     if((f==='hat'||f==='glasses'||f==='ears'||f==='detail') && Math.random()<.45){ avDraft[f]=S.avatar[f]='none'; return; }

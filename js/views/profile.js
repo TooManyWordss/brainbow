@@ -94,9 +94,10 @@ function avSectionHTML([f,head,fr]){
 function avEditorHTML(){
   const L=avLocked(), cost=L.reduce((a,f)=>a+avPrice(f,avDraft[f]),0);
   const names=L.map(f=>{ if(f==='bg') return 'backdrop'; const it=AVD[f]&&Array.isArray(AVD[f][0])?AVD[f].find(x=>x[0]===avDraft[f]):null; return it?it[1].toLowerCase():f; });
-  return (L.length?'<div class="avbuy"><span>Trying on <b>'+esc(names.join(', '))+'</b></span><span class="rowbtns"><button class="btn sm" data-act="avundo">Undo</button><button class="btn sm primary" data-act="avbuy">Buy · <span class="coinic"></span> '+cost+'</button></span></div>':'')+
-    '<div class="avtabs" role="tablist">'+AV_TABS.map(([k,n])=>'<button role="tab" aria-selected="'+(avTab===k)+'" class="avtab'+(avTab===k?' on':'')+'" data-act="avtab" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
-    (avTab==='presets'?avPresetsHTML():AV_SECT[avTab].map(avSectionHTML).join(''));
+  return '<div class="avtabs" role="tablist" aria-label="Customize">'+AV_TABS.map(([k,n])=>'<button role="tab" aria-selected="'+(avTab===k)+'" class="avtab'+(avTab===k?' on':'')+'" data-act="avtab" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
+    '<div role="tabpanel">'+(avTab==='presets'?avPresetsHTML():AV_SECT[avTab].map(avSectionHTML).join(''))+'</div>'+
+    /* the try-on bar floats above the tab bar at the bottom of the screen: adding or removing it never moves the options */
+    (L.length?'<div class="avbuy" role="status"><span>Trying on <b>'+esc(names.length>3?names.slice(0,3).join(', ')+' +'+(names.length-3)+' more':names.join(', '))+'</b></span><span class="rowbtns"><button class="btn sm" data-act="avundo">Undo</button><button class="btn sm primary" data-act="avbuy">Buy · <span class="coinic"></span> '+cost+'</button></span></div>':'');
 }
 function refreshStageControls(){
   const sb=$('#avStyleBtn'); if(sb && avDraft) sb.querySelector('span').textContent=(avDraft.style==='clay'?'Soft Clay':'Toon Ink');
@@ -112,17 +113,36 @@ function setAvFocus(zone){
   sfx('tap');
 }
 function refreshAv(){
-  const st=$('#avstage'); if(st) st.style.setProperty('--abg',ABGS[avDraft.bg%ABGS.length]);
+  const st=$('#avstage'); if(st) st.style.setProperty('--abg',ABGS[avDraft.bg]||ABGS[0]);
+  /* without WebGL the Studio shows the flat fallback avatar: keep it in step with the draft */
+  if(!AV3D.ok){ const fa=$('.avstudio .ava'); if(fa) fa.outerHTML=avatarHTML(avDraft,'big',S.premium); }
   AV3D.viewer.set(avDraft, stageModelMode());
   AV3D.viewer.focus(activeCam());
   refreshStageControls();
   const ed=$('#aved');
   if(ed && avEdit){
+    const old=ed.querySelector('.avtabs'), sl=old?old.scrollLeft:0;
     ed.innerHTML=avEditorHTML();
-    const t=ed.querySelector('.avtab.on');
-    if(t&&t.scrollIntoView) t.scrollIntoView({block:'nearest',inline:'nearest'});
+    revealTab(sl);
   }
   AV3D.hydrate();
+}
+/* restore the tab strip's scroll after a re-render and nudge the selected tab into view, horizontally only
+   (Element.scrollIntoView would also scroll the page and yank the option list away from the finger) */
+function revealTab(sl){
+  const strip=$('#aved .avtabs'), t=strip&&strip.querySelector('.avtab.on'); if(!strip) return;
+  strip.scrollLeft=sl||0;
+  if(!t) return;
+  const l=t.offsetLeft-strip.offsetLeft, r=l+t.offsetWidth;
+  if(l<strip.scrollLeft+8) strip.scrollLeft=Math.max(0,l-8);
+  else if(r>strip.scrollLeft+strip.clientWidth-8) strip.scrollLeft=r-strip.clientWidth+8;
+}
+/* leaving Profile (or ending Plus) closes the Studio; untried items are dropped */
+function avLeave(){ avEdit=false; avDraft=Object.assign({},S.avatar); }
+function avCloseStudio(){
+  const dropped=avLocked().length>0;
+  avEdit=false; avDraft=Object.assign({},S.avatar); sfx('tap'); renderView();
+  if(dropped) toast('Try-on removed — nothing was bought');
 }
 function setAvMode(next){
   const m=(next==='head'||next==='bust'||next==='full')?next:AV_MODES[(AV_MODES.indexOf(avMode())+1)%AV_MODES.length];
@@ -133,10 +153,10 @@ function setAvMode(next){
   else renderView();
 }
 function vProfile(){
-  avDraft=Object.assign({},S.avatar);
+  if(!avEdit||!avDraft) avDraft=Object.assign({},S.avatar);
   const m=avMode();
   const plan=PLANS[S.premiumPlan]||PLANS.annual, solvedTypes=Object.keys(perfByType()).length;
-  const bg=ABGS[S.avatar.bg%ABGS.length];
+  const bg=ABGS[(avEdit?avDraft:S.avatar).bg]||ABGS[0];
 
   const heroCard=avEdit
     /* Expanded Full-Body 3D Avatar Studio with Zoom-to-Part Focus Bar */
@@ -175,7 +195,7 @@ function vProfile(){
             '<span class="muted small">'+(DBNS&&UID&&!syncBlocked?'Worldwide':'On device')+'</span></div>'+
           '<div class="avquick">'+
             '<button class="btn sm primary" data-act="avedit">'+EDIT_IC+'Customize</button>'+
-            '<button class="btn sm'+(m!=='full'?' onchip':'')+'" data-act="avmode" title="Profile card crop: Half body, Head only, or Full body">'+HEAD_IC+AV_MODE_LBL[m]+'</button>'+
+            (AV3D.ok?'<button class="btn sm'+(m!=='full'?' onchip':'')+'" data-act="avmode" title="Profile card view: Half body, Head only or Full body" aria-label="Profile card view: '+AV_MODE_LBL[m]+'. Tap to change">'+HEAD_IC+AV_MODE_LBL[m]+'</button>':'')+
           '</div>'+
         '</div>'+
       '</div>';
@@ -198,5 +218,6 @@ function vProfile(){
 function wireProfile(){
   const ni=$('#nameInput');
   const st=$('#avstage'); if(st) AV3D.viewer.mount(st,avDraft,activeCam(),{mode:stageModelMode()});
+  if(avEdit) revealTab(0);
   if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp(); renderView(); toast('Name updated'); });
 }
