@@ -1,12 +1,75 @@
 'use strict';
 /* ---------- sheets ---------- */
-/* openSheet(html, {center, onClose}): center = a small dialog in the middle instead of a bottom sheet;
-   onClose runs once when this sheet goes away (closed, or replaced by another sheet). */
-let sheetOnClose=null;
+/* openSheet(html, {center, onClose, label}): center = a small dialog in the middle instead of a bottom sheet;
+   onClose runs once when this sheet goes away (closed, or replaced by another sheet); label names the dialog for
+   screen readers (default: its first heading). Sheets slide up, close with Escape, the backdrop, the close button
+   or a swipe down on the handle, keep Tab inside, and hand focus back to whatever opened them. */
+let sheetOnClose=null, sheetOpener=null, sheetHideT=null;
+const XIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+const sheetFocusables=()=>$$('button:not([disabled]),a[href],input:not([disabled]),select,textarea,summary,[tabindex]:not([tabindex="-1"])',$('#sheet')).filter(x=>x.getClientRects().length);
 function openSheet(html,o){ o=o||{}; const f=sheetOnClose; sheetOnClose=null; if(f) f();
-  $('#sheet').innerHTML=html; const w=$('#sheetwrap'); w.classList.toggle('center',!!o.center); w.hidden=false; sheetOnClose=o.onClose||null; }
-function closeSheet(){ $('#sheetwrap').hidden=true; const f=sheetOnClose; sheetOnClose=null; if(f) f(); }
-function sheetHead(title){ return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b class="disp" style="font-size:18px">'+title+'</b><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>'; }
+  const w=$('#sheetwrap'), sh=$('#sheet'), fresh=w.hidden||w.classList.contains('closing'), a=document.activeElement;
+  clearTimeout(sheetHideT);
+  if(fresh) sheetOpener=a;
+  /* redrawing the same sheet (a plan or an answer picked) keeps keyboard focus on the same control */
+  const same=!fresh&&sh.contains(a)&&a.dataset&&a.dataset.act?'[data-act="'+a.dataset.act+'"]'+(a.dataset.k?'[data-k="'+a.dataset.k+'"]':''):null;
+  sh.innerHTML=(o.center?'':'<div class="sgrab" aria-hidden="true"><i></i></div>')+html;
+  if(fresh) sh.scrollTop=0;
+  const h=sh.querySelector('.shead b,.disp,h1,h2,h3');
+  sh.setAttribute('aria-label',o.label||(h&&h.textContent.trim())||'Dialog');
+  sh.style.transform=''; w.classList.toggle('center',!!o.center); w.classList.remove('closing','drag');
+  w.hidden=false; document.documentElement.classList.add('sheetlock');
+  if(fresh){ void w.offsetWidth; w.classList.add('open'); }
+  const back=same&&sh.querySelector(same); (back||sh).focus({preventScroll:true});
+  sheetOnClose=o.onClose||null; }
+function closeSheet(){ const w=$('#sheetwrap'), f=sheetOnClose; sheetOnClose=null;
+  if(!w.hidden&&!w.classList.contains('closing')){
+    w.classList.remove('open','drag'); w.classList.add('closing'); $('#sheet').style.transform='';
+    document.documentElement.classList.remove('sheetlock');
+    sheetHideT=setTimeout(hideSheet,matchMedia('(prefers-reduced-motion: reduce)').matches?0:240);
+    /* focus goes back to the opener, unless a puzzle has covered it since */
+    const op=sheetOpener, ov=$('#gameovl'); sheetOpener=null;
+    if(op&&op.isConnected&&op.focus&&(ov.hidden||ov.contains(op))) op.focus({preventScroll:true});
+  }
+  if(f) f(); }
+function hideSheet(){ const w=$('#sheetwrap'); w.hidden=true; w.classList.remove('closing','center'); $('#sheet').innerHTML=''; }
+function sheetHead(title){ return '<div class="shead"><b class="disp">'+title+'</b><button class="xbtn" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'; }
+/* Escape closes the top sheet before anything underneath hears it; Tab cycles inside the sheet */
+window.addEventListener('keydown',e=>{
+  const w=$('#sheetwrap'), sh=$('#sheet'); if(w.hidden||w.classList.contains('closing')) return;
+  if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeSheet(); return; }
+  if(e.key!=='Tab') return;
+  const F=sheetFocusables(), a=document.activeElement;
+  if(!F.length){ e.preventDefault(); sh.focus(); return; }
+  if(e.shiftKey&&(a===F[0]||a===sh||!sh.contains(a))){ e.preventDefault(); F[F.length-1].focus(); }
+  else if(!e.shiftKey&&(a===F[F.length-1]||!sh.contains(a))){ e.preventDefault(); F[0].focus(); }
+},true);
+/* swipe down to dismiss a bottom sheet: grab the handle or the title row; past 30% of its height, or a quick flick,
+   closes it, anything less springs back. Only the grab area blocks scrolling, so long sheets still scroll. */
+(function(){
+  const w=$('#sheetwrap'), sh=$('#sheet'); let id=null, y0=0, t0=0, dy=0, vy=0, ly=0, lt=0;
+  sh.addEventListener('pointerdown',e=>{
+    if(id!==null||e.button>0||w.classList.contains('center')||w.classList.contains('closing')) return;
+    if(!e.target.closest('.sgrab,.shead')||e.target.closest('button,a,input')) return;
+    id=e.pointerId; y0=ly=e.clientY; t0=lt=e.timeStamp; dy=vy=0;
+    try{ sh.setPointerCapture(id); }catch(err){}
+    w.classList.add('drag');
+  });
+  sh.addEventListener('pointermove',e=>{ if(e.pointerId!==id) return;
+    const dt=e.timeStamp-lt; if(dt>0) vy=vy*.4+((e.clientY-ly)/dt)*.6; ly=e.clientY; lt=e.timeStamp;
+    dy=Math.max(0,e.clientY-y0);
+    sh.style.transform='translateY('+dy+'px)';
+    w.style.setProperty('--dim',String(1-Math.min(1,dy/sh.offsetHeight)));
+  });
+  const end=e=>{ if(e.pointerId!==id) return; id=null;
+    w.classList.remove('drag'); w.style.removeProperty('--dim');
+    /* a flick is fast at the moment of release (a pause before letting go cancels it), or one short quick stroke */
+    const flick=(e.timeStamp-lt<100&&vy>.5)||(e.timeStamp-t0<250&&dy/Math.max(1,e.timeStamp-t0)>.5);
+    if(e.type==='pointerup'&&(dy>sh.offsetHeight*.3||(flick&&dy>12))) closeSheet();
+    else sh.style.transform='';
+  };
+  sh.addEventListener('pointerup',end); sh.addEventListener('pointercancel',end);
+})();
 
 let payPlan='annual';
 const PERK_ICONS={
@@ -17,7 +80,7 @@ const PERK_ICONS={
 function openPaywall(){
   const p=PLANS[payPlan];
   openSheet('<div class="stripe"></div>'+
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:12px" data-act="closesheet" aria-label="Close">✕</button></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:12px" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<p class="muted" style="margin-top:4px">For players who want the whole spectrum.</p>'+
     '<ul class="perks">'+
       '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.unlock+'</span><span><b>Every hairstyle, hat, glasses and backdrop</b><span class="muted small">Dress your 3D avatar without spending gold.</span></span></li>'+
@@ -30,12 +93,13 @@ function openPaywall(){
     '<div class="priceline"><b class="num">'+p.price+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
     '<button class="btn primary block" style="padding:13px" data-act="startprem">Join Brainbow Plus</button>'+
     '<button class="btn ghost block" style="margin-top:6px" data-act="closesheet">Maybe later</button>'+
-    '<p class="muted small" style="text-align:center;margin-top:8px">Demo membership — no payment is collected and nothing is charged.</p>');
+    '<p class="muted small" style="text-align:center;margin-top:8px">Demo membership — no payment is collected and nothing is charged.</p>',{label:'Brainbow Plus'});
 }
-function openGold(){
+/* o: openSheet options, e.g. {onClose} so a puzzle can keep its clock stopped while the shop is open */
+function openGold(o){
   openSheet(sheetHead('Get gold')+packsHTML()+
   '<p class="muted small" style="margin-top:12px">Demo shop — tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.</p>'+
-  (S.premium?'':'<button class="btn block" style="margin-top:6px" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>'));
+  (S.premium?'':'<button class="btn block" style="margin-top:6px" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>'),o);
 }
 /* quiz */
 let qi=0, qa=null;

@@ -21,6 +21,7 @@ const AV_SECT={
   extras:[['ears','Earrings','face'],['shirt','Shirt']],
   bg:[['bg','Backdrop']]
 };
+const DICE_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg>';
 const LOCKIC='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 function avSectionHTML([f,head,fr]){
   const d=avDraft, bg=ABGS[d.bg%ABGS.length];
@@ -56,7 +57,7 @@ function vProfile(){
       '<div class="avmeta"><div class="disp" style="font-weight:800;font-size:20px">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
       '<div class="muted small">'+(DBNS&&UID&&!syncBlocked?'On the worldwide leaderboard':'Saved on this device')+'</div>'+
       '<div style="margin-top:6px"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?' <span class="chip" style="background:transparent;border:1px solid var(--line)">Plus</span>':'')+'</div>'+
-      '<button class="btn sm" style="margin-top:10px" data-act="avrand">🎲 Random look</button>'+
+      '<button class="btn sm" style="margin-top:10px" data-act="avrand">'+DICE_IC+'Random look</button>'+
       (AV3D.ok?'<div class="muted small" style="margin-top:6px">Drag your avatar to turn it</div>':'')+'</div></div>'+
     '<div id="aved">'+avEditorHTML()+'</div>'+
     '<div class="statgrid" style="margin-top:16px">'+
@@ -65,12 +66,13 @@ function vProfile(){
       '<div class="stat"><b class="num">'+S.streakN+'</b><span>Streak</span></div>'+
       '<div class="stat"><b class="num">'+S.solved+'</b><span>Solves</span></div></div>'+
     '<div class="secthead">Display name</div><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" aria-label="Display name">'+
-    '<div class="secthead">Country</div><div class="flagrow">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'">'+f+'</button>').join('')+'</div>'+
+    '<div class="secthead">Country</div><div class="flagrow">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div>'+
     (S.premium?
       '<div class="card" style="margin-top:18px"><div class="stripe" style="margin-bottom:12px"></div><b>Brainbow Plus · '+plan.label.toLowerCase()+'</b><div class="muted small" style="margin-top:4px">Every item unlocked · 2× gold on solves · spectrum ring on the leaderboard. Demo membership — nothing is charged.</div><div style="margin-top:10px"><button class="btn sm" data-act="cancelprem">End membership</button></div></div>'
       :'<button class="card" style="margin-top:18px;width:100%;text-align:left;display:flex;align-items:center;gap:14px" data-act="paywall"><span class="ava plus" style="--abg:var(--accent-soft)"><span class="af" style="font-size:22px">✦</span></span><span style="flex:1"><span class="disp" style="font-weight:800;font-size:17px;display:block">Brainbow Plus</span><span class="muted small">Every hairstyle, hat and glasses, 2× gold and a spectrum ring.</span></span><span style="color:var(--accent);font-weight:700">See →</span></button>')+
     '<div class="secthead">Get gold</div>'+packsHTML()+
-    '<p class="muted small" style="margin-top:8px">Gold packs and Plus are demo purchases — nothing is charged. You mostly earn gold by solving puzzles. '+(solvedTypes<8?'':'All eight intelligences trained — impressive.')+'</p>';
+    '<p class="muted small" style="margin-top:8px">Gold packs and Plus are demo purchases — nothing is charged. You mostly earn gold by solving puzzles. '+(solvedTypes<8?'':'All eight intelligences trained — impressive.')+'</p>'+
+    settingsHTML();
 }
 function wireProfile(){
   const ni=$('#nameInput');

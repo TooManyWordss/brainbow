@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- global actions ---------- */
-const ACTIONS={
+onAct({
   nav:d=>setView(d.v),
   open:d=>openGame(d.g),
   replay:d=>{ openGame(d.g); startPlay(); },
@@ -28,9 +28,22 @@ const ACTIONS={
   avbuy:()=>avBuy(),
   avundo:()=>{ avDraft=Object.assign({},S.avatar); refreshAv(); },
   avrand:()=>avRandom()
-};
+});
+/* These swap the whole puzzle screen. A quick second tap would land on whatever the new screen puts
+   under the finger (Next → Play puzzle, skipping the title), so a repeat within a moment is ignored. */
+const SWAPS=['open','replay','play','closegame','resume'];
+let swapAt=0;
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-act]'); if(!b) return;
-  const fn=ACTIONS[b.dataset.act]; if(fn) fn(b.dataset,b);
+  const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;
+  const fn=ACTIONS[b.dataset.act]; if(!fn) return;
+  if(SWAPS.includes(b.dataset.act)){ if(e.timeStamp-swapAt<350) return; swapAt=e.timeStamp; }
+  fn(b.dataset,b);
 });
 $('#sheetwrap').addEventListener('click',e=>{ if(e.target.id==='sheetwrap') closeSheet(); });
+/* Escape in a puzzle pauses (or resumes) play and leaves the title and results screens.
+   Open sheets handle their own Escape first (sheets.js). */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.defaultPrevented||!$('#sheetwrap').hidden||$('#gameovl').hidden) return;
+  e.preventDefault();
+  if(gStage!=='play') closeGame(); else if(gPaused) gResume(); else gPause(true);
+});

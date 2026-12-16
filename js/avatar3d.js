@@ -13,14 +13,24 @@ const AV3D=(()=>{
 
   /* ----- materials & shared shapes ----- */
   const col=h=>new T.Color(h).convertSRGBToLinear();
+  /* cached materials and shapes are shared by every avatar; anything else a model makes is its own and is freed with it */
+  const SHARED=new WeakSet(), keep=x=>(SHARED.add(x),x);
   const MC={};
   function mat(hex,o){ const k=hex+'|'+JSON.stringify(o||{});
-    return MC[k]||(MC[k]=new T.MeshStandardMaterial(Object.assign({color:col(hex),roughness:.62,metalness:0},o||{}))); }
+    return MC[k]||(MC[k]=keep(new T.MeshStandardMaterial(Object.assign({color:col(hex),roughness:.62,metalness:0},o||{})))); }
   /* darker (f<1) or lighter (f>1, mixed toward white) version of a color */
   const shade=(hex,f)=>'#'+(f>1?new T.Color(hex).lerp(new T.Color('#ffffff'),f-1):new T.Color(hex).multiplyScalar(f)).getHexString();
-  const SPH=new T.SphereGeometry(1,32,24);
+  const SPH=keep(new T.SphereGeometry(1,32,24));
   const GC={};
-  const geo=(k,make)=>GC[k]||(GC[k]=make());
+  const geo=(k,make)=>GC[k]||(GC[k]=keep(make()));
+  function free(grp){ grp.traverse(o=>{ if(!o.isMesh) return;
+    if(!SHARED.has(o.geometry)) o.geometry.dispose();
+    [].concat(o.material).forEach(m=>{ if(!SHARED.has(m)) m.dispose(); }); }); }
+  /* a GPU reset (backgrounded app, driver hiccup) drops the WebGL context; three.js restores it when the browser
+     allows, and until then nothing is drawn, so callers pause instead of caching blank pictures */
+  function guard(R,onLost,onBack){ const c=R.domElement;
+    c.addEventListener('webglcontextlost',e=>{ e.preventDefault(); onLost(); });
+    c.addEventListener('webglcontextrestored',onBack); }
   function mesh(g,m,x,y,z,sx,sy,sz){ const o=new T.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.scale.set(sx==null?1:sx,sy==null?(sx==null?1:sx):sy,sz==null?(sx==null?1:sx):sz); return o; }
   const sph=(m,x,y,z,sx,sy,sz)=>mesh(SPH,m,x,y,z,sx,sy,sz);
   const rx=(o,a)=>{ o.rotation.x=a; return o; }, rz=(o,a)=>{ o.rotation.z=a; return o; };
@@ -302,15 +312,20 @@ const AV3D=(()=>{
   const FRAMES={icon:[0,.1,6.3,-.06],face:[0,.02,4.9,0],eyes:[0,.15,3.6,.12],mouth:[0,-.3,3.8,-.3],hair:[0,.25,7.2,.15],hat:[0,.5,6.8,.45],full:[0,-.1,7.9,-.22]};
   function camFor(fr){ const f=FRAMES[fr]||FRAMES.icon, c=new T.PerspectiveCamera(30,1,.1,50); c.position.set(f[0],f[1],f[2]); c.lookAt(0,f[3],0); return c; }
 
-  /* snapshots for icons and option thumbnails */
-  let snapR=null, snapScene=null; const cache={}; const SNAP=192;
+  /* snapshots for icons and option thumbnails: the most recently used ones are kept (pictures already on screen stay) */
+  let snapR=null, snapScene=null, snapLost=false; const cache=new Map(), SNAP=192, CACHE_MAX=80;
+  function fromCache(k){ const u=cache.get(k); if(u){ cache.delete(k); cache.set(k,u); } return u; }
   function snap(av,fr){
-    const k=key(av,fr); if(cache[k]) return cache[k];
+    const k=key(av,fr), hit=fromCache(k); if(hit) return hit;
+    if(snapLost) throw new Error('webgl context lost');
     if(!snapR){ snapR=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); snapR.setPixelRatio(1); snapR.setSize(SNAP,SNAP); snapR.outputEncoding=T.sRGBEncoding;
-      snapScene=new T.Scene(); lights(snapScene); }
+      snapScene=new T.Scene(); lights(snapScene);
+      guard(snapR,()=>{ snapLost=true; },()=>{ snapLost=false; hydrate(); }); }
     const g=build(av); g.rotation.y=fr==='icon'?-.18:-.12; snapScene.add(g);
     snapR.render(snapScene,camFor(fr)); const url=snapR.domElement.toDataURL('image/png');
-    snapScene.remove(g); return cache[k]=url;
+    snapScene.remove(g); free(g);
+    cache.set(k,url); if(cache.size>CACHE_MAX) cache.delete(cache.keys().next().value);
+    return url;
   }
   /* avatars waiting to be drawn, keyed like the <img data-avk> that shows them */
   const want={};
@@ -318,35 +333,55 @@ const AV3D=(()=>{
   let hyQ=false;
   function hydrate(){
     if(hyQ) return; hyQ=true;
-    const step=()=>{ hyQ=false; const imgs=[...document.querySelectorAll('img[data-avk]:not([src])')].slice(0,6);
+    const step=()=>{ hyQ=false; if(snapLost) return; /* picked up again when the context is back */
+      const imgs=[...document.querySelectorAll('img[data-avk]:not([src])')].slice(0,6);
       imgs.forEach(im=>{ const w=want[im.dataset.avk]; if(!w){ im.removeAttribute('data-avk'); return; } try{ im.src=snap(w[0],w[1]); }catch(e){ im.removeAttribute('data-avk'); } });
       if(document.querySelector('img[data-avk]:not([src])')){ hyQ=true; requestAnimationFrame(step); } };
     requestAnimationFrame(step);
   }
-  const cached=(av,fr)=>cache[key(av,fr)]||'';
+  const cached=(av,fr)=>fromCache(key(av,fr))||'';
 
-  /* ----- the live, draggable preview on the profile ----- */
+  /* ----- the live, draggable preview on the profile -----
+     One renderer is kept and reused across visits. It only draws while its stage is on the page, on screen and the
+     tab is visible; when Profile is left (the view's HTML is replaced) the loop stops and the model is freed. */
   const viewer=(()=>{
-    let R=null, scene=null, cam=null, model=null, host=null, raf=0, rotY=-.25, rotX=0, vel=0, drag=null, t0=0, cur='';
+    let R=null, scene=null, cam=null, model=null, host=null, raf=0, rotY=-.25, rotX=0, vel=0, drag=null, t0=0, cur='', lost=false, inView=true, io=null, mo=null;
+    const live=()=>host&&host.isConnected&&inView&&!document.hidden&&!lost;
+    function wake(){ if(!raf&&live()) raf=requestAnimationFrame(loop); }
+    function sleep(){ cancelAnimationFrame(raf); raf=0; }
+    function unmount(){ sleep(); if(io) io.disconnect(); if(mo) mo.disconnect(); io=mo=null;
+      if(host){ host.onpointerdown=host.onpointermove=host.onpointerup=host.onpointercancel=host.onlostpointercapture=null; }
+      if(model){ scene.remove(model); free(model); model=null; } host=null; cur=''; drag=null; }
     function mount(el,av){
-      host=el; if(!R){ R=new T.WebGLRenderer({antialias:true,alpha:true}); R.outputEncoding=T.sRGBEncoding; scene=new T.Scene(); lights(scene); cam=camFor('full'); }
+      if(host&&host!==el) unmount();
+      host=el; if(!R){ R=new T.WebGLRenderer({antialias:true,alpha:true}); R.outputEncoding=T.sRGBEncoding; scene=new T.Scene(); lights(scene); cam=camFor('full');
+        R.domElement.setAttribute('aria-hidden','true'); guard(R,()=>{ lost=true; sleep(); },()=>{ lost=false; wake(); }); }
       R.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
-      const sz=el.clientWidth||220; R.setSize(sz,sz); el.appendChild(R.domElement);
-      R.domElement.setAttribute('aria-hidden','true'); cur=''; set(av);
-      el.onpointerdown=e=>{ drag={x:e.clientX,y:e.clientY,ry:rotY,rx:rotX}; el.setPointerCapture(e.pointerId); };
-      el.onpointermove=e=>{ if(!drag) return; const nx=drag.ry+(e.clientX-drag.x)*.012; vel=nx-rotY; rotY=nx; rotX=Math.max(-.35,Math.min(.35,drag.rx+(e.clientY-drag.y)*.006)); };
-      el.onpointerup=el.onpointercancel=()=>{ drag=null; };
-      if(!raf) loop();
+      const sz=el.clientWidth||220; R.setSize(sz,sz); el.appendChild(R.domElement); set(av);
+      /* sideways drags turn the avatar; up/down swipes still scroll the page */
+      el.style.touchAction='pan-y';
+      el.onpointerdown=e=>{ if(drag) return; drag={id:e.pointerId,x:e.clientX,y:e.clientY,ry:rotY,rx:rotX}; try{ el.setPointerCapture(e.pointerId); }catch(err){} };
+      el.onpointermove=e=>{ if(!drag||e.pointerId!==drag.id) return; const nx=drag.ry+(e.clientX-drag.x)*.012; vel=nx-rotY; rotY=nx; rotX=Math.max(-.35,Math.min(.35,drag.rx+(e.clientY-drag.y)*.006)); };
+      el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{ if(!drag||e.pointerId!==drag.id) return; drag=null; try{ el.releasePointerCapture(e.pointerId); }catch(err){} };
+      inView=true;
+      if(!io&&'IntersectionObserver' in window){ io=new IntersectionObserver(es=>{ inView=es[es.length-1].isIntersecting; inView?wake():sleep(); }); io.observe(el); }
+      /* renderView swaps the whole view: notice the stage leaving even while the loop is paused */
+      if(!mo){ const root=el.closest('#view')||document.body; mo=new MutationObserver(()=>{ if(host&&!host.isConnected) unmount(); });
+        mo.observe(root,{childList:true,subtree:root===document.body}); }
+      wake();
     }
-    function set(av){ const k=key(av,'full'); if(k===cur||!scene) return; cur=k; if(model) scene.remove(model); model=build(av); scene.add(model); }
+    function set(av){ const k=key(av,'full'); if(k===cur||!scene||!host) return; cur=k; if(model){ scene.remove(model); free(model); } model=build(av); scene.add(model); }
     function loop(){
+      raf=0;
+      if(!host||!host.isConnected){ unmount(); return; }
+      if(!live()) return;
       raf=requestAnimationFrame(loop);
-      if(!host||!document.body.contains(host)){ cancelAnimationFrame(raf); raf=0; host=null; return; }
       t0+=1/60;
       if(!drag){ rotY+=vel; vel*=.92; if(Math.abs(vel)<.001){ vel=0; if(!reducedMotion()) rotY+=Math.sin(t0*.8)*.0025; rotX*=.95; } }
       if(model){ model.rotation.y=rotY; model.rotation.x=rotX; }
       R.render(scene,cam);
     }
+    document.addEventListener('visibilitychange',()=>{ if(document.hidden) sleep(); else if(host&&!host.isConnected) unmount(); else wake(); });
     return {mount,set};
   })();
   return {ok:true,key,register,hydrate,cached,snap,viewer,build};

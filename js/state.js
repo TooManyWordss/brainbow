@@ -2,15 +2,27 @@
 /* ---------- state ---------- */
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:100,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
-  today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1,hist:{}});
+  today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1,hist:{},
+  /* device-only settings (never synced): theme 'system'|'light'|'dark', sound and haptics on/off, intro seen */
+  prefs:{theme:'system',sound:true,haptics:true,seenIntro:false},
+  /* when this device last confirmed its progress with the cloud (ms, 0 = never); bookkeeping for js/sync.js, never synced */
+  syncedAt:0});
 let S = DEF();
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist);} }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs);} }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
 let curDiff=1;
 function diffLv(){ return curDiff; }
-function save(){ try{ localStorage.setItem('brainbow', JSON.stringify(S)); }catch(e){} }
+/* save() keeps progress on this device and queues a cloud sync; storeLocal() only writes the device copy.
+   A full or blocked storage (private mode, quota) must never break play, so it fails quietly after one notice. */
+let saveWarned=false, saveLocked=false;
+function storeLocal(){ if(saveLocked) return;
+  try{ localStorage.setItem('brainbow', JSON.stringify(S)); }
+  catch(e){ if(!saveWarned&&typeof toast==='function'){ saveWarned=true; toast('Storage is full — progress can’t be saved on this device'); } } }
+function save(){ storeLocal(); if(typeof syncUp==='function') syncUp(); }
+/* used right before wiping this device's data, so nothing writes it back while the page unloads */
+function lockSave(){ saveLocked=true; }
 /* dates are local calendar days, written YYYY-MM-DD */
 const dayStr = d=> d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const todayStr = ()=> dayStr(new Date());

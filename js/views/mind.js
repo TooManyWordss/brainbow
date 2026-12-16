@@ -12,8 +12,12 @@ function wheelSVG(){
   IORDER.forEach((k,i)=>{
     const a0=-90+i*45+2, a1=-90+(i+1)*45-2, mid=(a0+a1)/2, col=INTEL[k].c;
     s+='<path d="'+arcPath(cx,cy,R+3,a0,a1)+'" fill="none" stroke="'+col+'" stroke-width="2" opacity=".5"/>';
-    if(perf[k]!=null){ const r=10+(R-10)*perf[k]/100; s+='<path d="'+sectorPath(cx,cy,r,a0,a1)+'" fill="'+col+'" opacity=".82"/>'; }
-    if(self && self[k]!=null){ const r=10+(R-10)*self[k]/100; s+='<path d="'+arcPath(cx,cy,r,a0,a1)+'" fill="none" stroke="'+col+'" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>'; }
+    if(perf[k]!=null){ const r=10+(R-10)*perf[k]/100; s+='<path class="wsec" d="'+sectorPath(cx,cy,r,a0,a1)+'" fill="'+col+'" opacity=".82"/>'; }
+    /* the dashed self-rating arc sits under a solid mask arc (a little longer, to cover the round caps): moving the mask's
+       dash offset draws the dashed line in (js/motion.js); at rest the offset is 0 and the arc shows whole */
+    if(self && self[k]!=null){ const r=10+(R-10)*self[k]/100;
+      s+='<mask id="wmask'+i+'" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="372"><path class="wdraw" d="'+arcPath(cx,cy,r,a0-4,a1+4)+'" pathLength="1" stroke-dasharray="1 1" fill="none" stroke="#fff" stroke-width="8"/></mask>'+
+        '<path d="'+arcPath(cx,cy,r,a0,a1)+'" mask="url(#wmask'+i+')" fill="none" stroke="'+col+'" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>'; }
     const lp=pol(cx,cy,R+16,mid); const c=Math.cos(mid*Math.PI/180);
     const anchor=c>0.3?'start':(c<-0.3?'end':'middle'); const dy=Math.sin(mid*Math.PI/180)>0?8:0;
     s+='<text x="'+lp[0].toFixed(0)+'" y="'+(lp[1]+dy).toFixed(0)+'" text-anchor="'+anchor+'" font-size="11" font-weight="600" fill="var(--ink)">'+INTEL[k].n+
@@ -39,7 +43,7 @@ function vMind(){
     const chips=intelGames(k).map(({g,part})=>'<button class="igchip'+(part?' part':'')+'" style="--c:'+g.c+'" data-act="open" data-g="'+g.id+'" title="'+esc(g.name+(part?' — partly trains this':''))+'">'+glyphSVG(g.id)+esc(g.name)+(part?'<small>+</small>':'')+'</button>').join('');
     return '<div class="irow"><div class="trow"><span class="idot" style="background:'+INTEL[k].c+';width:10px;height:10px;flex:none"></span>'+
       '<div style="width:118px;flex:none"><div style="font-weight:600;font-size:13.5px">'+INTEL[k].n+'</div><div class="muted" style="font-size:11px">'+INTEL[k].s+'</div></div>'+
-      '<div class="tbar"><i style="width:'+(pv||0)+'%;background:'+INTEL[k].c+'"></i>'+(sv!=null?'<span class="selfdot" style="left:'+sv+'%"></span>':'')+'</div>'+
+      '<div class="tbar"><i data-v="'+((pv||0)/100)+'" style="width:100%;transform:scaleX('+((pv||0)/100)+');transform-origin:0 50%;background:'+INTEL[k].c+'"></i>'+(sv!=null?'<span class="selfdot" style="left:'+sv+'%"></span>':'')+'</div>'+
       '<span class="num small" style="width:30px;text-align:right" title="'+xp+' points">'+(pv!=null?pv:'–')+'</span>'+
       (t?'<button class="btn sm" data-act="open" data-g="'+t.id+'" aria-label="Train '+esc(INTEL[k].n)+' with '+esc(t.name)+'">Train</button>':'')+'</div>'+
       '<div class="igames">'+chips+'</div></div>';

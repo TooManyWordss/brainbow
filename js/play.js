@@ -32,7 +32,10 @@ function drawIntro(){
       '<button class="btn block iline" data-act="howto">How to play</button>'+
       (best!=null?'<div class="ibest">Your best <b class="num">'+best+'</b>'+(avg!=null?' · average time <b class="num">'+fmtT(avg)+'</b>':'')+'</div>':'')+
     '</div></div>';
+  focusMain();
 }
+/* keyboard focus moves onto the new screen's main button (it stays behind the overlay otherwise) */
+function focusMain(){ const b=$('#gbody .ibig'); if(b) b.focus({preventScroll:true}); }
 
 /* the board is hidden while paused, so a pause can't be used to think for free */
 function drawPause(){
@@ -68,7 +71,7 @@ function drawResult(R){
   const idx=GAMES.indexOf(g), next=GAMES.slice(idx+1).concat(GAMES.slice(0,idx)).find(x=>done[x.id]==null);
   const nSolved=GAMES.filter(x=>done[x.id]!=null).length, avg=avgTime(g.id);
   const head=st===3?'Brilliant!':st===2?'Puzzle complete!':'Solved — keep going!';
-  const body=$('#gbody'); body.onclick=null; body.onpointerdown=null; gHint(null);
+  const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result">'+
     '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
       '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
@@ -93,7 +96,7 @@ function drawResult(R){
            :'<button class="btn primary block ibig" data-act="closegame">All solved — back to puzzles</button>')+
       '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button></div>'+
   '</div>';
-  $('#gameovl').scrollTop=0;
+  $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
   gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
   if(st>=2) burst(st===3?64:36);
