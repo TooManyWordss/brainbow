@@ -31,7 +31,7 @@ IMPL.forge=function(el){
     if(!r){ const mr=Math.min(...c.map(x=>x[0])), mc=Math.min(...c.map(x=>x[1])); c=c.map(x=>[x[0]-mr,x[1]-mc]); }
     return c.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); }
   const levels=[makeLevel(),makeLevel()];
-  let li=0,placed,pi=0,rot,miss,total=0,freshP=-1,busy=false,shakeG=false;
+  let li=0,placed,pi=0,rot,miss,total=0,freshP=-1,busy=false,shakeG=false,dragging=false,dragLi=-1;
   /* the block you "hold" a piece by from the tray: its top row's leftmost block */
   const anchorOf=cs=>cs[0];
   function start(){ placed=levels[li].pieces.map(()=>null); pi=0; rot=levels[li].pieces.map(()=>0); miss=0; busy=false; draw(); }
@@ -47,8 +47,8 @@ IMPL.forge=function(el){
       return s+'</span>'; };
     if(!msg){ msg=placed.every(Boolean)?'Drag a placed piece to move it, or off the board to lift it':'Drag the '+L.pieces[pi].name+' onto the board'; kind=''; }
     el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat num">'+covered+'/'+L.guides.length+' covered · '+miss+' misses</span></div>'+
-      '<div class="ghint">Cover every dashed cell exactly. Drag a piece onto the board — tap it to rotate first if needed.</div>'+
-      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', tap again to rotate')+'">'+mini(idx)+p.name+(placed[idx]?' ✓':'')+'</button>').join('')+
+      '<div class="ghint">Cover every dashed cell exactly. Drag a piece onto the board — it turns to fit. Use ↻ Rotate to turn it yourself.</div>'+
+      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', drag onto the board')+'">'+mini(idx)+p.name+(placed[idx]?' ✓':'')+'</button>').join('')+
       '</div>'+
       '<div class="grid5'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr)">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         const g=L.guides.some(x=>x[0]===r&&x[1]===c); const f=o[r+','+c];
@@ -59,13 +59,41 @@ IMPL.forge=function(el){
     freshP=-1; shakeG=false;
   }
   function checkWin(){ const o=occ(); return levels[li].guides.every(g=>o[g[0]+','+g[1]]!=null); }
-  /* place piece p so that its block `grab` lands on (r,c) */
-  function place(p,r,c,grab){
-    const L=levels[li], prev=placed[p]; placed[p]=null; const o=occ();
-    const cells=rotCells(L.pieces[p].cells,rot[p]).map(x=>[x[0]-grab[0]+r,x[1]-grab[1]+c]);
-    const ok=cells.every(x=>x[0]>=0&&x[0]<N&&x[1]>=0&&x[1]<N&&L.guides.some(g=>g[0]===x[0]&&g[1]===x[1])&&o[x[0]+','+x[1]]==null);
-    if(!ok){ placed[p]=prev; pi=p; miss++; shakeG=true; sfx('bad'); draw('Doesn’t fit there','bad'); return; }
-    placed[p]=cells; freshP=p; tone(392+p*130,.08);
+  /* every spot piece p could take near where it was dropped, best first. (fr,fc) = board coords (may be fractional)
+     under the held block `grab`. Tries all 4 turns (current first) at every shift onto free target cells (p's own count
+     as free: it may be moving), keeps spots that overlap the dropped piece, scores closeness + overlap - turning.
+     Overlap is the real area shared with the dropped blocks, so a drop on a gap or half past an edge counts the
+     cells on both sides the same way (rounding would favour one side) */
+  function fits(p,fr,fc,grab){
+    const L=levels[li], key=x=>x[0]+','+x[1], o=occ(), GS=new Set(L.guides.map(key));
+    const free=x=>GS.has(key(x))&&(o[key(x)]==null||o[key(x)]===p);
+    const mid=cs=>[cs.reduce((s,x)=>s+x[0],0)/cs.length,cs.reduce((s,x)=>s+x[1],0)/cs.length];
+    const ghost=rotCells(L.pieces[p].cells,rot[p]).map(x=>[x[0]-grab[0]+fr,x[1]-grab[1]+fc]), gm=mid(ghost);
+    const area=cs=>cs.reduce((s,x)=>s+ghost.reduce((t,g)=>t+Math.max(0,1-Math.abs(g[0]-x[0]))*Math.max(0,1-Math.abs(g[1]-x[1])),0),0);
+    const seen=new Set(), out=[];
+    for(let i=0;i<4;i++){ const r=(rot[p]+i)%4, base=rotCells(L.pieces[p].cells,r);
+      for(let dr=0;dr<N;dr++) for(let dc=0;dc<N;dc++){ const cs=base.map(x=>[x[0]+dr,x[1]+dc]), id=cs.map(key).join(' ');
+        if(seen.has(id)||!cs.every(free)) continue; seen.add(id); /* bars/squares repeat under turning: keep the first */
+        const hit=area(cs); if(hit<1e-6) continue;
+        const m=mid(cs); out.push({r,cells:cs,score:Math.hypot(m[0]-gm[0],m[1]-gm[1])-.75*hit+(r===rot[p]?0:.6)}); } }
+    return out.sort((a,b)=>a.score-b.score);
+  }
+  /* the spots choose() weighs: all of them (they all overlap the drop, and the solver is quick), capped for safety */
+  const near=list=>list.slice(0,24);
+  /* look ahead: best spot first, take the first that leaves the board solvable ('unknown' = too deep to tell, allow it).
+     The whole list, not just the closest few: a turned piece right on target can score below an unturned dead end.
+     An exact drop on a dead end too: it moves to the best solvable spot it overlaps; with none, it stays (warned) */
+  function choose(p,list){
+    for(const c of near(list)){
+      const keep=placed.slice(); keep[p]=c.cells; if(solve(keep,4000)) return {c,ok:true}; }
+    return {c:list[0],ok:false}; /* still placed (legal), just warned */
+  }
+  /* drop piece p with its block `grab` at (fr,fc): snaps to the best nearby spot, turning it if needed */
+  function place(p,fr,fc,grab){
+    const L=levels[li], list=fits(p,fr,fc,grab);
+    if(!list.length){ pi=p; miss++; shakeG=true; sfx('bad'); draw('Doesn’t fit there','bad'); return; }
+    const {c,ok}=choose(p,list), turned=c.r!==rot[p];
+    placed[p]=c.cells; rot[p]=c.r; freshP=p; tone(392+p*130,.08); /* rot follows, so the tray mini shows the turned shape */
     const nxt=placed.findIndex(x=>!x); pi=nxt>=0?nxt:p;
     if(checkWin()){
       const pts=Math.max(25,50-5*miss); busy=true; draw('Every cell covered!','ok');
@@ -73,14 +101,16 @@ IMPL.forge=function(el){
         total+=pts; li++; if(li<levels.length) start(); else showResult(Math.min(100,total)); }),450);
       return;
     }
-    draw();
+    if(!ok) draw('That leaves a gap no piece can fill — try moving it','bad');
+    else if(turned) draw('Turned the '+L.pieces[p].name+' to fit','ok');
+    else draw();
   }
   function lift(p){ placed[p]=null; pi=p; sfx('tap'); draw(); }
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||busy) return;
+    const b=e.target.closest('button'); if(!b||busy||dragging) return;
     const L=levels[li];
     if(b.dataset.p!=null){ const p=+b.dataset.p;
-      if(pi===p&&!placed[p]) rot[p]=(rot[p]+1)%4; pi=p; sfx('tap'); draw(); return; }
+      pi=p; sfx('tap'); draw(); return; }
     if(b.dataset.r==='rot'){ if(placed[pi]){ draw('Lift the '+L.pieces[pi].name+' off the board to rotate it'); return; } rot[pi]=(rot[pi]+1)%4; draw(); return; }
     if(b.dataset.r==='clear'){ placed=L.pieces.map(()=>null); pi=0; draw(); return; }
     if(b.dataset.rc){
@@ -98,41 +128,84 @@ IMPL.forge=function(el){
     const mr=Math.min(...placed[p].map(x=>x[0])), mc=Math.min(...placed[p].map(x=>x[1]));
     return {p,grab:[r-mr,c-mc]};
   }
-  gDrag(el,{src:'.drg',drop:'.gcell',
+  /* the board as it sits on screen right now (it can scroll mid-drag): centre of cell 0,0 and the step from one
+     cell centre to the next, gap included. Centres, so a popping (scaled) cell doesn't skew it */
+  function gridGeo(){
+    const cs=el.querySelectorAll('.grid5 .gcell'); if(cs.length!==N*N) return null;
+    const a=cs[0].getBoundingClientRect(), b=cs[N*N-1].getBoundingClientRect();
+    const g={x:a.left+a.width/2,y:a.top+a.height/2,sx:(b.left-a.left+(b.width-a.width)/2)/(N-1),sy:(b.top-a.top+(b.height-a.height)/2)/(N-1)};
+    return g.sx>0&&g.sy>0?g:null;
+  }
+  /* screen point -> fractional [row,col] (a gap between cells rounds to the nearer one); null once it is more than
+     ~0.65 of a cell beyond the board's edge */
+  function ptToRC(x,y){ const g=gridGeo(); if(!g) return null;
+    const r=(y-g.y)/g.sy, c=(x-g.x)/g.sx, M=.5+.65;
+    return r<-M||c<-M||r>N-1+M||c>N-1+M?null:[r,c]; }
+  /* the piece and grab a drag holds, or null when its placed cell is gone (e.g. lifted under the finger) */
+  const held=d=>d.p!=null||(d.rc&&occ()[d.rc]!=null)?grabOf(d):null;
+  /* live drop preview: tint the cells the piece would land on. choose() runs the solver, so it only re-runs when
+     the spots it picks from change (near(), shared with choose) */
+  let preKey='', preEls=[];
+  function clearPre(){ preEls.forEach(n=>{ n.classList.remove('fpre'); if(!n.classList.contains('fill')) n.style.removeProperty('--pc'); }); preEls=[]; preKey=''; }
+  function preview(d,x,y){
+    if(busy||li!==dragLi) return clearPre(); /* the round changed under a held drag */
+    const at=ptToRC(x,y), h=at&&held(d); if(!h) return clearPre();
+    const list=fits(h.p,at[0],at[1],h.grab); if(!list.length) return clearPre();
+    const key=h.p+'|'+near(list).map(c=>c.cells.join(' ')).join('/');
+    if(key===preKey&&preEls.every(n=>n.isConnected)) return; /* a redraw wipes the classes: then paint again */
+    const {c}=choose(h.p,list); clearPre(); preKey=key;
+    c.cells.forEach(q=>{ const n=el.querySelector('.gcell[data-rc="'+q[0]+','+q[1]+'"]'); if(!n) return;
+      n.classList.add('fpre'); n.style.setProperty('--pc',PCOL[h.p]); preEls.push(n); });
+  }
+  gDrag(el,{src:'.drg',drop:'.gcell',hover:false,onMove:preview,onEnd:()=>{ dragging=false; clearPre(); },
     ghost:(s,d,x,y)=>{ /* a full-size copy of the piece, held by the grabbed block */
-      const {p,grab}=grabOf(d), cell=el.querySelector('.gcell'), size=cell.getBoundingClientRect().width;
+      dragging=true; dragLi=li;
+      const {p,grab}=grabOf(d), cell=el.querySelector('.gcell'), g=gridGeo();
+      /* cell size and gap from the live board, not a fixed 6px: offsetWidth and the CSS gap are layout px, the step is
+         on screen, so their ratio also holds if the board is scaled */
+      const gap=parseFloat(getComputedStyle(cell.parentNode).columnGap)||0, w=cell.offsetWidth||1;
+      const sx=g?g.sx:cell.getBoundingClientRect().width+gap, sy=g?g.sy:sx, size=sx*w/(w+gap);
       const cs=rotCells(levels[li].pieces[p].cells,rot[p]);
       const R=Math.max(...cs.map(c=>c[0]))+1, C=Math.max(...cs.map(c=>c[1]))+1;
       const n=document.createElement('div'); n.className='fghost';
-      n.style.cssText='grid-template-columns:repeat('+C+','+size+'px);grid-auto-rows:'+size+'px;--pc:'+PCOL[p];
+      n.style.cssText='grid-template-columns:repeat('+C+','+size+'px);grid-auto-rows:'+size+'px;gap:'+Math.max(0,sy-size)+'px '+Math.max(0,sx-size)+'px;--pc:'+PCOL[p];
       for(let r=0;r<R;r++) for(let c=0;c<C;c++){ const i=document.createElement('i');
         if(!cs.some(q=>q[0]===r&&q[1]===c)) i.style.visibility='hidden'; n.appendChild(i); }
-      return {node:n,ox:grab[1]*(size+6)+size/2,oy:grab[0]*(size+6)+size/2}; },
-    onDrop:(d,t)=>{ if(busy) return; const {p,grab}=grabOf(d);
-      if(!t){ if(placed[p]) lift(p); return; }
-      const [r,c]=t.dataset.rc.split(',').map(Number); place(p,r,c,grab); }});
-  /* full solution (piece -> rotation + cells), preferring one that keeps pieces already placed */
-  function solve(keep){ /* exact cover: always fill the first uncovered target cell */
+      return {node:n,ox:grab[1]*sx+size/2,oy:grab[0]*sy+size/2}; },
+    /* the release point, not the cell under it: a drop on a gap or just past the edge still lands. Well off the
+       board lifts a placed piece and does nothing for a tray piece (never a miss) */
+    onDrop:(d,t,x,y)=>{ if(busy||li!==dragLi) return; const h=held(d); if(!h) return;
+      const at=ptToRC(x,y);
+      if(!at){ if(placed[h.p]) lift(h.p); return; }
+      place(h.p,at[0],at[1],h.grab); }});
+  /* full solution (piece -> rotation + cells) holding the pieces in `keep` (an array like placed, or null) fixed.
+     null = no solution; 'unknown' = gave up after `budget` steps */
+  function solve(keep,budget=Infinity){ /* exact cover: always fill the first uncovered target cell */
     const L=levels[li], key=x=>x[0]+','+x[1], G=L.guides.map(key).sort((a,b)=>{ const [ar,ac]=a.split(',').map(Number),[br,bc]=b.split(',').map(Number); return ar-br||ac-bc; });
-    const GS=new Set(G), used=new Set(), sol=[], free=L.pieces.map(()=>true);
-    if(keep) for(let p=0;p<placed.length;p++) if(placed[p]){
-      if(placed[p].some(x=>!GS.has(key(x))||used.has(key(x)))) return null;
-      placed[p].forEach(x=>used.add(key(x))); sol[p]={r:rot[p],cells:placed[p]}; free[p]=false; }
-    const rec=()=>{ const tgt=G.find(k=>!used.has(k)); if(!tgt) return free.every(f=>!f);
-      const [tr,tc]=tgt.split(',').map(Number);
+    const GS=new Set(G), used=new Set(), sol=[], free=L.pieces.map(()=>true), OUT={}; let steps=0;
+    if(keep) for(let p=0;p<keep.length;p++) if(keep[p]){
+      if(keep[p].some(x=>!GS.has(key(x))||used.has(key(x)))) return null;
+      keep[p].forEach(x=>used.add(key(x))); sol[p]={r:rot[p],cells:keep[p]}; free[p]=false; }
+    const rec=()=>{ if(++steps>budget) throw OUT;
+      const tgt=G.find(k=>!used.has(k)); if(!tgt) return free.every(f=>!f);
+      const [tr,tc]=tgt.split(',').map(Number), tried=new Set();
       for(let p=0;p<free.length;p++){ if(!free[p]) continue;
+        const nm=L.pieces[p].name; if(tried.has(nm)) continue; tried.add(nm); /* same shape here = same subtree */
+        const seen=new Set();
         for(let rr=0;rr<4;rr++){ const base=rotCells(L.pieces[p].cells,rr);
-          for(const q of base){ const cs=base.map(x=>[x[0]-q[0]+tr,x[1]-q[1]+tc]);
-            if(cs.some(x=>!GS.has(key(x))||used.has(key(x)))) continue;
-            cs.forEach(x=>used.add(key(x))); free[p]=false; sol[p]={r:rr,cells:cs};
-            if(rec()) return true;
-            cs.forEach(x=>used.delete(key(x))); free[p]=true; } } }
+          /* the target is the first free cell, so only the piece's own first (row-major) block can sit on it */
+          const cs=base.map(x=>[x[0]-base[0][0]+tr,x[1]-base[0][1]+tc]), id=cs.map(key).join(' ');
+          if(seen.has(id)) continue; seen.add(id);
+          if(cs.some(x=>!GS.has(key(x))||used.has(key(x)))) continue;
+          cs.forEach(x=>used.add(key(x))); free[p]=false; sol[p]={r:rr,cells:cs};
+          if(rec()) return true;
+          cs.forEach(x=>used.delete(key(x))); free[p]=true; } }
       return false; };
-    return rec()?sol:null;
+    try{ return rec()?sol:null; }catch(e){ if(e===OUT) return 'unknown'; throw e; }
   }
   gHint(()=>{
     if(busy) return null;
-    const s=solve(true)||solve(false); if(!s) return null;
+    const s=solve(placed)||solve(null); if(!s) return null;
     const same=(a,b)=>a&&b&&a.length===b.length&&a.every(x=>b.some(y=>y[0]===x[0]&&y[1]===x[1]));
     const p=s.findIndex((x,i)=>!same(placed[i],x.cells)); if(p<0) return null;
     const L=levels[li];

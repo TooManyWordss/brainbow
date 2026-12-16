@@ -181,6 +181,10 @@
 .fghost{display:grid!important;gap:6px;background:none!important;box-shadow:none!important}
 .fghost i{border-radius:11px;background:var(--pc);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 10px 20px rgba(0,0,0,.2)}
 .gcell.ghintc{--hc:var(--c);background:color-mix(in srgb,var(--hc) 32%,var(--card));border:2px dashed var(--hc);animation:hintc 1.1s ease-in-out 3}
+/* Shape Forge: where the dragged piece will land */
+.gcell.fpre{--pc:var(--c);background:color-mix(in srgb,var(--pc) 38%,var(--card));border:2px solid var(--pc);box-shadow:none}
+/* .dragghost centres its items, which shrank the empty ghost blocks to nothing: fill the grid tracks */
+.dragghost.fghost{place-items:stretch}
 @keyframes hintc{50%{background:color-mix(in srgb,var(--hc) 55%,var(--card))}}
 
 .ovlbtns{display:flex;align-items:center;gap:8px;flex:none}

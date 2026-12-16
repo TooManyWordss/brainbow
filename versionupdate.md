@@ -282,3 +282,28 @@ What was covered:
   - Device-only settings go in `S.prefs`.
 - **Changing the backend:** rewrite only the `CLOUD` object in `js/sync.js`, keeping its method names and the `{exists, data, cached}` shape that reads return.
 - **Games:** keep game files independent. Fix shared drag and input behaviour in `js/game.js`, not inside individual games.
+
+---
+
+## 11. Shape Forge: smart drops (follow-up, game change)
+
+This follow-up deliberately changes one game (`js/games/forge.js`, plus two CSS rules in `css/games.css`), so the "games are untouched" rule in section 2 applies to the 1.1.0 commits above, not to this one.
+
+**What players hit before**
+- Tapping the highlighted piece in the tray rotated it. The selected piece is the first one when a round starts and the next one after every placement, so the very first tap turned a piece that was already correct.
+- A drop only counted if the piece already had the right rotation *and* its top-left block landed on exactly the cell under the finger. Anything else was a miss, even when the shape clearly fit right there, so players guessed cell after cell.
+- A drop on the 6px gap between cells did nothing, and a legal placement could strand cells no remaining piece could fill, which turned every later drop into a miss.
+
+**What it does now**
+- **Tap selects, Rotate rotates.** Tapping a tray piece only selects it; ↻ Rotate is the only way to turn a piece by hand.
+- **Snap to fit.** `fits(p,fr,fc,grab)` lists every legal spot for the piece in all 4 turns that overlaps where it was let go (fractional board coordinates, so gaps round to the nearest cell). Spots are ranked by closeness to the drop, then overlap, then keeping the current turn. If the piece was turned, the message says so and the tray thumbnail updates.
+- **Look-ahead.** `choose(p,list)` runs the exact-cover solver (`solve(keep,budget)`) over every spot the drop overlaps, best first, and takes the first that keeps the puzzle solvable, even when the piece was dropped exactly on a dead end. Only when no overlapping spot keeps it solvable is the piece placed where it was dropped, with a warning; that is never a miss.
+- **Fair misses.** A miss is counted only when nothing fits near the drop. Letting go off the board lifts a placed piece or does nothing for a tray piece.
+- **Drop preview.** While dragging, the cells the piece will land on light up (`.gcell.fpre`). The drag ghost now takes its cell size and gap from the live board and is visible at full size again (`.dragghost.fghost`).
+- **Hint:** unchanged behaviour, about 3× faster (identical-shape pruning in the solver).
+
+**Shared drag helper (`gDrag` in `js/game.js`)** gained optional options, unused by the other 11 games: `hover:false` (skip the single-cell `.dropover`), `onMove(data,x,y)`, `onEnd()` (runs on drop and cancel, before `onDrop`), and `onDrop(data,target,x,y)` now also receives the release point.
+
+**Guards:** keyboard clicks are ignored mid-drag, and a drag that outlives a round change does nothing.
+
+**Testing:** a headless suite (21 checks, 500 generated levels), an independent bitmask oracle with 38 adversarial boards (38/38; built by Gemini 4 Neon, its 6 hardest cases re-verified by hand), and a Chromium play-through (both rounds, 0 misses, no page errors).
