@@ -3,12 +3,12 @@
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:100,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
   today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1,hist:{},
-  /* device-only settings (never synced): theme 'system'|'light'|'dark', sound and haptics on/off, intro seen */
-  prefs:{theme:'system',sound:true,haptics:true,seenIntro:false},
+  /* device-only settings (never synced): theme, sound/haptics, intro seen, avatarMode ('bust'|'head'|'full') */
+  prefs:{theme:'system',sound:true,haptics:true,seenIntro:false,avatarMode:'bust'},
   /* when this device last confirmed its progress with the cloud (ms, 0 = never); bookkeeping for js/sync.js, never synced */
   syncedAt:0});
 let S = DEF();
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs);} }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
@@ -59,6 +59,7 @@ function tier(iq){ return iq>=126?'Full Spectrum':iq>=116?'Prism':iq>=100?'Glow'
   (o.a||[]).forEach(e=>{ const k=OLD_ACC[e]; if(k&&!o.i.includes('hat:'+k)) o.i.push('hat:'+k); });
   (o.f||[]).forEach(e=>{ const k=e==='😎'?'sun':e==='🤓'?'round':null; if(k&&!o.i.includes('glasses:'+k)) o.i.push('glasses:'+k); });
   (o.b||[]).forEach(b=>{ if(b&&!o.i.includes('bg:'+b)) o.i.push('bg:'+b); });
+  if(o.i.includes('hair:curly')&&!o.i.includes('hair:curls')) o.i.push('hair:curls');
   if(S.avatar.hat!=='none'&&!o.i.includes('hat:'+S.avatar.hat)) o.i.push('hat:'+S.avatar.hat);
 })();
 /* price of an avatar option, and whether this player may wear it */

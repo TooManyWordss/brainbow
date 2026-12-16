@@ -45,37 +45,71 @@ const GAMES = [
   {id:'sort', c:'#2B8A3E',   name:'Sort It', tag:'Group by kind', intel:'naturalistic'},
   {id:'catch', c:'#F76707',  name:'Quick Catch', tag:'Fast reflexes', intel:'kinaesthetic', w:{spatial:.2}}
 ];
-const ABGS = ['#C9C3E8','#F3C9A9','#B7DBC6','#AFCDE8','#EFC1CC','#E6D9A8','#BFE4E0','#D7D7CF'];
-/* ---------- 3D avatar options ----------
-   Looks (skin, face, eyes, nose, mouth, colors) are free. Some hair, hats, glasses and earrings cost gold.
+const ABGS = ['#D2CBEF','#F4D2B6','#C1E0CE','#B9D5EE','#F1C9D2','#EAE0B5','#C1E6E2','#DDDAD2'];
+/* ---------- 3D avatar options (v3 full-body stylized chibi) ----------
+   Looks (skin, face, eyes, nose, mouth, base outfits, colors) are free.
+   Specialty hairstyles, headwear, glasses, earrings and outfits unlock with gold (or Plus).
    [id, label, price] */
 const AVD = {
-  skin:  ['#FCE6D4','#F7D3B8','#EFC09C','#E2A67E','#CC8B60','#AE6F47','#8D5534','#6E3F24','#512C18','#3B2012'],
-  shape: [['round','Round'],['oval','Oval'],['long','Long'],['square','Square'],['heart','Heart'],['wide','Wide']],
-  jaw:   [['soft','Soft'],['defined','Defined'],['strong','Strong']],
-  cheeks:[['none','None'],['blush','Blush'],['freckles','Freckles'],['both','Both']],
-  eyes:  [['round','Round'],['almond','Almond'],['wide','Wide'],['sleepy','Sleepy'],['happy','Happy'],['lashes','Lashes'],['wink','Wink']],
-  eyeC:  ['#4A2C1B','#6E4527','#8C6A38','#4E7A3A','#3B6FA8','#7C8E9C','#B8862C','#6B4C9E'],
-  brows: [['soft','Soft'],['straight','Straight'],['arched','Arched'],['thick','Thick'],['thin','Thin'],['angled','Angled']],
-  nose:  [['button','Button'],['round','Round'],['long','Long'],['pointed','Pointed'],['wide','Wide'],['snub','Snub']],
-  mouth: [['smile','Smile'],['grin','Grin'],['calm','Calm'],['open','Open'],['smirk','Smirk'],['tongue','Tongue']],
-  facial:[['none','None'],['stubble','Stubble'],['mustache','Mustache'],['goatee','Goatee'],['beard','Beard']],
-  hair:  [['none','Bald',0],['buzz','Buzz',0],['short','Short',0],['bob','Bob',0],['quiff','Quiff',30],['long','Long',30],['ponytail','Ponytail',40],
-          ['bun','Bun',40],['curly','Curly',40],['puffs','Puffs',50],['afro','Afro',50],['spiky','Spiky',60],['mohawk','Mohawk',70]],
-  hairC: ['#1D1714','#3B2519','#6A4328','#8E3B1F','#D6A35A','#EBDDB6','#9B9B9B','#C93A2C','#E78DB6','#3F6FD8','#2E9E6A','#7B4BC4'],
-  hat:   [['none','None',0],['cap','Cap',50],['beanie','Beanie',50],['party','Party hat',60],['flower','Flower',60],['grad','Grad cap',70],
-          ['tophat','Top hat',80],['headphones','Headphones',80],['horns','Horns',120],['halo','Halo',150],['crown','Crown',200]],
-  glasses:[['none','None',0],['round','Round',40],['square','Square',40],['sun','Shades',70],['star','Star',90],['visor','Visor',110]],
-  ears:  [['none','None',0],['studs','Studs',40],['hoops','Hoops',60]],
-  gearC: ['#E03131','#F08C00','#2F9E44','#1C7ED6','#7048E8','#D6336C','#212529','#F1F3F5'],
-  shirt: ['#127A73','#1C7ED6','#7048E8','#C2255C','#E8590C','#F0B429','#2F9E44','#343A40','#ADB5BD','#F8F9FA']
+  skin:   ['#FBE0C8','#F4CAA8','#E9B48C','#DC9B6F','#C67D52','#AA653E','#8C4F30','#6E3C22','#522C18','#3B2012'],
+  shape:  [['chibi','Soft'],['round','Round'],['square','Boxy'],['oval','Oval'],['heart','Heart'],['wide','Wide']],
+  jaw:    [['soft','Soft'],['defined','Defined'],['strong','Strong']],
+  cheeks: [['none','None'],['blush','Blush'],['freckles','Freckles'],['both','Both']],
+  detail: [['none','None',0],['bandaid','Nose patch',0],['mole','Beauty mark',0],['star','Cheek star',40]],
+  eyes:   [['chill','Chill'],['bright','Bright'],['sleepy','Sleepy'],['wide','Wide'],['cat','Cat'],['happy','Happy'],['wink','Wink'],['sparkle','Sparkle']],
+  eyeC:   ['#1E1513','#4A2B1B','#855427','#2F6E4E','#2B5E94','#5C6E7E','#6E48A3','#B57A24'],
+  brows:  [['thick','Bold'],['soft','Soft'],['straight','Straight'],['arched','Arched'],['angled','Fierce'],['thin','Thin']],
+  nose:   [['button','Button'],['soft','Soft'],['round','Round'],['snub','Snub'],['pointed','Pointed'],['wide','Wide']],
+  mouth:  [['smile','Smile'],['chill','Chill'],['smirk','Smirk'],['cat','Playful'],['grin','Grin'],['open','Whoa'],['tongue','Blep']],
+  facial: [['none','None'],['stubble','Stubble'],['mustache','Mustache'],['goatee','Goatee'],['beard','Beard']],
+  hair:   [['short','Parted',0],['buzz','Buzz',0],['fluffy','Fluffy',0],['bob','Bob',0],['wavy','Wavy',0],['none','Bald',0],
+           ['quiff','Quiff',30],['long','Long',30],['curls','Curly',35],['ponytail','Ponytail',40],['bun','Top Bun',40],
+           ['puffs','Puffs',45],['afro','Afro',45],['spiky','Spiky',50],['locs','Locs',55],['mohawk','Mohawk',65]],
+  hairC:  ['#1E1918','#422921','#663E2A','#964724','#CFA054','#EBD8AA','#8D929A','#BA3D34','#E281AB','#3B68C4','#2B916C','#724BB8'],
+  hat:    [['none','None',0],['beret','Beret',0],['beanie','Beanie',0],['cap','Cap',40],['bucket','Bucket',45],
+           ['flower','Flower',50],['party','Party',50],['headband','Cat Ears',55],['headphones','Headphones',60],
+           ['grad','Grad Cap',65],['tophat','Top Hat',75],['horns','Horns',100],['halo','Halo',120],['crown','Crown',160]],
+  glasses:[['none','None',0],['round','Round',0],['square','Square',35],['sun','Shades',60],['star','Star',80],['visor','Visor',100]],
+  ears:   [['none','None',0],['studs','Studs',0],['hoops','Hoops',45],['drops','Drops',55]],
+  top:    [['layered','Layered',0],['sweater','Mock Neck',0],['hoodie','Hoodie',0],['tee','Boxy Tee',0],['varsity','Varsity',45],['overalls','Overalls',50]],
+  bottom: [['cargo','Cargo',0],['baggy','Wide Pants',0],['joggers','Joggers',0],['pleated','Pleated',35]],
+  shoes:  [['sneakers','Sneakers',0],['hightops','High-Tops',0],['loafers','Loafers',35],['boots','Boots',40]],
+  style:  [['ink','Toon Ink',0],['clay','Soft Clay',0]],
+  gearC:  ['#3E313B','#E2A530','#4A8E77','#D84A3B','#2D68C4','#7048E8','#D6457A','#EE6B26','#22252A','#F3EFE6'],
+  shirt:  ['#332B33','#F06B24','#498E76','#127A73','#2D68C4','#6E4AA8','#C43E67','#E4A731','#D8C3A4','#F2EFE6'],
+  bottomC:['#B67835','#25272D','#3E5D7E','#5C6B57','#8C5A44','#C8B398','#54426B','#EAE3D5'],
+  shoeC:  ['#2B272D','#EB6824','#127A73','#C83C3C','#3366B8','#DCA23B','#8F684A','#F2EFE9']
 };
-const AV_DEFAULT = ()=>({v:2,skin:2,shape:'round',jaw:'defined',cheeks:'none',eyes:'round',eyeC:1,brows:'soft',nose:'button',mouth:'smile',facial:'none',
-  hair:'short',hairC:1,hat:'none',glasses:'none',ears:'none',gearC:3,shirt:0,bg:0});
-/* saves from before the 3D avatars had an emoji face and an emoji accessory */
+/* Curated Brainbow character archetypes — every starter preset uses free options so anyone can jump straight in */
+const AV_PRESETS = [
+  {id:'milo', name:'Milo', tag:'Cozy Artist', av:{skin:3,shape:'chibi',jaw:'soft',cheeks:'blush',detail:'bandaid',eyes:'chill',eyeC:0,brows:'thick',nose:'button',mouth:'smile',facial:'none',hair:'short',hairC:2,hat:'beret',glasses:'none',ears:'none',gearC:0,top:'sweater',shirt:0,bottom:'cargo',bottomC:0,shoes:'sneakers',shoeC:0,style:'ink',bg:1}},
+  {id:'koi',  name:'Koi',  tag:'Street Minimal', av:{skin:5,shape:'round',jaw:'soft',cheeks:'none',detail:'none',eyes:'chill',eyeC:0,brows:'straight',nose:'soft',mouth:'chill',facial:'none',hair:'buzz',hairC:0,hat:'none',glasses:'none',ears:'studs',gearC:9,top:'layered',shirt:1,bottom:'baggy',bottomC:1,shoes:'sneakers',shoeC:1,style:'clay',bg:7}},
+  {id:'nori', name:'Nori', tag:'Studio Lo-Fi', av:{skin:1,shape:'chibi',jaw:'soft',cheeks:'blush',detail:'none',eyes:'sleepy',eyeC:3,brows:'soft',nose:'snub',mouth:'cat',facial:'none',hair:'fluffy',hairC:0,hat:'beanie',glasses:'round',ears:'none',gearC:2,top:'hoodie',shirt:2,bottom:'joggers',bottomC:1,shoes:'hightops',shoeC:7,style:'ink',bg:2}},
+  {id:'sora', name:'Sora', tag:'Sunny Thinker', av:{skin:2,shape:'oval',jaw:'soft',cheeks:'both',detail:'none',eyes:'bright',eyeC:1,brows:'arched',nose:'button',mouth:'grin',facial:'none',hair:'wavy',hairC:3,hat:'none',glasses:'round',ears:'studs',gearC:1,top:'layered',shirt:7,bottom:'baggy',bottomC:2,shoes:'sneakers',shoeC:7,style:'clay',bg:5}},
+  {id:'zuri', name:'Zuri', tag:'Bold Creative', av:{skin:7,shape:'heart',jaw:'defined',cheeks:'blush',detail:'mole',eyes:'cat',eyeC:6,brows:'arched',nose:'round',mouth:'smirk',facial:'none',hair:'bob',hairC:0,hat:'beret',glasses:'none',ears:'studs',gearC:6,top:'tee',shirt:5,bottom:'cargo',bottomC:7,shoes:'hightops',shoeC:0,style:'ink',bg:0}},
+  {id:'pip',  name:'Pip',  tag:'Cozy Cloud', av:{skin:0,shape:'chibi',jaw:'soft',cheeks:'both',detail:'bandaid',eyes:'sparkle',eyeC:4,brows:'soft',nose:'snub',mouth:'smile',facial:'none',hair:'bob',hairC:4,hat:'beanie',glasses:'none',ears:'none',gearC:1,top:'hoodie',shirt:3,bottom:'joggers',bottomC:5,shoes:'sneakers',shoeC:2,style:'clay',bg:4}}
+];
+const AV_DEFAULT = ()=>({v:3,skin:3,shape:'chibi',jaw:'soft',cheeks:'blush',detail:'bandaid',eyes:'chill',eyeC:0,brows:'thick',nose:'button',mouth:'smile',facial:'none',
+  hair:'short',hairC:2,hat:'beret',glasses:'none',ears:'none',gearC:0,top:'sweater',shirt:0,bottom:'cargo',bottomC:0,shoes:'sneakers',shoeC:0,style:'ink',bg:0});
+/* saves from before the 3D avatars had an emoji face and an emoji accessory; v2 saves migrate cleanly into v3 */
 const OLD_ACC = {'🎩':'tophat','🎓':'grad','🎧':'headphones','👑':'crown','🌸':'flower'};
+const V2_EYE = {round:'bright',almond:'cat',lashes:'sparkle'};
+const V2_MOUTH = {calm:'chill'};
+const V2_HAIR = {curly:'curls'};
+const V2_NOSE = {long:'soft'};
 function migrateAvatar(a){
-  if(a && a.v===2) return Object.assign(AV_DEFAULT(),a);
+  if(a && a.v===3) return Object.assign(AV_DEFAULT(),a);
+  if(a && a.v===2){
+    const n=Object.assign(AV_DEFAULT(),a,{v:3});
+    if(V2_EYE[n.eyes]) n.eyes=V2_EYE[n.eyes];
+    if(V2_MOUTH[n.mouth]) n.mouth=V2_MOUTH[n.mouth];
+    if(V2_HAIR[n.hair]) n.hair=V2_HAIR[n.hair];
+    if(V2_NOSE[n.nose]) n.nose=V2_NOSE[n.nose];
+    if(a.hat==='none') n.hat='none';
+    if(a.cheeks==='none') n.detail='none';
+    n.top='layered'; n.bottom='baggy'; n.bottomC=1; n.shoes='sneakers'; n.shoeC=0; n.style='clay';
+    return n;
+  }
   const n=AV_DEFAULT(); if(a){ if(a.bg!=null) n.bg=a.bg; if(OLD_ACC[a.acc]) n.hat=OLD_ACC[a.acc]; if(a.face==='😎') n.glasses='sun'; if(a.face==='🤓') n.glasses='round'; }
   return n;
 }
