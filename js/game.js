@@ -102,6 +102,8 @@ function trackPointer(id,move,up,cancel){
 /* Hold the pointer on the board itself. Games redraw under the finger, and iOS stops delivering a touch
    whose element was removed — the drag would freeze and never end. */
 function holdPointer(el,id){ try{ el.setPointerCapture(id); }catch(_){ /* pointer already gone */ } }
+/* optional: hover:false skips the .dropover cell highlight; onMove(data,x,y) on every move (and edge scroll) while
+   the ghost is up; onEnd() when a started drag stops, dropped or cancelled, before onDrop(data,target,x,y) */
 function gDrag(el,o){
   el.onpointerdown=e=>{
     if(e.button>0||!e.isPrimary) return;
@@ -109,7 +111,7 @@ function gDrag(el,o){
     const x0=e.clientX, y0=e.clientY, ses=gSession, data=Object.assign({},s.dataset), ov=$('#gameovl');
     let ghost=null, gx=0, gy=0, over=null, px=x0, py=y0, raf=0;
     const target=(x,y)=>{ const t=document.elementFromPoint(x,y); const d=t&&t.closest(o.drop); return d&&el.contains(d)?d:null; };
-    const hover=()=>{ const t=target(px,py); if(t!==over){ if(over) over.classList.remove('dropover'); over=t; if(over) over.classList.add('dropover'); } };
+    const hover=()=>{ if(o.hover===false) return; const t=target(px,py); if(t!==over){ if(over) over.classList.remove('dropover'); over=t; if(over) over.classList.add('dropover'); } };
     const begin=()=>{
       if(!s.isConnected) return false; /* the board was redrawn before the drag got going */
       const r=s.getBoundingClientRect();
@@ -127,13 +129,14 @@ function gDrag(el,o){
     const edge=()=>{ raf=0; if(!ghost) return;
       const r=ov.getBoundingClientRect(), E=60, d=py<r.top+E?py-(r.top+E):py>r.bottom-E?py-(r.bottom-E):0; if(!d) return;
       const top=ov.scrollTop; ov.scrollTop=top+Math.sign(d)*Math.max(2,Math.min(16,Math.abs(d)/3));
-      if(ov.scrollTop!==top){ hover(); raf=requestAnimationFrame(edge); } };
+      if(ov.scrollTop!==top){ hover(); if(o.onMove) o.onMove(data,px,py); raf=requestAnimationFrame(edge); } };
     const stop=drop=>{
       untrack(); gestureStop=null; cancelAnimationFrame(raf);
       if(!ghost) return;
       ghost.remove(); s.classList.remove('dragsrc'); if(over) over.classList.remove('dropover');
       swallowClick();
-      if(drop && ses===gSession) o.onDrop(data,target(px,py));
+      if(o.onEnd) o.onEnd();
+      if(drop && ses===gSession) o.onDrop(data,target(px,py),px,py);
     };
     const untrack=trackPointer(e.pointerId,ev=>{
       if(ses!==gSession) return stop(false);
@@ -141,7 +144,7 @@ function gDrag(el,o){
       if(!ghost){ if(Math.hypot(px-x0,py-y0)<7) return; if(!begin()) return stop(false); }
       ev.preventDefault();
       ghost.style.transform='translate('+(px-gx)+'px,'+(py-gy)+'px)';
-      hover(); if(!raf) raf=requestAnimationFrame(edge);
+      hover(); if(o.onMove) o.onMove(data,px,py); if(!raf) raf=requestAnimationFrame(edge);
     },ev=>{ px=ev.clientX; py=ev.clientY; stop(true); },()=>stop(false));
     gestureStop=()=>stop(false);
   };
