@@ -86,22 +86,56 @@
 /* pressed feedback for plain pickers (the grey tap flash is off app-wide) */
 .flagrow button:active,.avtab:active,.qscale button:active,.pack:active{transform:scale(.96)}
 .flagrow button,.avtab,.qscale button,.pack{transition:transform .09s}
-.inp{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 13px;font-weight:600}
+.inp{box-sizing:border-box;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 13px;font-weight:600}
 
-/* ===== 3D avatars ===== */
+/* ===== 3D avatars & Balanced Profile / Character Studio ===== */
 .ava .avimg{width:100%;height:100%;border-radius:50%;display:block;object-fit:cover}
 .ava .avfb{width:58%;height:58%;border-radius:50%;margin-top:12%}
-.avcard{display:flex;gap:16px;align-items:center}
-.avstage{position:relative;flex:none;width:min(44vw,190px);aspect-ratio:1;border-radius:22px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--abg) 70%,#fff),var(--abg));
-  touch-action:none;cursor:grab;overflow:hidden;transition:background .25s}
+.avcompact{display:flex;align-items:center;gap:14px;padding:13px}
+.avstudio{display:flex;flex-direction:column;gap:10px;padding:13px}
+.avhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.avhead-acts{display:flex;align-items:center;gap:6px;flex:none}
+.avmeta{flex:1;min-width:0}
+.avsub{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px}
+.avquick{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:10px}
+.avquick .btn.sm{padding:6px 11px;font-size:12.5px}
+.btn.onchip{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.avstage{position:relative;width:100%;height:min(64vw,258px);border-radius:18px;
+  background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--abg) 62%,#fff) 0%,var(--abg) 68%,color-mix(in srgb,var(--abg) 82%,#1b161a) 100%);
+  touch-action:none;cursor:grab;overflow:hidden;transition:background .3s;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.avstage.mini{width:106px;height:116px;flex:none;border-radius:18px}
 .avstage:active{cursor:grabbing}
 .avstage canvas{width:100%!important;height:100%!important;display:block}
-.avmeta{flex:1;min-width:0}
-.avbuy{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:14px;
-  background:color-mix(in srgb,var(--gold) 14%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));font-size:13.5px}
+.avctrls{position:absolute;left:9px;right:9px;bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:6px;z-index:2;pointer-events:none}
+.avctrls-l,.avctrls-r{display:flex;gap:5px;pointer-events:auto}
+.avpill{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-size:11.5px;font-weight:700;
+  background:rgba(24,22,28,.58);color:#fff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:transform .1s,background .15s,border-color .15s}
+.avpill.active{background:color-mix(in srgb,var(--accent) 82%,#121417);border-color:rgba(255,255,255,.35)}
+.avpill:active{transform:scale(.95)}
+.avpill svg,.avpill .bic{width:13px;height:13px;flex:none}
+.avpill[hidden]{display:none}
+.avfocus{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.avfocus button{border-radius:9px;padding:6px 4px;font-weight:700;font-size:12px;color:var(--mut);transition:background .15s,color .15s,transform .09s}
+.avfocus button:active{transform:scale(.95)}
+.avfocus button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.avpresets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.avpre{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 8px;border-radius:16px;
+  background:var(--card);border:2px solid var(--line);transition:border-color .15s,transform .1s;text-align:center;min-width:0}
+.avpre:active{transform:scale(.96)}
+.avpre img{width:100%;aspect-ratio:1/1.05;border-radius:11px;display:block;object-fit:contain;
+  background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--pbg) 68%,#fff),var(--pbg))}
+.avpre img:not([src]){animation:avpulse 1s ease-in-out infinite}
+.avpre .pnm{font-family:Outfit;font-weight:800;font-size:13.5px;margin-top:4px;line-height:1.15}
+.avpre .ptag{font-size:10.5px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.avpre.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.avbuy{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border-radius:14px;
+  background:color-mix(in srgb,var(--gold) 14%,var(--card));border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));font-size:13.5px;
+  box-shadow:0 8px 24px -10px rgba(0,0,0,.35)}
+.avbuy>span:first-child{min-width:0;overflow-wrap:anywhere}
 .avbuy .rowbtns{flex-wrap:nowrap}
 .avbuy .btn.primary .coinic{width:12px;height:12px}
-.avtabs{display:flex;gap:6px;overflow-x:auto;margin:14px -2px 4px;padding:2px 2px 6px;scrollbar-width:none}
+.avtabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;margin:14px -2px 4px;padding:8px 2px 8px;scrollbar-width:none;background:var(--bg)}
 .avtabs::-webkit-scrollbar{display:none}
 .avtab{flex:none;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:13px;color:var(--mut)}
 .avtab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -111,7 +145,7 @@
 .avopt{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 4px 6px;border-radius:14px;background:var(--card);border:2px solid var(--line);
   font-size:11.5px;font-weight:700;min-width:0;transition:border-color .15s,transform .1s}
 .avopt:active{transform:scale(.96)}
-.avopt img{width:100%;aspect-ratio:1;border-radius:10px;display:block}
+.avopt img{width:100%;aspect-ratio:1;border-radius:10px;display:block;object-fit:contain}
 .avopt img:not([src]){animation:avpulse 1s ease-in-out infinite}
 @keyframes avpulse{50%{opacity:.55}}
 .avopt .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -125,7 +159,7 @@
 .sw.on{box-shadow:0 0 0 2.5px var(--accent)}
 .sw .lk{position:absolute;right:-4px;bottom:-4px;width:17px;height:17px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center}
 .sw .lk svg{width:10px;height:10px}
-@media (prefers-reduced-motion:reduce){.avopt img:not([src]){animation:none}}
+@media (prefers-reduced-motion:reduce){.avopt img:not([src]),.avpre img:not([src]){animation:none}}
 /* mind: games under each intelligence */
 .irow{padding:4px 0 10px;border-bottom:1px solid var(--line)}
 .irow:last-child{border-bottom:0}

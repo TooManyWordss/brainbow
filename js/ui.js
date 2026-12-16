@@ -12,6 +12,6 @@ function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; cle
 function avatarHTML(av,cls,plus){
   const a=migrateAvatar(av), bg=ABGS[a.bg%ABGS.length]||ABGS[0];
   let inner;
-  if(AV3D.ok){ const k=AV3D.register(a,'icon'), src=AV3D.cached(a,'icon'); inner='<img class="avimg" alt="" data-avk="'+k+'"'+(src?' src="'+src+'"':'')+'>'; }
+  if(AV3D.ok){ const k=AV3D.register(a,'icon'), src=AV3D.cached(a,'icon'); inner='<img class="avimg" alt="" data-avk="'+esc(k)+'"'+(src?' src="'+src+'"':'')+'>'; }
   else inner='<span class="avfb" style="background:'+(AVD.skin[a.skin]||AVD.skin[2])+'"></span>';
   return '<span class="ava '+(cls||'')+(plus?' plus':'')+'" style="--abg:'+bg+'">'+inner+'</span>'; }

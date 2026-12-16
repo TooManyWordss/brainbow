@@ -25,7 +25,9 @@ function renderHeader(){
   MOTION.count($('#streakN'),S.streakN,hdrPainted); MOTION.count($('#coinN'),S.coins,hdrPainted);
   hdrPainted=true;
 }
-function setView(v){ if(!VIEWS.includes(v)) v='daily'; cur=v;
+function setView(v){ if(!VIEWS.includes(v)) v='daily';
+  if(v!=='profile'&&typeof avLeave==='function') avLeave();
+  cur=v;
   if(('#'+v)!==location.hash){ try{ location.hash=v; }catch(e){} }
   /* scroll first, so the new view's scroll triggers measure from the top */
   renderNav(); window.scrollTo(0,0); renderView(true); }

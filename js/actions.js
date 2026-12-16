@@ -18,13 +18,23 @@ onAct({
   closesheet:()=>closeSheet(),
   plan:d=>{ payPlan=d.k; openPaywall(); },
   startprem:()=>{ S.premium=true; S.premiumPlan=payPlan; S.updated=Date.now(); save(); syncUp(); closeSheet(); toast('Brainbow Plus is on (demo — nothing charged)'); renderView(); renderHeader(); },
-  cancelprem:()=>{ S.premium=false; S.updated=Date.now(); save(); syncUp(); toast('Brainbow Plus ended'); renderView(); },
+  cancelprem:()=>{ S.premium=false; const stripped=avStripLocked(); avEdit=false; avDraft=Object.assign({},S.avatar); S.updated=Date.now(); save(); syncUp();
+    toast(stripped?'Brainbow Plus ended · Plus-only avatar items were taken off':'Brainbow Plus ended'); renderView(); },
   demopack:d=>{ S.coins+=Number(d.k); S.updated=Date.now(); save(); syncUp(); renderHeader(); toast('+'+d.k+' gold added (demo purchase)'); if(cur==='profile')renderView(); },
   quiz:()=>openQuiz(),
   qans:d=>{ qa[qi]=Number(d.k); qi++; drawQuiz(); },
   flag:d=>{ S.flag=d.k; S.updated=Date.now(); save(); syncUp(); renderView(); },
-  avtab:d=>{ avTab=d.k; refreshAv(); },
+  avedit:()=>{ avEdit=true; avCam='full'; sfx('tap'); renderView(); },
+  avclose:()=>avCloseStudio(),
+  avmode:d=>setAvMode(d.k),
+  avfocus:d=>setAvFocus(d.k),
+  avtab:d=>{ if(d.k!=='presets'&&!AV_SECT[d.k]) return; avTab=d.k; avCam=AV_TAB_CAM[avTab]||'full'; refreshAv();
+    /* the tab strip stays pinned while scrolling a long list: show the new list from its start */
+    const ed=$('#aved'); if(ed){ const t=ed.getBoundingClientRect().top; if(t<0) window.scrollBy(0,t); } },
   avset:d=>avSet(d.f,d.v),
+  avpreset:d=>avPreset(d.k),
+  avstyle:()=>{ const next=avDraft&&avDraft.style==='clay'?'ink':'clay'; avSet('style',next); },
+  avwave:()=>{ AV3D.viewer.wave(); sfx('tap'); },
   avbuy:()=>avBuy(),
   avundo:()=>{ avDraft=Object.assign({},S.avatar); refreshAv(); },
   avrand:()=>avRandom()
@@ -43,7 +53,12 @@ $('#sheetwrap').addEventListener('click',e=>{ if(e.target.id==='sheetwrap') clos
 /* Escape in a puzzle pauses (or resumes) play and leaves the title and results screens.
    Open sheets handle their own Escape first (sheets.js). */
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||e.defaultPrevented||!$('#sheetwrap').hidden||$('#gameovl').hidden) return;
+  if(e.key!=='Escape'||e.defaultPrevented||!$('#sheetwrap').hidden) return;
+  /* Escape also closes the Avatar Studio (unless the player is typing somewhere) */
+  if($('#gameovl').hidden){
+    if(cur==='profile'&&avEdit&&!/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')){ e.preventDefault(); avCloseStudio(); }
+    return;
+  }
   e.preventDefault();
   if(gStage!=='play') closeGame(); else if(gPaused) gResume(); else gPause(true);
 });

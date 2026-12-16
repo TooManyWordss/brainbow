@@ -74,6 +74,8 @@ function mergeProgress(r){
   S.points=Math.max(S.points||0,r.points||0); S.solved=Math.max(S.solved||0,r.solved||0);
   const t=obj(r.today); if(t.d===S.today.d&&Array.isArray(t.ids)) t.ids.forEach(id=>{ if(!S.today.ids.includes(id)) S.today.ids.push(id); });
   recomputeIQ();
+  /* a cloud copy may wear Plus items this device no longer has Plus for */
+  avStripLocked();
 }
 
 /* a refusal (rules, bad or oversized doc) will not fix itself; anything else is worth retrying */

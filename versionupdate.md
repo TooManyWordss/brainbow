@@ -307,3 +307,23 @@ This follow-up deliberately changes one game (`js/games/forge.js`, plus two CSS 
 **Guards:** keyboard clicks are ignored mid-drag, and a drag that outlives a round change does nothing.
 
 **Testing:** a headless suite (21 checks, 500 generated levels), an independent bitmask oracle with 38 adversarial boards (38/38; built by Gemini 4 Neon, its 6 hardest cases re-verified by hand), and a Chromium play-through (both rounds, 0 misses, no page errors).
+
+---
+
+## 12. Avatar Studio stress test (follow-up)
+
+A headless Chromium suite drove every Studio path: each option of every field in head, half and full body on several base looks (1,539 builds), the hair × headwear × head-shape, top × bottom × shoes, eyes × glasses × brows and mouth × facial hair × nose cross products (1,938), 600 random avatars, 13 malformed avatars, every tab, option and swatch with 0 gold (183 taps), buying, Plus on/off, 300 random rapid taps, 30 open/close/tab-switch cycles, 1,000 live rebuilds while counting GPU buffers, 5 screen widths, light/dark, reduced motion and no WebGL.
+
+**Fixed**
+- **Leaderboard XSS** (`js/data.js`, `js/ui.js`): another player's avatar fields went into the page's HTML unescaped. `migrateAvatar` now passes every avatar through `cleanAvatar`, so ids must be on the option lists and colors must be in-range integers. The snapshot key is also escaped. The same check repairs corrupt or old saves and cloud copies.
+- **Free Plus items** (`js/state.js`, `js/sync.js`, `js/actions.js`): every load added the hat being worn to `owned`, so a hat worn during Plus became a permanent unlock after a reload. Only pre-v3 saves keep their worn items now. `avStripLocked()` puts items you don't own back to the default look when Plus ends, at load, and after a cloud merge.
+- **Cut-off hair and hats**: tall hair or headwear (Party, Top Hat, Crown, Afro, Mohawk…) poked out of the half-body card, head-only card, icons, preset cards and the full-body Studio. `build()` now measures the head (`fit`), and `frameFor()` fits each framing to it. Full-body views slide up into free space before zooming out, and cropped views keep their bottom cut line. The camera glides to the new framing when you change items. 224 hair × headwear pairs × 10 framings × 6 turn angles: 0 clipped.
+- **Page jumped while choosing** (`js/views/profile.js`, `css/views.css`): after each tap, the tab strip's `scrollIntoView` scrolled the page up (about 620px). Only the strip itself scrolls now (`revealTab`). The tab strip is pinned while you scroll a long list. The "Trying on … Buy" bar sits pinned above the tab bar, at the end of the list, so showing or hiding it never moves an option.
+- **Try-on lost after buying gold**: Buy → not enough gold → buy a pack re-rendered Profile and reset the draft. The draft now survives re-renders while the Studio is open.
+- **Studio stayed open** after leaving Profile (`avLeave` in `setView`). **Escape** now closes it, and closing with unbought items shows "Try-on removed".
+- **Animation speed** depended on screen refresh rate (2× on 120 Hz). The viewer now uses real frame time. Wave turns back to the front the short way instead of snapping, and it works with reduced motion (no idle sway, blinking or pop there). The stage can be focused and turned with the arrow keys (Home resets the view).
+- **Smaller**: Shuffle now also covers jawline. The snapshot request registry is capped (600). The try-on bar lists at most 3 items and then "+N more". Without WebGL, the card-view toggle and setting are hidden and the Studio's fallback avatar updates live. On a 320px screen the name field (`box-sizing`) and the header gold pill no longer push the page sideways.
+
+**Checked, no change needed**: no build errors or NaN geometry, GPU buffers stop growing after the first rebuilds (no leak), Shuffle never wears unowned items, purchases charge the exact total, presets and card modes behave as designed, and nothing fails without WebGL.
+
+**Known**: on software WebGL, refreshing the 24 Gear thumbnails after a color change takes about 0.7 s, spread over frames. Real phone GPUs are much faster. The Today view has a 1–4px overflow at 320px from a `.ar` button (not Studio, left as is).

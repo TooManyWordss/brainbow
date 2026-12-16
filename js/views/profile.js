@@ -5,62 +5,203 @@ function packsHTML(){
   return '<div class="packs">'+GOLD_PACKS.map(p=>'<button class="pack" data-act="demopack" data-k="'+p.gold+'"><span><span class="amt num"><span class="coinic"></span>'+p.gold.toLocaleString()+'</span>'+
     (p.tag?'<span class="tag">'+p.tag+'</span>':'')+'</span><span class="cost num">'+p.price+'</span></button>').join('')+'</div>';
 }
-/* --- 3D avatar editor --- */
-let avTab='skin', avDraft=null;
-const AV_TABS=[['skin','Skin'],['face','Face'],['eyes','Eyes'],['nose','Nose'],['mouth','Mouth'],['hair','Hair'],['hat','Hats'],['glasses','Glasses'],['extras','Extras'],['bg','Backdrop']];
-/* [field, heading, thumbnail framing] — fields with color lists show swatches instead of thumbnails */
+/* --- 3D character creator (compact half-body Profile by default; full-body Studio with zoom-to-part on Customize) --- */
+let avEdit=false, avTab='presets', avDraft=null, avCam='full';
+const AV_MODES=['bust','head','full'];
+const AV_MODE_LBL={bust:'Half body',head:'Head only',full:'Full body'};
+/* Interactive focus zones inside Customize: tap any part to zoom the 3D camera right to it */
+const AV_FOCUSES=[
+  ['full','Full'],
+  ['head','Head'],
+  ['face','Face'],
+  ['outfit','Top'],
+  ['bottom','Bottom']
+];
+const AV_TABS=[
+  ['presets','Presets'],
+  ['face','Face'],
+  ['eyes','Eyes'],
+  ['mouth','Mouth'],
+  ['hair','Hair'],
+  ['gear','Gear'],
+  ['outfit','Outfit'],
+  ['bg','Backdrop']
+];
+/* automatic camera focus when switching tabs inside Customize */
+const AV_TAB_CAM={presets:'full',face:'face',eyes:'face',mouth:'face',hair:'head',gear:'head',outfit:'full',bg:'full'};
+/* [field, heading, thumbnail framing] — fields in AV_COLORS render as swatches */
 const AV_SECT={
-  skin:[['skin','Skin tone']],
-  face:[['shape','Face shape','face'],['jaw','Jaw','face'],['cheeks','Cheeks','face']],
-  eyes:[['eyes','Eyes','eyes'],['eyeC','Eye color'],['brows','Eyebrows','eyes']],
-  nose:[['nose','Nose','face']],
-  mouth:[['mouth','Mouth','mouth'],['facial','Facial hair','mouth']],
+  face:[['skin','Skin tone'],['shape','Head shape','face'],['cheeks','Cheeks','face'],['detail','Face detail','face'],['jaw','Jawline','face']],
+  eyes:[['eyes','Eye style','eyes'],['eyeC','Eye color'],['brows','Eyebrows','eyes']],
+  mouth:[['mouth','Expression','mouth'],['nose','Nose','face'],['facial','Facial hair','mouth']],
   hair:[['hair','Hairstyle','hair'],['hairC','Hair color']],
-  hat:[['hat','Hat','hat'],['gearC','Hat & glasses color']],
-  glasses:[['glasses','Glasses','eyes'],['gearC','Hat & glasses color']],
-  extras:[['ears','Earrings','face'],['shirt','Shirt']],
-  bg:[['bg','Backdrop']]
+  gear:[['hat','Headwear','hat'],['glasses','Glasses','eyes'],['ears','Earrings','face'],['gearC','Accent color']],
+  outfit:[['top','Top','outfit'],['shirt','Top color'],['bottom','Bottoms','bottom'],['bottomC','Bottom color'],['shoes','Shoes','shoes'],['shoeC','Shoe color']],
+  bg:[['bg','Studio backdrop']]
 };
+
 const DICE_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg>';
 const LOCKIC='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const WAVE_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 11.5V6a1.5 1.5 0 0 0-3 0v4"/><path d="M15.5 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12.5 10V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M9.5 12v-1.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-3.5"/></svg>';
+const INK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 12l7-5M12 12v9M12 12L5 7"/></svg>';
+const EDIT_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const HEAD_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
+
+function avMode(){
+  const m=S.prefs && S.prefs.avatarMode;
+  return (m==='head'||m==='bust'||m==='full')?m:'bust';
+}
+/* In compact Profile, honor the user's card mode (default 'bust' = cropped half body).
+   In Customize Studio, ALWAYS show full body so every part is customizable with zoom-to-part! */
+function stageModelMode(){ return avEdit?'full':avMode(); }
+function activeCam(){
+  if(avEdit) return avCam||'full';
+  const m=avMode();
+  return m==='head'?'card':(m==='bust'?'cardBust':'preset');
+}
+function presetMatch(p,d){
+  return p.av.hair===d.hair && p.av.eyes===d.eyes && p.av.top===d.top && p.av.bottom===d.bottom && p.av.hat===d.hat && p.av.skin===d.skin;
+}
+function avPresetsHTML(){
+  const d=avDraft;
+  return '<div class="avsect"><div class="eyebrow">Starter characters</div><div class="avpresets">'+AV_PRESETS.map(p=>{
+    const preview=Object.assign(AV_DEFAULT(),p.av);
+    const bg=ABGS[preview.bg%ABGS.length];
+    const k=AV3D.ok?AV3D.register(preview,'preset'):'', src=AV3D.ok?AV3D.cached(preview,'preset'):'';
+    const on=presetMatch(p,d);
+    return '<button class="avpre'+(on?' on':'')+'" data-act="avpreset" data-k="'+p.id+'" aria-pressed="'+on+'">'+
+      (AV3D.ok?'<img alt="" style="--pbg:'+bg+'" data-avk="'+k+'"'+(src?' src="'+src+'"':'')+'>':'')+
+      '<span class="pnm">'+esc(p.name)+'</span><span class="ptag">'+esc(p.tag)+'</span></button>';
+  }).join('')+'</div></div>';
+}
 function avSectionHTML([f,head,fr]){
   const d=avDraft, bg=ABGS[d.bg%ABGS.length];
   if(f in AV_COLORS){
-    return '<div class="avsect"><div class="eyebrow">'+head+'</div><div class="avsw">'+avColorList(f).map((c,i)=>{ const own=avOwned(f,i), pr=avPrice(f,i);
-      return '<button class="sw'+(d[f]===i?' on':'')+'" style="--sw:'+c+'" data-act="avset" data-f="'+f+'" data-v="'+i+'" aria-label="'+head+' '+(i+1)+(own?'':', '+pr+' gold')+'" aria-pressed="'+(d[f]===i)+'">'+(own?'':'<span class="lk">'+LOCKIC+'</span>')+'</button>'; }).join('')+'</div></div>';
+    return '<div class="avsect"><div class="eyebrow">'+head+'</div><div class="avsw">'+avColorList(f).map((c,i)=>{
+      const own=avOwned(f,i), pr=avPrice(f,i);
+      return '<button class="sw'+(d[f]===i?' on':'')+'" style="--sw:'+c+'" data-act="avset" data-f="'+f+'" data-v="'+i+'" aria-label="'+head+' '+(i+1)+(own?'':', '+pr+' gold')+'" aria-pressed="'+(d[f]===i)+'">'+(own?'':'<span class="lk">'+LOCKIC+'</span>')+'</button>';
+    }).join('')+'</div></div>';
   }
   return '<div class="avsect"><div class="eyebrow">'+head+'</div><div class="avopts">'+AVD[f].map(it=>{
-    const [id,label]=it, own=avOwned(f,id), pr=avPrice(f,id), on=d[f]===id, t=Object.assign({},d,{[f]:id});
+    const [id,label]=it, own=avOwned(f,id), pr=avPrice(f,id), on=d[f]===id;
+    const t=Object.assign({},d,{[f]:id}, f==='hair'?{hat:'none'}:null);
     const k=AV3D.ok?AV3D.register(t,fr):'', src=AV3D.ok?AV3D.cached(t,fr):'';
     return '<button class="avopt'+(on?' on':'')+'" data-act="avset" data-f="'+f+'" data-v="'+id+'" aria-pressed="'+on+'" aria-label="'+esc(label)+(own?'':', '+pr+' gold')+'">'+
       (AV3D.ok?'<img alt="" style="background:'+bg+'" data-avk="'+k+'"'+(src?' src="'+src+'"':'')+'>':'')+
-      '<span class="nm">'+esc(label)+'</span>'+(own?'':'<span class="pr"><span class="coinic"></span>'+pr+'</span>')+'</button>'; }).join('')+'</div></div>';
+      '<span class="nm">'+esc(label)+'</span>'+(own?'':'<span class="pr"><span class="coinic"></span>'+pr+'</span>')+'</button>';
+  }).join('')+'</div></div>';
 }
 function avEditorHTML(){
   const L=avLocked(), cost=L.reduce((a,f)=>a+avPrice(f,avDraft[f]),0);
-  const names=L.map(f=>{ if(f==='bg') return 'backdrop'; const it=AVD[f].find(x=>x[0]===avDraft[f]); return it?it[1].toLowerCase():f; });
-  return (L.length?'<div class="avbuy"><span>Trying on <b>'+esc(names.join(', '))+'</b></span><span class="rowbtns"><button class="btn sm" data-act="avundo">Undo</button><button class="btn sm primary" data-act="avbuy">Buy · <span class="coinic"></span> '+cost+'</button></span></div>':'')+
-    '<div class="avtabs" role="tablist">'+AV_TABS.map(([k,n])=>'<button role="tab" aria-selected="'+(avTab===k)+'" class="avtab'+(avTab===k?' on':'')+'" data-act="avtab" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
-    AV_SECT[avTab].map(avSectionHTML).join('');
+  const names=L.map(f=>{ if(f==='bg') return 'backdrop'; const it=AVD[f]&&Array.isArray(AVD[f][0])?AVD[f].find(x=>x[0]===avDraft[f]):null; return it?it[1].toLowerCase():f; });
+  return '<div class="avtabs" role="tablist" aria-label="Customize">'+AV_TABS.map(([k,n])=>'<button role="tab" aria-selected="'+(avTab===k)+'" class="avtab'+(avTab===k?' on':'')+'" data-act="avtab" data-k="'+k+'">'+n+'</button>').join('')+'</div>'+
+    '<div role="tabpanel">'+(avTab==='presets'?avPresetsHTML():AV_SECT[avTab].map(avSectionHTML).join(''))+'</div>'+
+    /* the try-on bar floats above the tab bar at the bottom of the screen: adding or removing it never moves the options */
+    (L.length?'<div class="avbuy" role="status"><span>Trying on <b>'+esc(names.length>3?names.slice(0,3).join(', ')+' +'+(names.length-3)+' more':names.join(', '))+'</b></span><span class="rowbtns"><button class="btn sm" data-act="avundo">Undo</button><button class="btn sm primary" data-act="avbuy">Buy · <span class="coinic"></span> '+cost+'</button></span></div>':'');
+}
+function refreshStageControls(){
+  const sb=$('#avStyleBtn'); if(sb && avDraft) sb.querySelector('span').textContent=(avDraft.style==='clay'?'Soft Clay':'Toon Ink');
+  $$('#avFocusBar [data-act="avfocus"]').forEach(b=>{ const on=b.dataset.k===avCam; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  const m=avMode();
+  $$('#setcard [data-act="avmode"]').forEach(b=>{ const on=b.dataset.k===m; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); });
+}
+function setAvFocus(zone){
+  if(!['full','head','face','outfit','bottom'].includes(zone)) zone='full';
+  avCam=zone;
+  AV3D.viewer.focus(zone);
+  refreshStageControls();
+  sfx('tap');
 }
 function refreshAv(){
-  const st=$('#avstage'); if(st) st.style.setProperty('--abg',ABGS[avDraft.bg%ABGS.length]);
-  AV3D.viewer.set(avDraft);
-  const ed=$('#aved'); if(ed){ ed.innerHTML=avEditorHTML(); const t=ed.querySelector('.avtab.on'); if(t&&t.scrollIntoView) t.scrollIntoView({block:'nearest',inline:'nearest'}); }
+  const st=$('#avstage'); if(st) st.style.setProperty('--abg',ABGS[avDraft.bg]||ABGS[0]);
+  /* without WebGL the Studio shows the flat fallback avatar: keep it in step with the draft */
+  if(!AV3D.ok){ const fa=$('.avstudio .ava'); if(fa) fa.outerHTML=avatarHTML(avDraft,'big',S.premium); }
+  AV3D.viewer.set(avDraft, stageModelMode());
+  AV3D.viewer.focus(activeCam());
+  refreshStageControls();
+  const ed=$('#aved');
+  if(ed && avEdit){
+    const old=ed.querySelector('.avtabs'), sl=old?old.scrollLeft:0;
+    ed.innerHTML=avEditorHTML();
+    revealTab(sl);
+  }
   AV3D.hydrate();
 }
+/* restore the tab strip's scroll after a re-render and nudge the selected tab into view, horizontally only
+   (Element.scrollIntoView would also scroll the page and yank the option list away from the finger) */
+function revealTab(sl){
+  const strip=$('#aved .avtabs'), t=strip&&strip.querySelector('.avtab.on'); if(!strip) return;
+  strip.scrollLeft=sl||0;
+  if(!t) return;
+  const l=t.offsetLeft-strip.offsetLeft, r=l+t.offsetWidth;
+  if(l<strip.scrollLeft+8) strip.scrollLeft=Math.max(0,l-8);
+  else if(r>strip.scrollLeft+strip.clientWidth-8) strip.scrollLeft=r-strip.clientWidth+8;
+}
+/* leaving Profile (or ending Plus) closes the Studio; untried items are dropped */
+function avLeave(){ avEdit=false; avDraft=Object.assign({},S.avatar); }
+function avCloseStudio(){
+  const dropped=avLocked().length>0;
+  avEdit=false; avDraft=Object.assign({},S.avatar); sfx('tap'); renderView();
+  if(dropped) toast('Try-on removed — nothing was bought');
+}
+function setAvMode(next){
+  const m=(next==='head'||next==='bust'||next==='full')?next:AV_MODES[(AV_MODES.indexOf(avMode())+1)%AV_MODES.length];
+  S.prefs.avatarMode=m;
+  storeLocal();
+  sfx('tap');
+  if(avEdit) refreshStageControls();
+  else renderView();
+}
 function vProfile(){
-  avDraft=Object.assign({},S.avatar);
+  if(!avEdit||!avDraft) avDraft=Object.assign({},S.avatar);
+  const m=avMode();
   const plan=PLANS[S.premiumPlan]||PLANS.annual, solvedTypes=Object.keys(perfByType()).length;
-  return '<div class="card avcard">'+
-      (AV3D.ok?'<div class="avstage" id="avstage" style="--abg:'+ABGS[S.avatar.bg%ABGS.length]+'" title="Drag to turn"></div>':avatarHTML(S.avatar,'big',S.premium))+
-      '<div class="avmeta"><div class="disp" style="font-weight:800;font-size:20px">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
-      '<div class="muted small">'+(DBNS&&UID&&!syncBlocked?'On the worldwide leaderboard':'Saved on this device')+'</div>'+
-      '<div style="margin-top:6px"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?' <span class="chip" style="background:transparent;border:1px solid var(--line)">Plus</span>':'')+'</div>'+
-      '<button class="btn sm" style="margin-top:10px" data-act="avrand">'+DICE_IC+'Random look</button>'+
-      (AV3D.ok?'<div class="muted small" style="margin-top:6px">Drag your avatar to turn it</div>':'')+'</div></div>'+
-    '<div id="aved">'+avEditorHTML()+'</div>'+
-    '<div class="statgrid" style="margin-top:16px">'+
+  const bg=ABGS[(avEdit?avDraft:S.avatar).bg]||ABGS[0];
+
+  const heroCard=avEdit
+    /* Expanded Full-Body 3D Avatar Studio with Zoom-to-Part Focus Bar */
+    ?'<div class="card avcard avstudio">'+
+        '<div class="avhead">'+
+          '<div class="avmeta">'+
+            '<div class="disp" style="font-weight:800;font-size:18px;line-height:1.15">Avatar Studio</div>'+
+            '<div class="muted small">Full 3D · pick a view below to zoom</div>'+
+          '</div>'+
+          '<span class="avhead-acts">'+
+            '<button class="btn sm" data-act="avrand" aria-label="Shuffle look">'+DICE_IC+'Shuffle</button>'+
+            '<button class="btn sm primary" data-act="avclose">Done</button>'+
+          '</span>'+
+        '</div>'+
+        (AV3D.ok?
+          '<div class="avstage" id="avstage" style="--abg:'+bg+'" title="Drag to turn 360°">'+
+            '<div class="avctrls">'+
+              '<button class="avpill" id="avStyleBtn" data-act="avstyle" aria-label="Switch render finish">'+INK_IC+'<span>'+(avDraft.style==='clay'?'Soft Clay':'Toon Ink')+'</span></button>'+
+              '<button class="avpill" id="avWaveBtn" data-act="avwave" aria-label="Wave pose">'+WAVE_IC+'<span>Wave</span></button>'+
+            '</div>'+
+          '</div>'+
+          '<div class="avfocus" id="avFocusBar" role="group" aria-label="Zoom to body part">'+
+            AV_FOCUSES.map(([k,n])=>'<button class="'+(avCam===k?'on':'')+'" data-act="avfocus" data-k="'+k+'" aria-pressed="'+(avCam===k)+'">'+n+'</button>').join('')+
+          '</div>'
+          :avatarHTML(S.avatar,'big',S.premium))+
+      '</div>'+
+      '<div id="aved">'+avEditorHTML()+'</div>'
+    /* Balanced Compact Profile Card (default: cropped half-body portrait — lower body cleanly hidden!) */
+    :'<div class="card avcard avcompact">'+
+        (AV3D.ok?
+          '<div class="avstage mini" id="avstage" style="--abg:'+bg+'" title="Drag to turn"></div>'
+          :avatarHTML(S.avatar,'big',S.premium))+
+        '<div class="avmeta">'+
+          '<div class="disp" style="font-weight:800;font-size:21px;line-height:1.15">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
+          '<div class="avsub"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?'<span class="chip" style="background:transparent;border:1px solid var(--line)">Plus</span>':'')+
+            '<span class="muted small">'+(DBNS&&UID&&!syncBlocked?'Worldwide':'On device')+'</span></div>'+
+          '<div class="avquick">'+
+            '<button class="btn sm primary" data-act="avedit">'+EDIT_IC+'Customize</button>'+
+            (AV3D.ok?'<button class="btn sm'+(m!=='full'?' onchip':'')+'" data-act="avmode" title="Profile card view: Half body, Head only or Full body" aria-label="Profile card view: '+AV_MODE_LBL[m]+'. Tap to change">'+HEAD_IC+AV_MODE_LBL[m]+'</button>':'')+
+          '</div>'+
+        '</div>'+
+      '</div>';
+
+  return heroCard+
+    '<div class="statgrid" style="margin-top:14px">'+
       '<div class="stat"><b class="num">'+S.points+'</b><span>Points</span></div>'+
       '<div class="stat"><b class="num">'+S.iq+'</b><span>Score</span></div>'+
       '<div class="stat"><b class="num">'+S.streakN+'</b><span>Streak</span></div>'+
@@ -69,13 +210,14 @@ function vProfile(){
     '<div class="secthead">Country</div><div class="flagrow">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div>'+
     (S.premium?
       '<div class="card" style="margin-top:18px"><div class="stripe" style="margin-bottom:12px"></div><b>Brainbow Plus · '+plan.label.toLowerCase()+'</b><div class="muted small" style="margin-top:4px">Every item unlocked · 2× gold on solves · spectrum ring on the leaderboard. Demo membership — nothing is charged.</div><div style="margin-top:10px"><button class="btn sm" data-act="cancelprem">End membership</button></div></div>'
-      :'<button class="card" style="margin-top:18px;width:100%;text-align:left;display:flex;align-items:center;gap:14px" data-act="paywall"><span class="ava plus" style="--abg:var(--accent-soft)"><span class="af" style="font-size:22px">✦</span></span><span style="flex:1"><span class="disp" style="font-weight:800;font-size:17px;display:block">Brainbow Plus</span><span class="muted small">Every hairstyle, hat and glasses, 2× gold and a spectrum ring.</span></span><span style="color:var(--accent);font-weight:700">See →</span></button>')+
+      :'<button class="card" style="margin-top:18px;width:100%;text-align:left;display:flex;align-items:center;gap:14px" data-act="paywall"><span class="ava plus" style="--abg:var(--accent-soft)"><span class="af" style="font-size:22px">✦</span></span><span style="flex:1"><span class="disp" style="font-weight:800;font-size:17px;display:block">Brainbow Plus</span><span class="muted small">Every hairstyle, hat, outfit and backdrop, 2× gold and a spectrum ring.</span></span><span style="color:var(--accent);font-weight:700">See →</span></button>')+
     '<div class="secthead">Get gold</div>'+packsHTML()+
     '<p class="muted small" style="margin-top:8px">Gold packs and Plus are demo purchases — nothing is charged. You mostly earn gold by solving puzzles. '+(solvedTypes<8?'':'All eight intelligences trained — impressive.')+'</p>'+
     settingsHTML();
 }
 function wireProfile(){
   const ni=$('#nameInput');
-  const st=$('#avstage'); if(st) AV3D.viewer.mount(st,avDraft);
+  const st=$('#avstage'); if(st) AV3D.viewer.mount(st,avDraft,activeCam(),{mode:stageModelMode()});
+  if(avEdit) revealTab(0);
   if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp(); renderView(); toast('Name updated'); });
 }

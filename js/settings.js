@@ -45,11 +45,14 @@ function agoText(ms){
   catch(e){ return ''; }
 }
 function settingsHTML(){
-  const th=S.prefs.theme, vib=canVibrate();
+  const th=S.prefs.theme, am=(S.prefs.avatarMode==='head'||S.prefs.avatarMode==='full')?S.prefs.avatarMode:'bust', vib=canVibrate();
   return '<div class="secthead">Settings</div><div class="card setcard" id="setcard">'+
       '<div class="setrow"><span class="lbl" id="themelbl">Appearance</span>'+
         '<div class="seg seg3" role="radiogroup" aria-labelledby="themelbl">'+[['system','System'],['light','Light'],['dark','Dark']].map(([k,n])=>
           '<button role="radio" aria-checked="'+(th===k)+'" class="'+(th===k?'on':'')+'" data-act="theme" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>'+
+      (AV3D.ok?'<div class="setrow"><span class="lbl" id="avmlbl">Profile card view<small>Half body hides legs for lighter 3D</small></span>'+
+        '<div class="seg seg3" role="radiogroup" aria-labelledby="avmlbl">'+[['head','Head'],['bust','Half'],['full','Full']].map(([k,n])=>
+          '<button role="radio" aria-checked="'+(am===k)+'" class="'+(am===k?'on':'')+'" data-act="avmode" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>':'')+
       switchRow('sound','Sound effects')+
       switchRow('haptics','Haptics',vib?'A light buzz on taps and solves':'Not available on this device',!vib)+
       '<button class="setrow" data-act="intro"><span class="lbl">Replay the intro<small>What Brainbow is and how it works</small></span>'+CHEV+'</button>'+
@@ -82,7 +85,8 @@ async function resetAll(btn){
 onAct({
   theme:d=>{ if(!['system','light','dark'].includes(d.k)) return; S.prefs.theme=d.k; save(); applyTheme();
     $$('#setcard [data-act="theme"]').forEach(b=>{ const on=b.dataset.k===d.k; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }); },
-  pref:(d,el)=>{ const k=d.k; if(k!=='sound'&&k!=='haptics') return;
+  pref:(d,el)=>{ const k=d.k;
+    if(k!=='sound'&&k!=='haptics') return;
     S.prefs[k]=!S.prefs[k]; save(); el.setAttribute('aria-checked',S.prefs[k]);
     /* a little sample of what was just switched on */
     if(!S.prefs[k]) return;
