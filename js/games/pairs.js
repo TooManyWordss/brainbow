@@ -17,8 +17,8 @@ IMPL.pairs=function(el){
   function draw(msg,kind){
     const R=rounds[ri], placed=Object.values(done);
     el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,rounds.length)+'<span class="gstat num">'+Object.keys(done).length+'/'+R.left.length+' · '+wrong+' wrong</span></div>'+
-      '<div class="ghint">Match words that mean <b>'+(R.kind==='same'?'the same':'the opposite')+'</b>. Drag each word on the right onto its partner'+(CFG.x?' — some words have no partner.':'.')+'</div>'+
-      '<div class="pcols"><div class="pcol">'+R.left.map(w=>'<div class="pleft'+(done[w]?' ok':'')+'" data-w="'+w+'"><b>'+w+'</b>'+(done[w]?'<span class="pmatch a-pop">'+done[w]+'</span>':'<span class="pdrop">drop here</span>')+'</div>').join('')+'</div>'+
+      '<div class="ghint">Match words that mean <b>'+(R.kind==='same'?'the same':'the opposite')+'</b>. Drag each word on the right onto its partner, or tap it and then its partner'+(CFG.x?'. Some words have no partner.':'.')+'</div>'+
+      '<div class="pcols"><div class="pcol">'+R.left.map(w=>'<div class="pleft'+(done[w]?' ok':'')+'" data-w="'+w+'"'+(done[w]?' aria-label="'+w+', matched with '+done[w]+'"':' role="button" tabindex="0" aria-label="'+w+': put the selected word here"')+'><b>'+w+'</b>'+(done[w]?'<span class="pmatch a-pop">'+done[w]+'</span>':'<span class="pdrop">drop here</span>')+'</div>').join('')+'</div>'+
       '<div class="pcol">'+R.right.map(w=>'<button class="tac pright'+(placed.includes(w)?' gone':' drg')+'" data-r="'+w+'"'+(placed.includes(w)?' disabled':'')+'>'+w+'</button>').join('')+'</div></div>'+
       gMsg(msg,kind)+gBar()+'</div>';
   }
@@ -36,6 +36,8 @@ IMPL.pairs=function(el){
     if(r&&!r.disabled){ sel=r.dataset.r; el.querySelectorAll('.pright').forEach(x=>x.classList.toggle('sel',x===r)); sfx('tap'); return; }
     if(l&&sel){ const s=sel; sel=null; tryPair(l.dataset.w,s); }
   };
+  /* keyboard: the drop cards act like buttons, so Enter or Space places the selected word */
+  el.onkeydown=e=>{ const l=(e.key==='Enter'||e.key===' ')&&e.target.closest('.pleft[role="button"]'); if(l){ e.preventDefault(); l.click(); } };
   gDrag(el,{src:'.pright.drg',drop:'.pleft',onDrop:(d,t)=>{ if(t) tryPair(t.dataset.w,d.r); }});
   gHint(()=>{ if(busy) return null; const R=rounds[ri], l=R.left.find(w=>!done[w]); if(!l) return null;
     return ()=>{ draw(); hintShow(el,l+' goes with '+R.ans[l],'.pleft[data-w="'+l+'"],.pright[data-r="'+R.ans[l]+'"]'); }; });

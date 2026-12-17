@@ -3,7 +3,7 @@
    Loaded right after ui.js (S is ready), so the saved theme applies before the first view is drawn. */
 
 /* theme: 'light' / 'dark' pin the look; 'system' follows the phone. The browser bar colour follows too. */
-const THEME_BAR={light:'#F6F5F2',dark:'#121417'};
+const THEME_BAR={light:'#F5F3EE',dark:'#100F17'};
 function applyTheme(){
   const t=S.prefs.theme, root=document.documentElement;
   if(t==='light'||t==='dark') root.dataset.theme=t; else delete root.dataset.theme;
@@ -33,7 +33,7 @@ function syncLine(){
   const st=typeof syncState==='function'?syncState():null, s=st&&st.status;
   const ago=st&&st.last?agoText(st.last):'';
   const T={connecting:['Connecting…','wait'],syncing:['Saving to the cloud…','wait'],synced:['Backed up'+(ago?' · '+ago:''),'ok'],
-    guest:['Saved on this device only','off'],offline:['Offline — saved on this device, backs up when you’re back online','off'],
+    guest:['Saved on this device only','off'],offline:['Offline. Saved on this device, backs up when you’re back online','off'],
     error:['Couldn’t back up just now — saved on this device, will retry','bad']}[s]||['Saved on this device','off'];
   return '<i class="sdot '+T[1]+'"></i>'+T[0];
 }

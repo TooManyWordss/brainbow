@@ -26,15 +26,67 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){ if(AC.state==='running') AC.suspend().catch(()=>{}); }
   else AC.resume().then(()=>{ if(AC.state!=='running') armUnlock(); },()=>armUnlock());
 });
-function tone(f,d){ if(!soundOn()) return; d=d||0.18; try{ const c=audioCtx(); if(!c) return;
-  const o=c.createOscillator(),g=c.createGain(); o.frequency.value=f; o.type='sine';
-  g.gain.setValueAtTime(0.14,c.currentTime); g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+d);
-  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+d); }catch(e){} }
-/* short UI sounds built from tone(); phones also get a matching buzz (haptics have their own setting) */
+function chime(f,d,type,vol,slide,delay){
+  if(!soundOn()) return;
+  d=d||0.18; type=type||'sine'; vol=vol||0.12; delay=delay||0;
+  try{
+    const c=audioCtx(); if(!c) return;
+    const t0=c.currentTime+delay, atk=Math.min(0.008,d*0.2);
+    const o=c.createOscillator(), g=c.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t0);
+    if(slide) o.frequency.exponentialRampToValueAtTime(slide,t0+d);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.linearRampToValueAtTime(vol,t0+atk);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0+d+0.015);
+  }catch(e){}
+}
+function tone(f,d){ chime(f,d||0.18,'sine',0.14); }
+/* short UI sounds built from chime(); phones also get a matching buzz (haptics have their own setting) */
 function sfx(kind){
   if(typeof haptic==='function') haptic(kind);
-  if(kind==='tap') tone(620,.045);
-  else if(kind==='good'){ tone(660,.1); setTimeout(()=>tone(880,.16),90); }
-  else if(kind==='bad') tone(170,.18);
-  else if(kind==='win') [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.2),i*110));
+  if(!soundOn()) return;
+  if(kind==='tap'){
+    chime(520,0.045,'triangle',0.13,680);
+  } else if(kind==='nav'){
+    chime(380,0.065,'sine',0.075,520);
+  } else if(kind==='good'){
+    chime(587,0.14,'triangle',0.12,0,0);
+    chime(880,0.24,'sine',0.13,0,0.085);
+    chime(1760,0.16,'sine',0.03,0,0.085);
+  } else if(kind==='bad'){
+    chime(195,0.14,'triangle',0.14,135);
+  } else if(kind==='coin'){
+    chime(1175,0.11,'sine',0.11,0,0);
+    chime(2350,0.07,'sine',0.035,0,0);
+    chime(1568,0.22,'sine',0.12,0,0.055);
+    chime(3136,0.14,'sine',0.04,0,0.055);
+  } else if(kind==='star1'){
+    chime(1046.5,0.34,'sine',0.13,0,0);
+    chime(1046.5,0.06,'triangle',0.05,0,0);
+    chime(2093,0.24,'sine',0.04,0,0);
+  } else if(kind==='star2'){
+    chime(1318.5,0.36,'sine',0.13,0,0);
+    chime(1318.5,0.06,'triangle',0.05,0,0);
+    chime(2637,0.26,'sine',0.04,0,0);
+  } else if(kind==='star3'){
+    chime(1568,0.42,'sine',0.14,0,0);
+    chime(1568,0.07,'triangle',0.05,0,0);
+    chime(2093,0.46,'sine',0.10,0,0.035);
+    chime(3136,0.30,'sine',0.035,0,0.035);
+  } else if(kind==='wave'){
+    [523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51].forEach((f,i)=>{
+      chime(f,i===7?0.32:0.17,'sine',0.085,0,i*0.042);
+      chime(f,0.05,'triangle',0.03,0,i*0.042);
+    });
+  } else if(kind==='win'){
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
+      chime(f,i===3?0.46:0.22,'triangle',0.085,0,i*0.075);
+      chime(f,i===3?0.52:0.26,'sine',0.085,0,i*0.075);
+    });
+    chime(659.25,0.44,'sine',0.055,0,0.225);
+    chime(783.99,0.46,'sine',0.055,0,0.225);
+    chime(1318.51,0.42,'sine',0.045,0,0.24);
+  }
 }

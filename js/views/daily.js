@@ -1,80 +1,232 @@
 'use strict';
-/* --- daily: a start screen of live tiles, one solid color per puzzle --- */
-const TILE_ICONS={
-  surprise:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4"/><circle cx="11" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="21" cy="21" r="1.6" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.6" fill="currentColor" stroke="none"/><circle cx="21" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="11" cy="21" r="1.6" fill="currentColor" stroke="none"/></svg>',
-  mind:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="16" r="11"/><path d="M16 5v22M5 16h22M8.2 8.2l15.6 15.6M23.8 8.2L8.2 23.8"/></svg>',
-  past:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="22" height="20" rx="3"/><path d="M5 13h22M11 4v5M21 4v5"/><path d="M16 17v4l3 2"/></svg>',
-  ranks:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 27h12M16 21v6"/><path d="M8 5h16v6a8 8 0 0 1-16 0z"/><path d="M8 8H5a3 3 0 0 0 3 5M24 8h3a3 3 0 0 1-3 5"/></svg>',
-  quiz:'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="6" y="5" width="20" height="23" rx="3"/><path d="M11 12h10M11 17h10M11 22h6"/></svg>'
-};
+/* --- today (daily): vibrant rainbow mosaic of all 23 games, looping white shine & gleaming gold stars --- */
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
+const starsFor=sc=>sc==null?0:(sc>=90?3:sc>=60?2:1);
 
-/* lobby tiles: w = full width, t2 / t3 = one column, two or three rows tall */
-/* each band below a wide tile fills both columns to the same height: [t2,t3,t3,t2] or [t2,t2,t2,t2] */
-const LOBBY=[['ripple','w'],
+const DAY_ICONS={
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+  star:'<svg class="star-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2c.45 0 .85.24 1.05.64l2.45 4.96 5.48.8c.9.13 1.26 1.24.6 1.88l-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38l-4.96 2.58c-.8.42-1.75-.26-1.6-1.16l.94-5.46-3.96-3.86c-.66-.64-.3-1.75.6-1.88l5.48-.8 2.45-4.96c.2-.4.6-.64 1.05-.64z"/><path class="star-sh" d="M12 12.6l5.62-2.96-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38V12.6z" fill="#D97700" opacity=".38"/><path class="star-hi" d="M12 3.3l-2.1 4.28-4.72.69 3.4 3.31L12 10.6l.95-5.75L12 3.3z" fill="#FFFDE0" opacity=".78"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
+  die:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18"/></svg>'
+};
+
+const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
+
+/* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
+const LOBBY=[
+  ['ripple','w'],
   ['link','t2'],['anagram','t3'],['forge','t3'],['pairs','t2'],
   ['tumble','w'],
   ['sequence','t2'],['path','t3'],['kind','t3'],['gift','t2'],
   ['locks','t2'],['echo','t2'],['sure','t2'],['breath','t2'],
   ['holdback','w'],
   ['pitch','t2'],['beat','t3'],['rotate','t3'],['odd','t2'],
-  ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2']];
-function gameTile(g,size,done){
-  const sc=done[g.id], dv=dayDiff(playDate,g.id), solved=sc!=null;
-  const label=(solved?'Solved':'Play')+' '+g.name+', '+DIFFS[dv].n+(solved?', score '+sc+'. Tap to play again':'');
-  return '<button class="lt '+size+(solved?' done':'')+'" style="--c:'+g.c+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
-    '<span class="ltd">'+diffBars(dv)+DIFFS[dv].n+'</span>'+
-    (solved?'<span class="ltok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b class="num">'+sc+'</b></span>':'')+
-    logoHTML(g,size==='w'?'':size==='t3'?'md stack':'sm stack')+'</button>';
-}
-function utilTile(k){
-  const T={'?':['Surprise','open','data-g="?"','surprise'],mind:['Mind map','nav','data-v="mind"','mind'],ranks:['Ranks','nav','data-v="live"','ranks'],quiz:['Self-check','quiz','','quiz']}[k];
-  return '<button class="mt s u-'+T[3]+'" data-act="'+T[1]+'" '+T[2]+' aria-label="'+T[0]+'"><span class="mtic">'+TILE_ICONS[T[3]]+'</span><span class="mtn">'+T[0]+'</span></button>';
-}
-/* --- activity calendar: today's date, the month's days shaded by how long you played, tap a day to play it --- */
+  ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2']
+];
+
 let calMonth=null;
-const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
-/* 0 = no play; 1 (darkest green, a little play) … 4 (lightest green, a lot of play) */
+let calOpen=false;
+let dayFilter='all';
+let filterPop=false;
+
+onAct({
+  caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
+  dayfilter:d=>{
+    const next=d.k||'all';
+    if(next===dayFilter) return;
+    const bar=$('#view .fbar'), sl=bar?bar.scrollLeft:0;
+    dayFilter=next; filterPop=true; sfx('tap'); renderView();
+    const nbar=$('#view .fbar');
+    if(nbar){
+      nbar.scrollLeft=sl;
+      const active=nbar.querySelector('.fpill.on');
+      if(active){
+        const l=active.offsetLeft-nbar.offsetLeft, r=l+active.offsetWidth;
+        if(l<nbar.scrollLeft+12) nbar.scrollLeft=Math.max(0,l-12);
+        else if(r>nbar.scrollLeft+nbar.clientWidth-12) nbar.scrollLeft=r-nbar.clientWidth+12;
+      }
+    }
+  },
+  starinfo:()=>{
+    const done=dayDone(playDate), st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
+    sfx('star1');
+    toast(st+' of '+(GAMES.length*3)+' gold stars · Score 90+ for 3 stars');
+  }
+});
+
+function spectrumGroups(){
+  return SPECTRUM.map(k=>({k, I:INTEL[k], list:GAMES.filter(g=>g.intel===k)}));
+}
+
+function pickUpNext(groups, done){
+  const perf=perfByType();
+  let best=null, bestLv=Infinity;
+  for(let i=0;i<groups.length;i++){
+    const gList=groups[i].list;
+    for(let j=0;j<gList.length;j++){
+      const g=gList[j];
+      if(done[g.id]!=null) continue;
+      const lv=perf[g.intel]||0;
+      if(lv<bestLv || (lv===bestLv && dayDiff(playDate,g.id)<dayDiff(playDate,best.id))){ best=g; bestLv=lv; }
+    }
+  }
+  return best;
+}
+
 function heatLv(d){ const m=dayMinutes(d); return m<=0?0:m<5?1:m<15?2:m<30?3:4; }
+
 function calendarHTML(){
   const today=todayStr(); if(!calMonth) calMonth=playDate.slice(0,7);
   const [y,m]=calMonth.split('-').map(Number), first=new Date(y,m-1,1), nd=new Date(y,m,0).getDate(), lead=(first.getDay()+6)%7;
   const minMonth=addMonths(today,-12).slice(0,7), canBack=calMonth>minMonth, canFwd=calMonth<today.slice(0,7);
-  const T=parseDay(today), n=Object.keys(dayDone(playDate)).filter(k=>GAMES.some(g=>g.id===k)).length;
   const quick=[['1d',addDays(today,-1)],['1w',addDays(today,-7)],['1m',addMonths(today,-1)],['1y',addMonths(today,-12)]];
-  let cells=''; for(let i=0;i<lead;i++) cells+='<span></span>';
+  let cells=''; for(let i=0;i<lead;i++) cells+='<span aria-hidden="true"></span>';
   for(let d=1;d<=nd;d++){
     const ds=calMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, lv=fut?0:heatLv(ds), mins=Math.round(dayMinutes(ds));
     cells+='<button class="hday h'+lv+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+
       ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+'">'+d+'</button>';
   }
-  return '<section class="calcard" aria-label="Activity calendar">'+
-    '<div class="calsum">'+
-      '<div class="datebox" aria-label="Today is '+esc(fmtDay(today,{weekday:'long',month:'long',day:'numeric'}))+'"><span>'+T.toLocaleDateString(undefined,{month:'short'})+'</span><b class="num">'+T.getDate()+'</b><span>'+T.toLocaleDateString(undefined,{weekday:'short'})+'</span></div>'+
-      '<div class="calinfo">'+
-        '<div class="vtitle">'+esc(isToday()?'Today':fmtDay(playDate,{weekday:'short',month:'short',day:'numeric',year:playDate.slice(0,4)!==today.slice(0,4)?'numeric':undefined}))+'</div>'+
-        '<div class="sub">'+n+' of '+GAMES.length+' solved'+(isToday()?'':' that day')+'</div></div>'+
-      (isToday()?'':'<button class="btn sm" data-act="godate" data-d="'+today+'">Today</button>')+
+  return '<section class="card calcard" id="daycal" aria-label="Activity calendar">'+
+    '<div class="calnav"><b>'+esc(first.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+'</b>'+
+      '<div class="calq">'+quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'" aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago">'+l+'</button>').join('')+'</div>'+
+      '<div class="cala">'+
+        '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>'+CAL_AR[0]+'</button>'+
+        '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>'+CAL_AR[1]+'</button>'+
+      '</div>'+
     '</div>'+
-    '<div class="calnav"><b>'+first.toLocaleDateString(undefined,{month:'short',year:'numeric'})+'</b>'+
-      quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'" aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago">'+l+'</button>').join('')+
-      '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>'+CAL_AR[0]+'</button>'+
-      '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>'+CAL_AR[1]+'</button></div>'+
-    '<div class="heat">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw">'+x+'</span>').join('')+cells+'</div>'+
-    '<div class="hlegend"><span>Less</span><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More</span></div>'+
+    '<div class="heat">'+['M','T','W','T','F','S','S'].map(x=>'<span class="cdw" aria-hidden="true">'+x+'</span>').join('')+cells+'</div>'+
+    '<div class="hlegend" aria-hidden="true"><span>Less</span><i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>More</span></div>'+
   '</section>';
 }
+
+function tileStarsHTML(st, sc){
+  return '<span class="ltok" aria-hidden="true"><span class="ltstars">'+
+    [0,1,2].map(i=>'<i class="gstar'+(i<st?' on':'')+'" style="--si:'+i+'">'+DAY_ICONS.star+'</i>').join('')+
+    '</span><b class="num">'+sc+'</b></span>';
+}
+
+function heroHTML(next, n, totalStars){
+  if(!next){
+    return '<section class="hero hero-full" aria-label="Full rainbow complete! All '+GAMES.length+' puzzles solved">'+
+      '<div class="hero-kicker"><span class="hero-tag">'+(isToday()?'Full rainbow':'Archive complete')+'</span>'+
+        '<span class="hero-cat num">'+n+' / '+GAMES.length+' · '+totalStars+' stars</span></div>'+
+      '<div class="hero-stars" aria-hidden="true">'+DAY_ICONS.star+DAY_ICONS.star+DAY_ICONS.star+'</div>'+
+      '<h2 class="hero-name">All '+GAMES.length+' puzzles solved!</h2>'+
+      '<p class="hero-sub">Every intelligence trained and '+totalStars+' gold stars collected. See how your Mind map grew.</p>'+
+      '<div class="hero-acts">'+
+        '<button class="btn hero-mind" data-act="nav" data-v="mind">See your Mind map</button>'+
+      '</div>'+
+    '</section>';
+  }
+  const I=INTEL[next.intel], dv=dayDiff(playDate,next.id);
+  return '<section class="hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
+    '<span class="hero-wm" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
+    '<div class="hero-kicker"><span class="hero-tag">Up next · '+esc(I.n)+'</span><span class="hero-cat">'+esc(next.tag)+'</span></div>'+
+    '<div class="hero-main">'+
+      '<span class="hero-ic" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
+      '<div class="hero-tx">'+
+        '<h2 class="hero-name">'+esc(next.name)+'</h2>'+
+        '<p class="hero-sub">Trains your '+esc(I.n.toLowerCase())+' side <span class="hdiff">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span></p>'+
+      '</div>'+
+    '</div>'+
+    '<div class="hero-acts">'+
+      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+', '+esc(DIFFS[dv].n)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
+      '<button class="btn sm hero-rand" data-act="open" data-g="?" aria-label="Play a random puzzle">'+DAY_ICONS.die+'Surprise</button>'+
+    '</div>'+
+  '</section>';
+}
+
+function gameTile(g, size, done, idx){
+  const sc=done[g.id], dv=dayDiff(playDate,g.id), solved=sc!=null, st=starsFor(sc);
+  const I=INTEL[g.intel];
+  const label=(solved?'Solved ':'Play ')+g.name+', '+I.n+', '+DIFFS[dv].n+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+  const logoCls=size==='w'?'wlogo':size==='t3'?'md stack':'sm stack';
+  /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
+  const sd=((idx||0)*0.28).toFixed(2)+'s';
+  return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+g.c+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
+    '<span class="lt-wm" aria-hidden="true">'+glyphSVG(g.id)+'</span>'+
+    '<span class="ltd">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span>'+
+    (solved?tileStarsHTML(st,sc):'')+
+    logoHTML(g,logoCls)+
+    (size!=='t2'?'<span class="lttag">'+esc(g.tag)+'</span>':'')+
+  '</button>';
+}
+
+function filterBarHTML(groups, done, n){
+  const allOn=dayFilter==='all';
+  return '<div class="fbar" role="tablist" aria-label="Filter puzzles by intelligence">'+
+    '<button role="tab" aria-selected="'+allOn+'" class="fpill fpill-all'+(allOn?' on':'')+'" data-act="dayfilter" data-k="all">'+
+      '<span class="frain" aria-hidden="true"></span>All <b class="num">'+n+'/'+GAMES.length+'</b></button>'+
+    groups.map(({k,I,list})=>{
+      const on=dayFilter===k, solvedN=list.filter(g=>done[g.id]!=null).length;
+      return '<button role="tab" aria-selected="'+on+'" class="fpill'+(on?' on':'')+'" style="--fc:'+I.c+'" data-act="dayfilter" data-k="'+k+'">'+
+        '<i class="idot" style="background:'+I.c+'" aria-hidden="true"></i>'+esc(I.n)+
+        (solvedN?' <b class="num">'+solvedN+'/'+list.length+'</b>':'')+'</button>';
+    }).join('')+
+  '</div>';
+}
+
 function vDaily(){
   freshToday();
-  const done=dayDone(playDate), n=GAMES.filter(g=>done[g.id]!=null).length;
-  return calendarHTML()+
-    '<div class="sect"><span class="eyebrow">'+(isToday()?'Today’s puzzles':'Puzzles that day')+'</span><span class="sub num">'+n+' of '+GAMES.length+' solved</span></div>'+
-    '<div class="lspec" aria-hidden="true">'+GAMES.map(g=>'<i'+(done[g.id]!=null?' class="on"':'')+' style="--c:'+g.c+'"></i>').join('')+'</div>'+
-    '<div class="lobby">'+LOBBY.map(([k,sz])=>gameTile(GAMES.find(x=>x.id===k),sz,done)).join('')+'</div>'+
-    '<div class="sect"><span class="eyebrow">More ways to play</span></div>'+
-    '<div class="metro">'+['?','mind','ranks','quiz'].map(utilTile).join('')+'</div>'+
-    '<p class="muted small" style="text-align:center;margin-top:14px">Each game gets a random difficulty every day — harder ones pay more gold. Solved puzzles turn grey for the day.</p>';
+  const today=todayStr();
+  const done=dayDone(playDate);
+  const groups=spectrumGroups();
+  const ordered=groups.flatMap(b=>b.list);
+  const n=ordered.filter(g=>done[g.id]!=null).length;
+  const totalStars=ordered.reduce((a,g)=>a+starsFor(done[g.id]),0);
+  const maxStars=GAMES.length*3;
+  const next=pickUpNext(groups, done);
+  const showYear=playDate.slice(0,4)!==today.slice(0,4);
+  const dateLabel=fmtDay(playDate, showYear?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
+
+  let boardHTML='';
+  if(dayFilter==='all'){
+    boardHTML='<div class="lobby">'+LOBBY.map(([id,sz],idx)=>{
+      const g=GAMES.find(x=>x.id===id);
+      return g?gameTile(g,sz,done,idx):'';
+    }).join('')+'</div>';
+  } else {
+    const grp=groups.find(b=>b.k===dayFilter)||groups[0];
+    const szs=grp.list.length===2?['t2','t2']:['w','t2','t2'];
+    boardHTML='<div class="band-head" style="--ic:'+grp.I.c+'"><div class="band-title"><i class="idot" style="background:'+grp.I.c+'" aria-hidden="true"></i>'+
+      '<h2 class="band-name">'+esc(grp.I.n)+'</h2><span class="band-sub">'+esc(grp.I.s)+'</span></div>'+
+      '<button class="btn sm ghost" data-act="dayfilter" data-k="all">Show all '+GAMES.length+'</button></div>'+
+      '<div class="lobby lobby-filt'+(grp.list.length===2?' lobby-filt-2':'')+'">'+grp.list.map((g,i)=>gameTile(g,szs[i]||'t2',done,i)).join('')+'</div>';
+  }
+
+  /* interactive 23-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
+  const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
+    const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
+    const tip=g.name+(solved?' · '+'★'.repeat(st)+' '+sc:' · '+DIFFS[dayDiff(playDate,g.id)].n);
+    return '<button class="lseg'+(solved?' on':'')+'" data-act="open" data-g="'+g.id+'" data-seg="'+g.id+'" data-intel="'+g.intel+'" style="--c:'+g.c+'" title="'+esc(tip)+'" aria-label="Open '+esc(tip)+'"></button>';
+  }).join('')+'</div>';
+
+  return '<h1 class="sr">'+(isToday()?'Today':'Puzzles for '+esc(dateLabel))+'</h1><div class="daybar">'+
+      '<button class="dtbtn" data-act="caltoggle" aria-expanded="'+(calOpen?'true':'false')+'"'+(calOpen?' aria-controls="daycal"':'')+' aria-label="'+esc(dateLabel)+', '+(calOpen?'hide':'show')+' activity calendar">'+
+        DAY_ICONS.cal+'<span class="dtlbl">'+esc(dateLabel)+'</span><span class="dtchv">'+DAY_ICONS.chev+'</span>'+
+      '</button>'+
+      '<div class="daymeta">'+
+        (isToday()?'':'<button class="btn sm backtoday" data-act="godate" data-d="'+today+'">Today</button>')+
+        '<button class="daystars num" data-act="starinfo" aria-label="'+totalStars+' of '+maxStars+' gold stars earned '+(isToday()?'today':'that day')+'">'+DAY_ICONS.star+'<b>'+totalStars+'</b><small>/'+maxStars+'</small></button>'+
+        '<span class="daycnt num"><b>'+n+'</b>/'+GAMES.length+'</span>'+
+      '</div>'+
+    '</div>'+
+    (calOpen?calendarHTML():'')+
+    specBar+
+    heroHTML(next, n, totalStars)+
+    filterBarHTML(groups, done, n)+
+    boardHTML+
+    '<button class="quizrow" data-act="quiz">'+
+      '<span class="quizrow-ic" aria-hidden="true">'+DAY_ICONS.quiz+'</span>'+
+      '<span class="quizrow-tx">Rate yourself on the eight intelligences</span>'+
+      '<span class="quizrow-ar" aria-hidden="true">'+DAY_ICONS.right+'</span>'+
+    '</button>'+
+    '<p class="dayfoot muted small">Difficulty rolls daily. Score 90+ for 3 gold stars and bonus gold.</p>';
 }
+
 function goDate(d){
   const today=todayStr(); if(d>today) d=today;
   playDate=d; calMonth=d.slice(0,7); if(cur!=='daily') setView('daily'); else renderView();

@@ -1,117 +1,195 @@
-/* phone shell: no font inflation on rotate, no pull-to-refresh bounce fighting the app, no grey tap flash
-   (every control below has its own pressed state) */
+/* ===== the shell: type, rainbow header, buttons, cards, colourful tab bar, overlays, sheets, toast ===== */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent;accent-color:var(--accent)}
 body{overscroll-behavior-y:none}
-::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+::selection{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 body{
-  background:var(--bg); color:var(--ink);
-  font-family:Inter,system-ui,-apple-system,sans-serif; font-size:15px; line-height:1.5;
-  padding-left:max(16px,env(safe-area-inset-left,0px));
-  padding-right:max(16px,env(safe-area-inset-right,0px));
-  padding-block:0 calc(96px + env(safe-area-inset-bottom,0px));
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--f-body);font-size:16px;line-height:1.5;font-weight:450;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
+  padding-left:max(var(--s4),env(safe-area-inset-left,0px));
+  padding-right:max(var(--s4),env(safe-area-inset-right,0px));
+  padding-block:0 calc(104px + env(safe-area-inset-bottom,0px));
 }
-/* while a sheet is open the page behind it stays put */
+/* crisp 3px rainbow ribbon along the very top edge — unmistakably Brainbow */
+body::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:35;background:var(--spectrum);pointer-events:none}
+body::after{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:36;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.78) 50%,transparent 100%) no-repeat -55% 0/32% 100%;
+  animation:ribbonGlint 6s cubic-bezier(.35,.05,.25,1) 1.2s infinite}
+@keyframes ribbonGlint{0%,52%{background-position:-55% 0}94%,100%{background-position:155% 0}}
+
 html.sheetlock,html.sheetlock body{overflow:hidden}
 [hidden]{display:none!important}
-#app{max-width:520px;margin:0 auto}
-h1,h2,h3,.disp{font-family:Outfit,Inter,sans-serif}
+#app{max-width:540px;margin:0 auto}
+
+h1,h2,h3,.disp{font-family:var(--f-display);font-weight:700;letter-spacing:-.022em;font-optical-sizing:auto}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
-/* taps fire at once: no 300ms wait for a double-tap zoom */
 :where(button,a,input,select,label,summary,[data-act]){touch-action:manipulation}
-/* the ring follows each control's own shape */
-:where(button,input,a,select,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:where(button,input,a,select,summary,[tabindex]):focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
 input,select{font:inherit;color:var(--ink)}
 .num{font-variant-numeric:tabular-nums}
+a{color:inherit;text-underline-offset:3px}
 
-/* header */
-header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:calc(16px + env(safe-area-inset-top,0px)) 12px}
-.hright{display:flex;align-items:center;gap:8px}
-/* the quiet "?" that replays the intro */
-.hbtn{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--mut);
-  transition:transform .09s,color .15s}
+/* ===== header: wordmark + always-colourful 8-colour rainbow bow, then "?", sunlit streak & gold ===== */
+header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding-block:calc(16px + env(safe-area-inset-top,0px)) var(--s4)}
+.hright{display:flex;align-items:center;gap:var(--s2)}
+.brand{display:inline-grid;justify-items:stretch;row-gap:5px;text-align:left;font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.045em;line-height:.9;
+  font-optical-sizing:auto;padding-top:2px;border-radius:var(--r-sm);color:var(--ink);
+  transition:transform var(--d-1) var(--press),opacity var(--d-2)}
+.brand:active{transform:scale(.96)}
+@media (hover:hover){.brand:hover{transform:translateY(-1px)}.brand:hover .dot8 i{opacity:.82}.brand:hover .dot8 i.on{opacity:1}}
+/* always-colourful rainbow under the wordmark: every intelligence glows in its rainbow hue at rest,
+   and blooms taller & brighter as you solve its puzzles today */
+.dot8{display:grid;grid-template-columns:repeat(8,1fr);gap:2.5px;height:5px;align-items:center}
+.dot8 i{height:4px;border-radius:999px;background:var(--c);opacity:.48;
+  transition:opacity var(--d-3) var(--ease),transform var(--d-3) var(--ease),box-shadow var(--d-3) var(--ease)}
+.dot8 i.on{opacity:1;height:5px;box-shadow:0 1px 6px color-mix(in srgb,var(--c) 55%,transparent)}
+.dot8.full i{transform:translateY(calc(sin(calc((var(--i) + .5) * 22.5deg)) * -2.2px))}
+
+.hbtn{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--mut);
+  box-shadow:0 2px 0 var(--lipn);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),color var(--d-2),border-color var(--d-2)}
 .hbtn svg{width:18px;height:18px}
-.hbtn:active{transform:scale(.92);color:var(--ink)}
-/* small controls keep their look but get a 44px hit area */
+.hbtn:active{transform:translateY(2px);box-shadow:0 0 0 var(--lipn);color:var(--ink)}
+@media (hover:hover){.hbtn:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}}
 .hbtn::after,.xbtn::after,button.hstat::after{content:'';position:absolute;inset:-5px}
 button.hstat::after{inset:-5px 0}
-.brand{font-family:Outfit;font-weight:800;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:7px}
-.dot8{display:inline-grid;grid-template-columns:repeat(4,5px);gap:2px}
-.dot8 i{width:5px;height:5px;border-radius:50%}
-.hstats{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:12px}
-.hstat{position:relative;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-weight:700;font-size:14px}
-button.hstat{border-radius:0 11px 11px 0;transition:background-color .12s}
-button.hstat:active{background:var(--accent-soft)}
-.hstat+.hstat{border-left:1px solid var(--line)}
-.hstat svg{width:15px;height:15px;color:var(--w3)}
-/* 320px phones: a 4-digit gold count must still fit beside the logo */
-@media (max-width:340px){header.top{gap:6px}.hright{gap:5px}.hstat{padding:6px 7px;gap:4px;font-size:13px}.hstat svg{width:13px;height:13px}.brand{font-size:19px}.hbtn{width:32px;height:32px}}
-.coinic{display:inline-block;width:13px;height:13px;background:var(--gold);clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)}
 
-/* cards & buttons */
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:10px 16px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
-.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
-.btn.ghost{background:transparent;border-color:transparent}
+/* streak (sunlit amber pill) and gold (warm golden button with +) */
+.hstats{display:flex;align-items:center;gap:6px}
+.hstat{position:relative;display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 10px;border-radius:var(--r-md);
+  font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:-.01em}
+button.hstat{background:color-mix(in srgb,var(--coin) 12%,var(--card));border:1px solid color-mix(in srgb,var(--coin) 40%,var(--line));
+  box-shadow:0 2px 0 color-mix(in srgb,var(--coin) 45%,var(--lipn));padding-right:7px;
+  transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),background-color var(--d-2),border-color var(--d-2)}
+button.hstat:active{transform:translateY(2px);box-shadow:0 0 0 transparent}
+@media (hover:hover){button.hstat:hover{background:color-mix(in srgb,var(--coin) 20%,var(--card))}}
+button.hstat.streak{background:color-mix(in srgb,var(--sun) 13%,var(--card));border:1px solid color-mix(in srgb,var(--sun) 34%,var(--line));
+  box-shadow:0 2px 0 color-mix(in srgb,var(--sun) 40%,var(--lipn));color:var(--ink);padding:0 10px 0 8px}
+button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparent}
+@media (hover:hover){button.hstat.streak:hover{background:color-mix(in srgb,var(--sun) 22%,var(--card));border-color:color-mix(in srgb,var(--sun) 54%,var(--line));
+  box-shadow:0 2px 0 color-mix(in srgb,var(--sun) 44%,var(--lipn)),0 0 14px color-mix(in srgb,var(--sun) 32%,transparent)}}
+.hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
+.hstat .hplus svg{width:11px;height:11px;color:currentColor}
+.hstat svg{width:17px;height:17px;color:var(--sun)}
+.hstat.streak svg{animation:sunPulse 3.6s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{scale:1;filter:drop-shadow(0 0 0 transparent)}50%{scale:1.09;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--sun) 68%,transparent))}}
+
+@media (max-width:340px){.hbtn{display:none}}
+@media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}
+
+/* the coin: faceted gleaming gold hexagon */
+.coinic{display:inline-block;flex:none;width:14px;height:14px;
+  background:linear-gradient(155deg,#FFF0A0 0 36%,var(--coin) 38% 78%,#C97A00 100%);
+  clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);filter:drop-shadow(0 1px 0 rgba(160,96,0,.35))}
+
+/* ===== cards & buttons ===== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4);box-shadow:var(--shadow)}
+.btn{--lip:var(--lipn);position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:var(--r-md);padding:10px 18px;
+  font-weight:700;font-size:15px;letter-spacing:-.005em;background:var(--card);color:var(--ink);border:1px solid var(--line-2);
+  box-shadow:0 3px 0 var(--lip);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),background-color var(--d-2),filter var(--d-2)}
+.btn.primary{--lip:var(--lip-ink);background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
 .btn.block{display:flex;width:100%}
-.btn.sm{padding:6px 11px;font-size:13px;border-radius:10px;gap:6px;white-space:nowrap}
-.btn:disabled{opacity:.45;cursor:default}
-.btn:not(.ghost){box-shadow:0 3px 0 var(--lipn);transition:transform .09s,box-shadow .09s}
-.btn.primary{box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,#000)}
-.btn:not(.ghost):not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--lipn)}
-.btn.primary:not(:disabled):active{box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
-.secthead{font-family:Outfit;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px}
-.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
-.muted{color:var(--mut)}.small{font-size:12.5px}
-.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:600;background:var(--accent-soft);color:var(--ink)}
+.btn.sm{min-height:34px;padding:6px 12px;font-size:13.5px;border-radius:var(--r-sm);gap:6px;white-space:nowrap;box-shadow:0 2px 0 var(--lip)}
+.btn.sm::after{content:'';position:absolute;inset:-5px 0}
+.btn:disabled{opacity:.42;cursor:default;box-shadow:none;transform:translateY(3px)}
+.btn.sm:disabled{transform:translateY(2px)}
+.btn:not(.ghost):not(:disabled):active{transform:translateY(3px);box-shadow:0 0 0 var(--lip)}
+.btn.sm:not(.ghost):not(:disabled):active{transform:translateY(2px)}
+.btn.ghost:not(:disabled):active{background:var(--inset)}
+@media (hover:hover){
+  .btn:not(.primary):not(:disabled):hover{background:color-mix(in srgb,var(--inset) 55%,var(--card))}
+  .btn.primary:not(:disabled):hover{background:var(--ink-hover)}
+  .btn.ghost:not(:disabled):hover{background:var(--inset)}
+}
+@media (prefers-reduced-motion:reduce){
+  body::after,.hstat.streak svg{animation:none}
+  body::after{display:none}
+  .brand,.brand:hover,.brand:active,button.hstat,button.hstat:active,button.hstat.streak:active,.btn,.btn:not(.ghost):not(:disabled):active{transition:none;transform:none}
+}
+
+.secthead{font-family:var(--f-display);font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--ink);margin:var(--s8) 0 var(--s3);line-height:1.2}
+.eyebrow{font-size:12.5px;font-weight:650;letter-spacing:.01em;color:var(--mut)}
+.muted{color:var(--mut)}.small{font-size:13.5px;line-height:1.45}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;background:var(--inset);color:var(--ink)}
 .idot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.stripe{height:5px;border-radius:3px;background:var(--spectrum)}
+.stripe{height:4px;border-radius:999px;background:var(--spectrum)}
 
-/* bottom tab bar */
-nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+/* ===== bottom tab bar: each tab lights the sliding pill in its own joyful Brainbow colour ===== */
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px));
   padding-bottom:env(safe-area-inset-bottom,0px)}
-.navbar{max-width:520px;margin:0 auto;display:flex}
-.navbtn{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 9px;color:var(--mut);font-weight:600;font-size:11.5px}
-.navbtn svg{width:22px;height:22px;flex:none;transition:transform .12s}
-.navbtn:active svg{transform:scale(.88)}
-.navbtn.on{color:var(--accent)}
-.navbtn.on::before{content:'';position:absolute;top:-1px;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.navbar{position:relative;max-width:540px;margin:0 auto;display:flex}
+.navbtn{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px 9px;color:var(--mut);font-weight:700;font-size:12px;letter-spacing:.005em;
+  transition:color var(--d-2)}
+.navbtn svg{width:23px;height:23px;flex:none;transition:transform var(--d-2) var(--ease)}
+.navbtn:active svg{transform:scale(.86)}
+.navbtn.on{color:var(--ink)}
+.navbtn.on svg{color:#fff;transition-delay:60ms}
+@media (hover:hover){.navbtn:not(.on):hover{color:var(--ink)}}
+.navbtn:focus-visible{outline-offset:-4px;border-radius:var(--r-md)}
+/* the sliding coloured pill */
+.navind{position:absolute;left:0;top:6px;width:calc(100% / var(--n,4));height:31px;pointer-events:none;display:flex;justify-content:center;will-change:transform}
+.navind i{width:54px;height:100%;border-radius:999px;background:var(--tc,var(--accent));
+  box-shadow:0 3px 10px -2px color-mix(in srgb,var(--tc,var(--accent)) 55%,transparent);
+  transition:background-color var(--d-3) var(--ease),box-shadow var(--d-3) var(--ease)}
 
-/* overlays */
+/* ===== overlays ===== */
 .ovl{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;
   padding-top:calc(14px + env(safe-area-inset-top,0px));
   padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.ovl .inner{max-width:520px;margin:0 auto}
+  padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px))}
+.ovl .inner{max-width:540px;margin:0 auto}
 .ovlhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.xbtn{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);transition:transform .09s}
+.xbtn{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--inset);color:var(--ink);transition:transform var(--d-1) var(--press),background-color var(--d-2)}
 .xbtn svg{width:18px;height:18px}
-.xbtn:active{transform:scale(.92)}
+.xbtn:active{transform:scale(.9)}
+@media (hover:hover){.xbtn:hover{background:var(--line-2)}}
 
-/* sheets: slide up from the bottom (a centered dialog fades and grows); closing is quicker than opening */
+/* ===== sheets ===== */
 .sheetwrap{--dim:1;position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;
-  background:rgba(12,14,20,0);transition:background-color .3s ease-out}
-.sheetwrap.open{background:rgba(12,14,20,calc(.45 * var(--dim)))}
-.sheet{position:relative;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;width:100%;max-width:560px;
+  background:rgba(16,12,32,0);transition:background-color .3s ease-out}
+.sheetwrap.open{background:rgba(16,12,32,calc(.46 * var(--dim)))}
+.sheet{position:relative;background:var(--card);color:var(--ink);border-radius:var(--r-xl) var(--r-xl) 0 0;width:100%;max-width:560px;
   max-height:92vh;max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain;
-  padding:0 max(18px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));
-  transform:translateY(100%);transition:transform .36s cubic-bezier(.22,1,.36,1)}
+  padding:0 max(20px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));
+  box-shadow:0 -1px 0 var(--line),0 -20px 50px -20px rgba(0,0,0,.25);
+  transform:translateY(100%);transition:transform .38s var(--ease)}
 .sheet:focus{outline:none}
 .sheetwrap.open .sheet{transform:none}
 .sheetwrap.closing{transition-duration:.2s}
-.sheetwrap.closing .sheet{transition:transform .22s cubic-bezier(.5,0,.75,0)}
-.sheetwrap.center .sheet{transform:scale(.94);opacity:0;transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease-out}
+.sheetwrap.closing .sheet{transition:transform .22s var(--ease-in)}
+.sheetwrap.center .sheet{transform:scale(.94);opacity:0;transition:transform .3s var(--ease),opacity .2s ease-out}
 .sheetwrap.center.open .sheet{transform:none;opacity:1}
 .sheetwrap.center.closing .sheet{transition:transform .16s ease-in,opacity .16s ease-in}
 .sheetwrap.drag,.sheetwrap.drag .sheet{transition:none}
 @media (prefers-reduced-motion:reduce){.sheetwrap,.sheet,.sheetwrap.center .sheet,.sheetwrap.closing .sheet{transition:none}}
-/* the drag handle stays pinned at the top while a long sheet scrolls; it and the title row take the swipe */
-.sgrab{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:24px;margin:0 calc(-1 * max(18px,env(safe-area-inset-right,0px))) 6px calc(-1 * max(18px,env(safe-area-inset-left,0px)));
+.sgrab{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:26px;margin:0 calc(-1 * max(20px,env(safe-area-inset-right,0px))) 4px calc(-1 * max(20px,env(safe-area-inset-left,0px)));
   background:var(--card);touch-action:none;cursor:grab}
-.sgrab i{width:38px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--mut) 40%,var(--card))}
-.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;touch-action:none}
-.shead b{font-size:18px}
+.sgrab i{width:36px;height:5px;border-radius:3px;background:var(--line-2)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:var(--s4);touch-action:none}
+.shead b{font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.025em}
 
-/* toast */
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;
-  background:var(--ink);color:var(--bg);border-radius:12px;padding:9px 16px;font-weight:600;font-size:14px;box-shadow:var(--shadow);max-width:85vw;text-align:center}
+/* ===== toast ===== */
+#toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;pointer-events:none;
+  background:var(--ink);color:var(--bg);border-radius:var(--r-md);padding:10px 16px;font-weight:650;font-size:14.5px;box-shadow:var(--shadow-lift);max-width:85vw;text-align:center;
+  animation:toastin var(--d-3) var(--ease) both}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,10px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){#toast{animation:none}}
+
+/* golden-prismatic light sweep when a puzzle earns its gold stars */
+.ignite{position:absolute;inset:-20% -10%;pointer-events:none;z-index:3;
+  background:linear-gradient(105deg,transparent 25%,rgba(255,238,150,.52) 48%,rgba(255,255,255,.35) 55%,transparent 72%)}
+
+/* ===== desktop (≥1024px): left navigation rail + spacious arcade showcase column ===== */
+@media (min-width:1024px){
+  body{padding-left:calc(112px + var(--s8));padding-right:var(--s8);padding-bottom:var(--s10)}
+  #app{max-width:860px}
+  nav.bottom{top:3px;right:auto;width:112px;border-top:0;border-right:1px solid var(--line);padding:calc(var(--s6) + 56px) var(--s3) var(--s6);display:flex}
+  .navbar{flex-direction:column;justify-content:flex-start;gap:var(--s2);width:100%;max-width:none}
+  .navbtn{flex:none;padding:10px 4px}
+  .navind{top:0}
+  #toast{bottom:var(--s8);margin-left:56px}
+}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hbulbi{width:1.05em;height:1.05em;vertical-align:-.15em;margin-right:.35em}

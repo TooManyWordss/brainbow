@@ -1,6 +1,8 @@
 'use strict';
 /* ---------- game flow ---------- */
 let curGame=null, gSession=0;
+/* {id,date,intel,at}: the puzzle that was just solved for the first time that day, until Today has shown it lighting up */
+let justLit=null;
 /* Where the open puzzle is: 'intro' (title screen), 'play', 'done' (results) or 'off' (closed). */
 let gStage='off';
 /* ---------- the play clock ----------
@@ -63,10 +65,10 @@ function gBar(left,right){
 function gMsg(msg,kind){ return '<div class="gmsg'+(kind?' '+kind:'')+'" role="status">'+(msg?'<span class="a-fade">'+msg+'</span>':'')+'</div>'; }
 function burst(n){
   const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
-  const cols=IORDER.map(k=>INTEL[k].c); let h='';
-  for(let i=0;i<(n||48);i++){ const a=Math.random()*Math.PI*2, d=80+Math.random()*150;
-    h+='<i style="background:'+cols[i%8]+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-90).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;--d:'+(1+Math.random()*.7).toFixed(2)+'s"></i>'; }
-  box.innerHTML=h; document.body.appendChild(box); setTimeout(()=>box.remove(),2000);
+  const cols=['#FF4B4B','#FF922B','#FFD43B','#2FBF71','#0FB9B1','#2D8CFF','#7C5CFF','#F04D98']; let h='';
+  for(let i=0;i<(n||48);i++){ const a=Math.random()*Math.PI*2, d=85+Math.random()*165, isStar=i%4===0;
+    h+='<i'+(isStar?' class="star"':'')+' style="background:'+(isStar?'#FFD43B':cols[i%8])+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-95).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;--d:'+(1+Math.random()*.75).toFixed(2)+'s"></i>'; }
+  box.innerHTML=h; document.body.appendChild(box); setTimeout(()=>box.remove(),2100);
 }
 /* Short "stage cleared" card between rounds, then continue. */
 function stageClear(title,sub,next){
@@ -190,7 +192,7 @@ function takeHint(){
 }
 /* show a hint message in the game's status line and make matching elements glow */
 function hintShow(el,msg,sel){
-  const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg hint'; m.innerHTML='<span class="a-fade">💡 '+msg+'</span>'; }
+  const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg hint'; m.innerHTML='<span class="a-fade"><svg class="hbulbi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>'+msg+'</span>'; }
   if(sel) el.querySelectorAll(sel).forEach(x=>x.classList.add('hintglow'));
 }
 
@@ -208,7 +210,8 @@ function openGame(id){
   flushTime(); curDiff=dayDiff(playDate,id);
   gStage='intro'; gPaused=false; gRound=null;
   const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
-  ov.hidden=false; document.body.style.overflow='hidden';
+  ov.hidden=false; ov.setAttribute('aria-label',g.name); document.body.style.overflow='hidden';
+  ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=true; }); /* keyboard and screen readers stay inside the puzzle */
   $('#playbar').hidden=true; gHint(null);
   resetBody($('#gbody'));
   drawIntro(); ov.scrollTop=0;
@@ -228,6 +231,7 @@ function startPlay(){
 }
 function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
+  ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
   document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gHint(null); curGame=null; renderView();
   /* keyboard focus lands on this puzzle's tile instead of falling back to the top of the page */
   const t=id&&$('#view [data-act="open"][data-g="'+id+'"]'); if(t) t.focus({preventScroll:true}); }
@@ -238,7 +242,10 @@ function finishGame(score,secs){
   const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
   S.solved++;
-  const dd=S.days[playDate]=S.days[playDate]||{}; dd[g.id]=Math.max(dd[g.id]||0,score);
+  const dd=S.days[playDate]=S.days[playDate]||{};
+  /* the first solve of a puzzle on a day lights it: Today plays the "spectrum ignition" for it on return (js/motion.js) */
+  if(dd[g.id]==null) justLit={id:g.id,date:playDate,intel:g.intel,at:Date.now()};
+  dd[g.id]=Math.max(dd[g.id]||0,score);
   const today=todayStr();
   /* only today's puzzles count towards today's list and the streak */
   if(playDate===today){
@@ -275,3 +282,27 @@ function showResult(score,sub){
 
 /* ---------- game implementations ---------- */
 const IMPL={};
+
+/* Games redraw their board after each move, which drops keyboard focus to <body>.
+   After a key press inside a puzzle, put focus back on the same control (matched by its data-* attributes),
+   or on the control that now sits in the same place. */
+(function(){
+  let pending=null;
+  const ok=n=>n&&!n.disabled&&n.tabIndex>=0&&!n.closest('[hidden]');
+  const sig=n=>n.tagName.toLowerCase()+[...n.attributes].filter(a=>a.name.startsWith('data-')).map(a=>'['+a.name+'="'+CSS.escape(a.value)+'"]').join('');
+  function restore(){
+    const body=$('#gbody'), a=document.activeElement; if(!pending||!body||$('#gameovl').hidden) return;
+    if(a&&a!==document.body&&document.contains(a)) return;
+    let n=null; try{ n=[...body.querySelectorAll(pending.sel)].find(ok); }catch(e){}
+    if(!n){ const all=[...body.querySelectorAll('button,[tabindex="0"]')].filter(ok); n=all[Math.min(pending.idx,all.length-1)]; }
+    if(n) n.focus({preventScroll:true});
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' '&&!/^[a-z]$/i.test(e.key)) return;
+    const t=e.target, body=$('#gbody'); if(!body||!t||!t.closest||!body.contains(t)) return;
+    const all=[...body.querySelectorAll('button,[tabindex="0"]')].filter(ok);
+    pending={sel:sig(t),idx:Math.max(0,all.indexOf(t))};
+    setTimeout(restore,0);
+  },true);
+  document.addEventListener('keyup',e=>{ if(pending&&(e.key===' '||e.key==='Enter')) setTimeout(()=>{ restore(); pending=null; },0); },true);
+})();

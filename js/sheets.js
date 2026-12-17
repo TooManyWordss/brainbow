@@ -80,8 +80,8 @@ const PERK_ICONS={
 function openPaywall(){
   const p=PLANS[payPlan];
   openSheet('<div class="stripe"></div>'+
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:12px" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
-    '<p class="muted" style="margin-top:4px">For players who want the whole spectrum.</p>'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:var(--s3)" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
+    '<p class="muted" style="margin:var(--s1) 0 0">For players who want the whole spectrum.</p>'+
     '<ul class="perks">'+
       '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.unlock+'</span><span><b>Every hairstyle, hat, glasses and backdrop</b><span class="muted small">Dress your 3D avatar without spending gold.</span></span></li>'+
       '<li><span class="pi" style="--c:var(--w3)">'+PERK_ICONS.gold+'</span><span><b>Double gold</b><span class="muted small">2× gold from every puzzle you solve.</span></span></li>'+
@@ -91,19 +91,20 @@ function openPaywall(){
       Object.keys(PLANS).map(k=>'<button role="radio" aria-checked="'+(k===payPlan)+'" class="'+(k===payPlan?'on':'')+'" data-act="plan" data-k="'+k+'">'+PLANS[k].label+(PLANS[k].note?' <span class="off">'+PLANS[k].note+'</span>':'')+'</button>').join('')+
     '</div>'+
     '<div class="priceline"><b class="num">'+p.price+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
-    '<button class="btn primary block" style="padding:13px" data-act="startprem">Join Brainbow Plus</button>'+
-    '<button class="btn ghost block" style="margin-top:6px" data-act="closesheet">Maybe later</button>'+
-    '<p class="muted small" style="text-align:center;margin-top:8px">Demo membership — no payment is collected and nothing is charged.</p>',{label:'Brainbow Plus'});
+    '<button class="btn primary block lg" data-act="startprem">Join Brainbow Plus</button>'+
+    '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="closesheet">Maybe later</button>'+
+    '<p class="shnote">Demo membership. No payment is collected and nothing is charged.</p>',{label:'Brainbow Plus'});
 }
 /* o: openSheet options, e.g. {onClose} so a puzzle can keep its clock stopped while the shop is open */
 function openGold(o){
   openSheet(sheetHead('Get gold')+packsHTML()+
-  '<p class="muted small" style="margin-top:12px">Demo shop — tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.</p>'+
-  (S.premium?'':'<button class="btn block" style="margin-top:6px" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>'),o);
+  '<p class="shnote" style="text-align:left">Demo shop. Tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.</p>'+
+  (S.premium?'':'<button class="btn block" style="margin-top:var(--s4)" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>'),o);
 }
 /* quiz */
 let qi=0, qa=null;
 function openQuiz(){ qi=0; qa={}; drawQuiz(); }
+const QLBL=['Strongly disagree','Disagree','Neutral','Agree','Strongly agree'];
 function drawQuiz(){
   if(qi>=QS.length){
     const out={}; IORDER.forEach(k=>out[k]=0);
@@ -113,8 +114,8 @@ function drawQuiz(){
   }
   const q=QS[qi];
   openSheet(sheetHead('Self-evaluation')+
-    '<div class="prog" style="margin:14px 0"><i style="width:'+Math.round(qi/QS.length*100)+'%"></i></div>'+
+    '<div class="prog qprog" role="progressbar" aria-valuemin="0" aria-valuemax="'+QS.length+'" aria-valuenow="'+qi+'" aria-label="Question progress"><i style="width:'+Math.round(qi/QS.length*100)+'%"></i></div>'+
     '<div class="muted small">'+(qi+1)+' of '+QS.length+' · '+INTEL[q[0]].n+'</div>'+
-    '<div class="disp" style="font-size:20px;font-weight:700;margin-top:8px">'+q[1]+'</div>'+
-    '<div class="qscale">'+[1,2,3,4,5].map(v=>'<button data-act="qans" data-k="'+v+'">'+(v===1?'Strongly disagree':v===2?'Disagree':v===3?'Neutral':v===4?'Agree':'Strongly agree')+'</button>').join('')+'</div>');
+    '<div class="qq">'+q[1]+'</div>'+
+    '<div class="qscale">'+[1,2,3,4,5].map(v=>'<button data-act="qans" data-k="'+v+'"><span class="qn" aria-hidden="true">'+v+'</span>'+QLBL[v-1]+'</button>').join('')+'</div>');
 }

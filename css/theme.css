@@ -1,30 +1,105 @@
-/* Brainbow look: warm paper background, deep-teal brand, the 8 intelligence hues as the "spectrum".
-   --mut is tuned to stay above 4.5:1 on --bg, --card and --accent-soft in both themes (small text). */
+/* ===== Brainbow design tokens (see DESIGN.md §2). Everything visual reads from here. =====
+   Idea: Brainbow is a joyful, wonderfully colourful indie puzzle arcade. Warm sunlit paper (or deep indigo night)
+   frames a rich rainbow of 23 distinctive full-colour puzzle tiles, celebratory gold stars, and an always-vibrant
+   8-colour rainbow spectrum.
+   Legacy names (--bg, --card, --accent…) are kept because the 23 games and the shell read them. */
 :root{
-  --bg:#F6F5F2; --card:#FFFFFF; --ink:#1E2230; --mut:#606474; --line:#E3E2DC;
-  --accent:#127A73; --accent-ink:#FFFFFF; --accent-soft:#DDF0ED; --gold:#C98A12; --good:#2E8B57; --bad:#C65353; --danger:#B84848; --danger-ink:#FFFFFF;
-  --w1:#D55E00; --w2:#0072B2; --w3:#E69F00; --w4:#7A6AC9; --w5:#CC79A7; --w6:#009E73; --w7:#8C6D46; --w8:#56B4E9;
-  --shadow:0 1px 2px rgba(20,24,32,.05),0 6px 18px rgba(20,24,32,.05); --lipn:#D6D4CB;
+  /* type */
+  --f-display:'Bricolage',ui-rounded,system-ui,sans-serif;
+  --f-body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+
+  /* surfaces & ink (light: warm studio paper so every rainbow tile pops) */
+  --bg:#F8F5EE;        /* ground */
+  --card:#FFFFFF;      /* raised surface */
+  --inset:#EFECE4;     /* wells, tracks, segmented controls */
+  --ink:#1D1936;       /* deep indigo-ink, warmer & richer than plain black */
+  --mut:#5B5772;       /* secondary text, ≥4.5:1 on --bg, --card and --inset */
+  --line:#E6E1D6;      /* hairlines */
+  --line-2:#D5CEC0;    /* stronger hairline, control borders */
+
+  /* roles & gold stars */
+  --accent:#4D3DD8;    /* lively brand indigo-violet for interactive chrome */
+  --accent-ink:#FFFFFF;
+  --accent-soft:#ECE9FF;
+  --gold:#9C6300;      /* gold as readable text (≥4.5:1 on --bg and --card) */
+  --coin:#F5B014;      /* the faceted gold coin */
+  --star:#FFE047;      /* luminous radiant gold star */
+  --star-hi:#FFFBE0;   /* white-gold hot glint */
+  --star-edge:#B56700; /* warm molten gold bevel */
+  --star-glow:rgba(255,224,71,.78);
+  --star-aura:rgba(255,248,196,.92);
+  --good:#187D4B; --bad:#C6332D; --danger:#C6332D; --danger-ink:#FFFFFF;
+  --sun:#F09500;       /* warm golden streak sun */
+
+  /* the 8-colour rainbow spectrum (every light hue passes ≥4.5:1 under white type) */
+  --w1:#D93B30; /* linguistic    — coral red    */
+  --w3:#BD5A00; /* interpersonal — warm tangerine */
+  --w7:#268634; /* naturalistic  — fresh emerald */
+  --w6:#0A826D; /* visual-spatial— bright jade   */
+  --w8:#0A79A8; /* kinaesthetic  — sky cyan      */
+  --w2:#2563D8; /* logical       — vibrant cobalt*/
+  --w4:#6F45DC; /* intrapersonal — royal violet  */
+  --w5:#C82E72; /* musical       — vivid magenta */
+
+  /* tint strength for gentle colour-washed accents */
+  --tint:12%; --tint-line:28%;
+
+  /* depth: clean craft shadow + tactile game-button lips */
+  --shadow:0 1px 0 rgba(29,25,54,.04),0 2px 6px rgba(29,25,54,.05);
+  --shadow-lift:0 2px 4px rgba(29,25,54,.07),0 16px 34px -14px rgba(29,25,54,.26);
+  --lipn:#D8D1C3;      /* secondary button lip */
+  --lip-ink:#2E2196;   /* primary button lip */
+  --ink-hover:#5C4CE6; /* primary button hover */
+
+  color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#121417; --card:#1B1E23; --ink:#E8EAEE; --mut:#9499A4; --line:#2A2E35;
-    --accent:#45C2B3; --accent-ink:#0D1514; --accent-soft:#1C3532; --gold:#D9A740; --good:#5FBD8A; --bad:#D98080; --danger:#E08C8C; --danger-ink:#1E0F0F;
-    --w1:#E8793B; --w2:#4F9FDB; --w3:#EBB54C; --w4:#9D8FE0; --w5:#DD9BC0; --w6:#3BB68E; --w7:#B08D5F; --w8:#7CC4EC;
-    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); --lipn:#0A0C0F;
-    color-scheme: dark;
+    --bg:#12101E; --card:#1C192B; --inset:#262338; --ink:#F4F2FA; --mut:#A8A4BE; --line:#2F2B44; --line-2:#3E3958;
+    --accent:#806BFF; --accent-ink:#FFFFFF; --accent-soft:#282348;
+    --gold:#FFD43B; --coin:#F7BA24; --star:#FFE047; --star-hi:#FFFBE0; --star-edge:#A85F00; --star-glow:rgba(255,224,71,.82); --star-aura:rgba(255,248,196,.92);
+    --good:#46C886; --bad:#F2746C; --danger:#F2746C; --danger-ink:#210B0A; --sun:#FFB02E;
+    --w1:#FF665C; --w3:#FF9B3D; --w7:#52CC65; --w6:#30C9AC; --w8:#45C0F0; --w2:#6198FF; --w4:#A887FF; --w5:#F569A6;
+    --tint:18%; --tint-line:36%;
+    --lipn:#0B0914; --lip-ink:#4B39BF; --ink-hover:#917FFF;
+    --shadow:0 1px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.32);
+    --shadow-lift:0 2px 4px rgba(0,0,0,.45),0 18px 38px -14px rgba(0,0,0,.72);
+    color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#121417; --card:#1B1E23; --ink:#E8EAEE; --mut:#9499A4; --line:#2A2E35;
-  --accent:#45C2B3; --accent-ink:#0D1514; --accent-soft:#1C3532; --gold:#D9A740; --good:#5FBD8A; --bad:#D98080; --danger:#E08C8C; --danger-ink:#1E0F0F;
-  --w1:#E8793B; --w2:#4F9FDB; --w3:#EBB54C; --w4:#9D8FE0; --w5:#DD9BC0; --w6:#3BB68E; --w7:#B08D5F; --w8:#7CC4EC;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); --lipn:#0A0C0F;
-  color-scheme: dark;
+  --bg:#12101E; --card:#1C192B; --inset:#262338; --ink:#F4F2FA; --mut:#A8A4BE; --line:#2F2B44; --line-2:#3E3958;
+  --accent:#806BFF; --accent-ink:#FFFFFF; --accent-soft:#282348;
+  --gold:#FFD43B; --coin:#F7BA24; --star:#FFE047; --star-hi:#FFFBE0; --star-edge:#A85F00; --star-glow:rgba(255,224,71,.82); --star-aura:rgba(255,248,196,.92);
+  --good:#46C886; --bad:#F2746C; --danger:#F2746C; --danger-ink:#210B0A; --sun:#FFB02E;
+  --w1:#FF665C; --w3:#FF9B3D; --w7:#52CC65; --w6:#30C9AC; --w8:#45C0F0; --w2:#6198FF; --w4:#A887FF; --w5:#F569A6;
+  --tint:18%; --tint-line:36%;
+  --lipn:#0B0914; --lip-ink:#4B39BF; --ink-hover:#917FFF;
+  --shadow:0 1px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.32);
+  --shadow-lift:0 2px 4px rgba(0,0,0,.45),0 18px 38px -14px rgba(0,0,0,.72);
+  color-scheme:dark;
 }
-/* a forced light theme on a dark-mode device still needs light scrollbars and form controls */
 :root[data-theme="light"]{color-scheme:light}
+
 :root{
-  --spectrum:linear-gradient(90deg,var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5));
-  --spectrum-ring:conic-gradient(var(--w1),var(--w3),var(--w6),var(--w8),var(--w2),var(--w4),var(--w5),var(--w1));
+  /* radius: four clear steps */
+  --r-sm:8px;   /* chips, badges, small keys */
+  --r-md:12px;  /* buttons, inputs, segmented controls, glyph badges */
+  --r-lg:20px;  /* cards, tiles, the game hero */
+  --r-xl:28px;  /* sheets */
+  /* spacing: 4-point scale */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px;
+  /* motion: snappy, tactile, joyful */
+  --ease:cubic-bezier(.16,1,.3,1);
+  --ease-in:cubic-bezier(.5,0,.75,0);
+  --press:cubic-bezier(.2,0,0,1);
+  --d-1:90ms; --d-2:180ms; --d-3:320ms; --d-4:520ms;
+
+  /* named spectrum aliases */
+  --hue-ling:var(--w1); --hue-inter:var(--w3); --hue-nat:var(--w7); --hue-spat:var(--w6);
+  --hue-kin:var(--w8); --hue-logic:var(--w2); --hue-intra:var(--w4); --hue-music:var(--w5);
+
+  /* the Brainbow rainbow spectrum: red → orange → emerald → jade → sky → cobalt → violet → magenta */
+  --spectrum:linear-gradient(90deg,#FF4B4B,#FF922B,#FFD43B,#2FBF71,#0FB9B1,#2D8CFF,#7C5CFF,#F04D98);
+  --spectrum-ring:conic-gradient(#FF4B4B,#FF922B,#FFD43B,#2FBF71,#0FB9B1,#2D8CFF,#7C5CFF,#F04D98,#FF4B4B);
 }

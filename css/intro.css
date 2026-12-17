@@ -1,9 +1,5 @@
 /* ===== motion: what the GSAP layer adds to the main UI (js/motion.js, js/router.js) ===== */
 /* the active-tab bar is one element that slides between tabs, so the per-button bar is retired */
-.navbar{position:relative}
-.navbtn.on::before{content:none}
-.navind{position:absolute;top:-1px;left:0;width:calc(100% / var(--n,4));height:3px;pointer-events:none}
-.navind i{position:absolute;inset:0 28%;border-radius:0 0 3px 3px;background:var(--accent)}
 /* the header logo's dots are positioned so they can pass over the intro while they fly home from it */
 .dot8 i{position:relative}
 
@@ -19,24 +15,27 @@
 .bi-prog{display:none;position:absolute;left:0;right:0;top:env(safe-area-inset-top,0px);height:3px}
 .bi-prog i{display:block;height:100%;background:var(--spectrum);transform-origin:0 50%}
 #intro.bi-motion .bi-prog{display:block}
-.bi-skip{pointer-events:auto;min-width:72px;min-height:44px;padding:0 18px;border-radius:999px;background:var(--card);border:1px solid var(--line);
-  font-weight:700;font-size:14px;color:var(--ink);box-shadow:0 3px 0 var(--lipn);transition:transform .09s,box-shadow .09s}
-.bi-skip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--lipn)}
+.bi-skip{pointer-events:auto;min-width:72px;min-height:44px;padding:0 18px;border-radius:var(--r-md);background:var(--card);border:1px solid var(--line-2);
+  font-weight:700;font-size:14.5px;color:var(--ink);box-shadow:0 3px 0 var(--lipn);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),background-color var(--d-2)}
+.bi-skip:active{transform:translateY(3px);box-shadow:0 0 0 var(--lipn)}
+@media (hover:hover){.bi-skip:hover{background:color-mix(in srgb,var(--inset) 55%,var(--card))}}
 .bi-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* type */
-.bi-word{margin:0;font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:clamp(58px,18vw,108px);letter-spacing:-.04em;line-height:1;text-align:center}
+.bi-word{margin:0;font-family:var(--f-display);font-weight:800;font-size:clamp(58px,18vw,108px);letter-spacing:-.04em;line-height:1;text-align:center}
 .bi-ch{display:inline-block}
-.bi-tag{margin:0;font-family:Outfit,Inter,sans-serif;font-weight:500;font-size:clamp(19px,5.4vw,24px);line-height:1.3;color:var(--mut);text-align:center;text-wrap:balance}
+.bi-tag{margin:0;font-family:var(--f-display);font-weight:500;font-size:clamp(19px,5.4vw,24px);letter-spacing:-.02em;line-height:1.3;color:var(--mut);text-align:center;text-wrap:balance}
 .bi-tag b{font-weight:700;color:var(--ink)}
-.bi-h2{margin:0;font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:clamp(28px,8.4vw,40px);letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
-.bi-h3{margin:0;font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:22px;letter-spacing:-.01em}
+.bi-tag>b,.bi-tag>span{display:inline-block}
+.bi-h2{margin:0;font-family:var(--f-display);font-weight:800;font-size:clamp(28px,8.4vw,40px);letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
+.bi-h3{margin:0;font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.025em}
 .bi-lead{margin:10px 0 0;max-width:38ch;font-size:16px;line-height:1.5;color:var(--mut);text-wrap:pretty}
-.bi-cue{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.bi-cue{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;font-weight:650;color:var(--mut)}
 .bi-cue i{width:2px;height:24px;border-radius:2px;background:linear-gradient(var(--mut),transparent);animation:bicue 1.7s cubic-bezier(.16,1,.3,1) infinite}
 @keyframes bicue{0%{transform:translateY(-6px);opacity:0}35%{opacity:1}100%{transform:translateY(10px);opacity:0}}
-.bi-arcline{display:none;margin:0 auto;max-width:22ch;font-family:Outfit,Inter,sans-serif;font-weight:700;font-size:clamp(22px,6.2vw,28px);line-height:1.2;letter-spacing:-.01em;text-align:center;text-wrap:balance}
-.bi-dots{display:grid;grid-template-columns:repeat(4,14px);gap:10px;justify-content:center}
+.bi-arcline{display:none;margin:0 auto;max-width:22ch;font-family:var(--f-display);font-weight:700;font-size:clamp(22px,6.2vw,28px);line-height:1.2;letter-spacing:-.025em;text-align:center;text-wrap:balance}
+/* the header prism, made big: eight dots in a row, red → violet */
+.bi-dots{display:grid;grid-template-columns:repeat(8,14px);gap:8px;justify-content:center}
 .bi-dots i{width:14px;height:14px;border-radius:50%}
 
 /* scene 1–2, static: the hero fills the first screen, then the wheel with the eight listed under it */
@@ -49,9 +48,9 @@
 .bi-od i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%}
 .bi-caps{list-style:none;margin:0;padding:0;display:grid;gap:22px;text-align:left}
 .bi-cap{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.bi-cn{display:inline-flex;align-items:center;gap:10px;font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.01em;line-height:1.1}
+.bi-cn{display:inline-flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:800;font-size:24px;letter-spacing:-.025em;line-height:1.1}
 .bi-cn i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
-.bi-cs{border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;background:color-mix(in srgb,var(--c) 20%,var(--card));color:var(--ink)}
+.bi-cs{border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;background:color-mix(in srgb,var(--c) var(--tint-line),var(--card));color:var(--ink)}
 .bi-cd{font-size:16px;line-height:1.45}
 .bi-cg{font-size:13px;color:var(--mut)}
 
@@ -60,19 +59,27 @@
 .bi-grp{margin-top:28px}
 .bi-gh{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
 .bi-gh i{align-self:center;flex:none;width:10px;height:10px;border-radius:50%;background:var(--c)}
-.bi-gh b{font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:18px}
+.bi-gh b{font-family:var(--f-display);font-weight:800;font-size:19px;letter-spacing:-.02em}
 .bi-gh span{font-size:13.5px;color:var(--mut)}
 .bi-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-bottom:6px}
-#intro .bi-tile{height:104px;padding:10px 6px;border-radius:18px}
-#intro .bi-tile .logo{--lg:14px}
+/* a lit tile, as Today shows a solved puzzle: full hue, white type, a lip in the hue's shadow */
+.bi-tile{display:grid;place-items:center;height:104px;padding:10px 6px;border-radius:var(--r-lg);background:var(--c);color:#fff;
+  box-shadow:0 4px 0 color-mix(in srgb,var(--c) 70%,#000)}
+#intro .bi-tile .logo{--lg:14px;flex-direction:column;gap:7px;text-align:center}
+#intro .bi-tile .lgtx{align-items:center}
 .bi-diff{margin-top:52px}
-.bi-steps{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-items:end}
-.bi-step{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-.bi-col{width:100%;display:flex;justify-content:center;padding-top:10px;border-radius:12px 12px 6px 6px;background:var(--c);
-  box-shadow:0 4px 0 color-mix(in srgb,var(--c) 62%,#000)}
+.bi-steps{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:end}
+.bi-step{display:grid;grid-template-rows:1fr 2.15em auto;justify-items:center;align-items:end;row-gap:5px;text-align:center}
+/* every column sits flush on the exact same ground baseline regardless of 1-line vs 2-line labels */
+.bi-col{position:relative;overflow:hidden;width:100%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9px;
+  border-radius:var(--r-sm);background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 4px 0 color-mix(in srgb,var(--c) 62%,#000)}
+.bi-col::after{content:'';position:absolute;inset:-20% -60%;pointer-events:none;
+  background:linear-gradient(108deg,transparent 30%,rgba(255,255,255,.32) 48%,rgba(255,255,255,.52) 52%,transparent 68%);
+  transform:translateX(-140%);animation:bishine 5.6s var(--ease) var(--bd,0s) infinite}
+@keyframes bishine{0%,62%{transform:translateX(-140%)}88%,100%{transform:translateX(140%)}}
 .bi-col .dbars{margin:0}
-.bi-step b{margin-top:4px;font-size:12.5px;font-weight:700;line-height:1.2}
-.bi-gx{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:13px}
+.bi-step b{align-self:start;display:flex;align-items:flex-start;justify-content:center;padding-top:4px;font-size:12px;font-weight:750;line-height:1.18}
+.bi-gx{align-self:center;display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:13px}
 
 /* scene 4: a sample wheel with the score and a streak */
 .bi-grow{max-width:520px;margin:0 auto;padding:84px 20px 24px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -80,8 +87,8 @@
 .bi-gsec{opacity:.86}
 .bi-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:400px;margin-top:14px}
 .bi-stat{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 10px}
-.bi-sl{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
-.bi-score,.bi-strk{font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:38px;line-height:1}
+.bi-sl{font-size:13.5px;font-weight:650;color:var(--mut)}
+.bi-score,.bi-strk{font-family:var(--f-display);font-weight:800;font-size:38px;letter-spacing:-.04em;line-height:1}
 .bi-strk{display:inline-flex;align-items:center;gap:6px}
 .bi-sun{width:26px;height:26px;color:var(--w3)}
 .bi-week{display:flex;gap:4px}
@@ -93,7 +100,9 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
 .bi-end .bi-dots{margin-bottom:10px}
 .bi-end .bi-lead{margin:0}
-.btn.bi-go{margin-top:10px;padding:15px 28px;border-radius:16px;font-size:17px;font-weight:700}
+.btn.bi-go{margin-top:12px;min-height:54px;padding:12px 28px;border-radius:var(--r-md);font-family:var(--f-display);font-size:17px;font-weight:800;letter-spacing:-.015em;
+  --lip:var(--lip-ink);box-shadow:0 4px 0 var(--lip)}
+.btn.bi-go:not(:disabled):active{transform:translateY(4px)}
 .bi-note{margin:4px 0 0;font-size:13px;color:var(--mut)}
 
 /* ---- with motion: sticky stages inside tall tracks; the ring's centre (--cy) anchors scenes 1–2 ---- */
@@ -121,7 +130,9 @@
   #intro .bi-tile{height:116px}
   #intro .bi-tile .logo{--lg:16px}
 }
+@media (max-width:340px){.bi-dots{grid-template-columns:repeat(8,12px);gap:7px}}
 @media (prefers-reduced-motion:reduce){
-  .bi-cue i{animation:none;opacity:.7}
+  .bi-cue i,.bi-col::after{animation:none;opacity:.7}
+  .bi-col::after{display:none}
   .bi-skip,.btn.bi-go{transition:none}
 }
