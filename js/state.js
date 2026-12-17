@@ -2,15 +2,17 @@
 /* ---------- state ---------- */
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:70,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
-  today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1,hist:{},
+  today:{d:'',ids:[]},days:{},time:{},xp:{},intelPerf:{},replays:{},selfEval:null,updated:0,diff:1,hist:{},
   /* device-only settings (never synced): theme, sound/haptics, intro seen, avatarMode ('bust'|'head'|'full') */
   prefs:{theme:'system',sound:true,haptics:true,seenIntro:false,avatarMode:'bust'},
+  /* offline-first idempotent event queue for js/sync.js (local only, never synced as part of saveDoc) */
+  syncQueue:[],
   /* when this device last confirmed its progress with the cloud (ms, 0 = never); bookkeeping for js/sync.js, never synced */
   syncedAt:0});
 let S = DEF();
 /* true when the saved avatar predates the v3 3D avatars (its worn items are carried over as owned, once) */
 let legacyAvatar=false;
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.intelPerf=(p.intelPerf&&typeof p.intelPerf==='object'&&!Array.isArray(p.intelPerf))?Object.assign({},p.intelPerf):{}; S.replays=(p.replays&&typeof p.replays==='object'&&!Array.isArray(p.replays))?Object.assign({},p.replays):{}; S.syncQueue=Array.isArray(p.syncQueue)?p.syncQueue.slice(-500):[]; S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
@@ -49,9 +51,22 @@ if(S.today.d && S.today.ids.length && !S.days[S.today.d]){ S.days[S.today.d]={};
 const XP_K=220;
 function gameIntels(g){ const o={}; o[g.intel]=1; Object.assign(o,g.w||{}); return o; }
 function xpGain(score,dlv,weight){ return Math.max(score>0?1:0,Math.round((score/100)*(8+4*dlv)*weight)); }
-const intelLevel=xp=>Math.round(100*(1-Math.exp(-(xp||0)/XP_K)));
+function intelLevel(xp,perf){
+  const expLv=100*(1-Math.exp(-(xp||0)/XP_K));
+  if(perf&&perf.count>0){
+    const avgAcc=Math.min(100,perf.sum/perf.count);
+    return Math.round(expLv*(0.45+0.55*(avgAcc/100)));
+  }
+  return Math.round(expLv);
+}
 /* level per intelligence that has any points: {linguistic: 42, ...} */
-function perfByType(){ const out={}; IORDER.forEach(k=>{ if(S.xp[k]>0) out[k]=intelLevel(S.xp[k]); }); return out; }
+function perfByType(){ const out={}; IORDER.forEach(k=>{ if(S.xp[k]>0) out[k]=intelLevel(S.xp[k],S.intelPerf&&S.intelPerf[k]); }); return out; }
+/* count of unique intelligences trained on a given calendar day (0..8) */
+function dailySpectrumCount(date){
+  const done=dayDone(date!=null?date:playDate), seen={};
+  GAMES.forEach(g=>{ if(done[g.id]!=null) seen[g.intel]=true; });
+  return Object.keys(seen).length;
+}
 /* the mind score covers all eight, so growing every side pays off */
 function recomputeIQ(){ const p=perfByType(); S.iq=Math.round(70+IORDER.reduce((a,k)=>a+(p[k]||0),0)/8*.6); }
 function tier(iq){ return iq>=126?'Full Spectrum':iq>=116?'Prism':iq>=100?'Glow':'Spark'; }

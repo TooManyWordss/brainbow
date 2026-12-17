@@ -78,14 +78,22 @@ function drawResult(R){
   const N=GAMES.length, nLit=GAMES.filter(x=>done[x.id]!=null).length, today=isToday();
   /* finishGame sets justLit on the first solve of this puzzle that day: then its segment ignites here */
   const fresh=typeof justLit!=='undefined'&&!!justLit&&justLit.id===g.id&&justLit.date===playDate;
+  const isFirst=R.isFirstSolve!==false;
+  const specCount=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
   const head=st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
+  const ptsSub=isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
+    :(R.pointsDelta>0?'+'+R.pointsDelta+' rank pts':'Practice replay');
+  const goldSub=R.reward===0?'Daily replay cap'
+    :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const segs=SPECTRUM.flatMap(k=>GAMES.filter(x=>x.intel===k).map((x,j)=>{
     const c=[j?'':'gs',done[x.id]!=null?'on':'',x===g?'me'+(fresh?' lit':''):''].filter(Boolean).join(' ');
     return '<i'+(c?' class="'+c+'"':'')+' style="--gc:'+x.c+'"></i>'; })).join('');
   const cap=nLit===N?'<b>Full rainbow complete!</b> All '+N+' puzzles solved '+(today?'today':'that day')+'.'
-    :fresh?'<b>'+esc(g.name)+'</b> earned '+st+' gold '+(st===1?'star':'stars')+'! '+(N-nLit)+' left'+(today?' today':'')+'.'
-    :'<b>'+esc(g.name)+'</b> already starred. Replays still earn gold!';
+    :R.justCompletedSpectrum?'<b>Daily Spectrum complete!</b> All 8 intelligences trained'+(today?' today':'')+'! '+nLit+' of '+N+' solved.'
+    :fresh?'<b>'+esc(g.name)+'</b> earned '+st+' gold '+(st===1?'star':'stars')+' · '+specCount+'/8 intelligences trained'
+    :R.pointsDelta>0?'<b>'+esc(g.name)+'</b> raised your daily best by +'+R.pointsDelta+' rank pts.'
+    :'Practice replay. Beat your daily best to raise your rank.';
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result">'+
     '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
@@ -96,12 +104,12 @@ function drawResult(R){
       (R.sub?'<div class="rsub">'+esc(R.sub)+'</div>':'')+'</div>'+
     '<div class="rpanel">'+
       '<div class="rstats">'+
-        '<div class="rst pts"><span>Points</span><b class="num" id="rscore">'+R.score+'</b><small>'+(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))+'</small></div>'+
+        '<div class="rst pts"><span>Points</span><b class="num" id="rscore">'+R.score+'</b><small>'+ptsSub+'</small></div>'+
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+(R.prevAvg!=null?'Avg '+fmtT(R.prevAvg):'First solve')+'</small></div>'+
-        '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints')+'</small></div>'+
+        '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
       '</div>'+
       '<div class="rgain">'+Object.keys(R.gains||{}).map(k=>{ const G=R.gains[k];
-          return '<div class="lbl"><span>'+esc(INTEL[k].n)+'<span class="plus num">+'+G.add+'</span></span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
+          return '<div class="lbl"><span>'+esc(INTEL[k].n)+(G.add>0?'<span class="plus num">+'+G.add+'</span>':'')+'</span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
             '<div class="bar"><i style="width:'+G.before+'%" data-to="'+G.after+'"></i>'+(G.after>G.before?'<span class="was" style="width:'+G.before+'%"></span>':'')+'</div>'; }).join('')+
         '<div class="rnote">Mind score <b class="num">'+S.iq+'</b></div></div>'+
     '</div>'+
@@ -119,7 +127,7 @@ function drawResult(R){
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
   gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
-  if(st>=2) burst(st===3?60:34);
+  if(st>=2||R.justCompletedSpectrum) burst(st===3||R.justCompletedSpectrum?60:34);
   if(reducedMotion()){
     sfx('win');
   } else {

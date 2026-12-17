@@ -1,2 +1,9 @@
 .vercel
 .t-*
+node_modules/
+www/
+ios/App/Pods/
+android/.gradle/
+.env
+backend/.env
+backend/dist/

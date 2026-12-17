@@ -14,11 +14,41 @@ IMPL.gift=function(el){
     {e:'Loves their dog',h:'Shows you photos of their puppy daily',g:[['🦴','Chew toy'],['🦮','New leash']]},
     {e:'Loves coffee',h:'Can’t start the day before the first cup',g:[['☕','Fancy mug'],['🫘','Coffee beans']]},
     {e:'Loves photography',h:'Stops every walk to catch the light',g:[['📷','Camera'],['🖼️','Photo frame']]},
-    {e:'Loves the outdoors',h:'Happiest sleeping under the stars',g:[['⛺','Tent'],['🔦','Torch']]},
+    {e:'Loves camping',h:'Happiest sleeping under the stars',g:[['⛺','Tent'],['🔦','Torch']]},
     {e:'Loves baking',h:'Brings homemade cookies to every party',g:[['🧁','Cupcake tray'],['🥄','Whisk']]},
-    {e:'Loves the beach',h:'Counts the days until summer',g:[['🩴','Flip-flops'],['🕶️','Sunglasses']]}
+    {e:'Loves the beach',h:'Counts the days until summer',g:[['🩴','Flip-flops'],['🕶️','Sunglasses']]},
+    {e:'Loves stargazing',h:'Knows every constellation in the night sky',g:[['🔭','Telescope'],['🪐','Star chart']]},
+    {e:'Loves cycling',h:'Rides to work rain or shine',g:[['🚲','Bike bell'],['🛞','Repair kit']]},
+    {e:'Loves knitting',h:'Makes cosy sweaters for the whole family',g:[['🧶','Yarn ball'],['🪡','Knitting needles']]},
+    {e:'Loves swimming',h:'Does fifty laps before breakfast',g:[['🥽','Swim goggles'],['🩱','Swimsuit']]},
+    {e:'Loves chess',h:'Always thinking four moves ahead',g:[['♟️','Chess set'],['⏱️','Chess clock']]},
+    {e:'Loves tea',h:'Has a whole cupboard of herbal blends',g:[['🫖','Teapot'],['🍵','Matcha bowl']]},
+    {e:'Loves skateboarding',h:'Practises ollies at the park after school',g:[['🛹','Skateboard'],['🧢','Skate cap']]},
+    {e:'Loves movies',h:'Can quote every classic film line',g:[['🎬','Cinema pass'],['🍿','Popcorn bowl']]},
+    {e:'Loves basketball',h:'Shoots hoops until the streetlights come on',g:[['🏀','Basketball'],['👟','Court shoes']]},
+    {e:'Loves boxing',h:'Trains on the heavy bag three nights a week',g:[['🥊','Boxing gloves'],['🪢','Jump rope']]},
+    {e:'Loves woodworking',h:'Built their own bookshelf from scrap pine',g:[['🔨','Mallet'],['🪚','Hand saw']]},
+    {e:'Loves running',h:'Signed up for another half-marathon',g:[['🎽','Running vest'],['⌚','Pace watch']]},
+    {e:'Loves skiing',h:'Checks the mountain snow report every week',g:[['🎿','Ski wax'],['🧤','Snow gloves']]},
+    {e:'Loves sailing',h:'Always watching which way the wind blows',g:[['⛵','Sailing log'],['⚓','Knot guide']]},
+    {e:'Loves journaling',h:'Writes down thoughts every evening before bed',g:[['📓','Leather journal'],['🖋️','Fountain pen']]},
+    {e:'Loves their cat',h:'Never moves if a kitten falls asleep on their lap',g:[['🐱','Catnip toy'],['🐟','Kitty treats']]},
+    {e:'Loves board games',h:'Hosts tabletop game night every Friday',g:[['🎲','Dice set'],['🃏','Card deck']]},
+    {e:'Loves fishing',h:'Wakes up at dawn to sit quietly by the lake',g:[['🎣','Fishing rod'],['🪝','Lure box']]},
+    {e:'Loves roller skating',h:'Spins around the rink to disco beats',g:[['🛼','Roller skates'],['🧦','High socks']]},
+    {e:'Loves yoga',h:'Starts every morning with a calm stretch',g:[['🧘','Yoga mat'],['🕯️','Calm candle']]},
+    {e:'Loves paper crafts',h:'Folds tiny cranes out of spare receipts',g:[['✂️','Craft scissors'],['📐','Folding ruler']]},
+    {e:'Loves jigsaw puzzles',h:'Always has a thousand-piece box spread on the table',g:[['🧩','Jigsaw box'],['🔍','Magnifier']]},
+    {e:'Loves bowling',h:'Celebrates every strike with a little dance',g:[['🎳','Bowling bag'],['🏆','League pin']]},
+    {e:'Loves baseball',h:'Keeps a scorecard at every stadium game',g:[['⚾','Baseball'],['🥎','Catching mitt']]},
+    {e:'Loves golf',h:'Spends sunny Sundays on the green',g:[['⛳','Golf tees'],['🏌️','Putting mat']]},
+    {e:'Loves drumming',h:'Taps complex rhythms on every desk',g:[['🥁','Drumsticks'],['🪘','Hand drum']]},
+    {e:'Loves archery',h:'Steady hands and sharp eyes on the range',g:[['🏹','Quiver'],['🎯','Target board']]},
+    {e:'Loves science',h:'Always testing how things work up close',g:[['🔬','Microscope'],['🧪','Lab kit']]},
+    {e:'Loves sewing',h:'Mends and alters every jacket to fit just right',g:[['🧵','Thread kit'],['🧷','Pin cushion']]},
+    {e:'Loves magic tricks',h:'Can pull a coin from behind anyone’s ear',g:[['🎩','Magician hat'],['🪄','Magic wand']]}
   ];
-  const NAMES=['Ava','Leo','Mia','Kai','Zoe','Sam','Noor','Raj','Ivy','Ben'];
+  const NAMES=['Ava','Leo','Mia','Kai','Zoe','Sam','Noor','Raj','Ivy','Ben','Omar','Hana','Toby','Priya','Eli','Yuki','Mateo','Lina','Dante','Kira','Soren','Maya','Tariq','Chloe'];
   /* friends per round, rounds, decoy gifts, subtle clues */
   const CFG=byDiff([{f:2,r:3,x:0,h:0},{f:3,r:3,x:0,h:0},{f:3,r:3,x:1,h:1},{f:4,r:3,x:1,h:1},{f:4,r:3,x:2,h:1}]);
   const rounds=Array.from({length:CFG.r},()=>{ const L=shuffle(LIKES).slice(0,CFG.f+CFG.x), names=shuffle(NAMES);

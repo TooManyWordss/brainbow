@@ -77,8 +77,18 @@ const PERK_ICONS={
   gold:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 4h10l5 8-5 8H7l-5-8z"/><path d="M10 12h4M12 10v4" stroke-linecap="round"/></svg>',
   ring:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" stroke-dasharray="2 2.4"/></svg>'
 };
+function planPriceText(k){
+  return (typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&typeof NATIVE.billing.getPlanPrice==='function'&&NATIVE.billing.getPlanPrice(k))||(PLANS[k]&&PLANS[k].price)||'';
+}
+function packPriceText(p){
+  return (typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&typeof NATIVE.billing.getPackPrice==='function'&&NATIVE.billing.getPackPrice(p.gold))||p.price;
+}
+function shopPacksHTML(){
+  return '<div class="packs">'+GOLD_PACKS.map(p=>'<button class="pack" data-act="demopack" data-k="'+p.gold+'"><span><span class="amt num"><span class="coinic"></span>'+p.gold.toLocaleString()+'</span>'+
+    (p.tag?'<span class="tag">'+p.tag+'</span>':'')+'</span><span class="cost num">'+esc(packPriceText(p))+'</span></button>').join('')+'</div>';
+}
 function openPaywall(){
-  const p=PLANS[payPlan];
+  const p=PLANS[payPlan], hasStore=!!(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore);
   openSheet('<div class="stripe"></div>'+
     '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:var(--s3)" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<p class="muted" style="margin:var(--s1) 0 0">For players who want the whole spectrum.</p>'+
@@ -90,17 +100,30 @@ function openPaywall(){
     '<div class="seg" role="radiogroup" aria-label="Billing">'+
       Object.keys(PLANS).map(k=>'<button role="radio" aria-checked="'+(k===payPlan)+'" class="'+(k===payPlan?'on':'')+'" data-act="plan" data-k="'+k+'">'+PLANS[k].label+(PLANS[k].note?' <span class="off">'+PLANS[k].note+'</span>':'')+'</button>').join('')+
     '</div>'+
-    '<div class="priceline"><b class="num">'+p.price+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
+    '<div class="priceline"><b class="num">'+esc(planPriceText(payPlan))+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
     '<button class="btn primary block lg" data-act="startprem">Join Brainbow Plus</button>'+
     '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="closesheet">Maybe later</button>'+
-    '<p class="shnote">Demo membership. No payment is collected and nothing is charged.</p>',{label:'Brainbow Plus'});
+    '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="restorepurchases">Restore purchases</button>'+
+    '<p class="shnote">'+(hasStore?'Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period.':'Demo membership. No payment is collected and nothing is charged.')+'</p>',{label:'Brainbow Plus'});
 }
 /* o: openSheet options, e.g. {onClose} so a puzzle can keep its clock stopped while the shop is open */
 function openGold(o){
-  openSheet(sheetHead('Get gold')+packsHTML()+
-  '<p class="shnote" style="text-align:left">Demo shop. Tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.</p>'+
-  (S.premium?'':'<button class="btn block" style="margin-top:var(--s4)" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>'),o);
+  const hasStore=!!(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore);
+  openSheet(sheetHead('Get gold')+shopPacksHTML()+
+  '<p class="shnote" style="text-align:left">'+(hasStore?'Purchases are billed to your app store account. The usual way to earn gold is solving the daily puzzles.':'Demo shop. Tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.')+'</p>'+
+  (S.premium?'':'<button class="btn block" style="margin-top:var(--s4)" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>')+
+  '<button class="btn ghost block" style="margin-top:var(--s2)" data-act="restorepurchases">Restore purchases</button>',o);
 }
+onAct({
+  restorepurchases:(_,el)=>{
+    if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&typeof NATIVE.billing.restorePurchases==='function'){
+      if(el) el.disabled=true;
+      Promise.resolve(NATIVE.billing.restorePurchases()).finally(()=>{ if(el&&el.isConnected) el.disabled=false; });
+      return;
+    }
+    toast(S.premium?'Brainbow Plus is already active on this device':'No previous purchases found on this device');
+  }
+});
 /* quiz */
 let qi=0, qa=null;
 function openQuiz(){ qi=0; qa={}; drawQuiz(); }
@@ -110,7 +133,9 @@ function drawQuiz(){
     const out={}; IORDER.forEach(k=>out[k]=0);
     QS.forEach((q,i)=>{ out[q[0]] += (qa[i]||3); });
     IORDER.forEach(k=>{ out[k]=Math.round((out[k]/10)*100); });
-    S.selfEval=out; S.updated=Date.now(); save(); closeSheet(); setView('mind'); toast('Self-evaluation saved'); return;
+    S.selfEval=out; S.updated=Date.now(); save();
+    if(typeof queueSyncEvent==='function') queueSyncEvent('self_eval',{scores:out});
+    closeSheet(); setView('mind'); toast('Self-evaluation saved'); return;
   }
   const q=QS[qi];
   openSheet(sheetHead('Self-evaluation')+

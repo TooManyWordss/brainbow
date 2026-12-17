@@ -17,13 +17,25 @@ onAct({
   paywall:()=>{ closeSheet(); openPaywall(); },
   closesheet:()=>closeSheet(),
   plan:d=>{ payPlan=d.k; openPaywall(); },
-  startprem:()=>{ S.premium=true; S.premiumPlan=payPlan; S.updated=Date.now(); save(); syncUp(); closeSheet(); toast('Brainbow Plus is on (demo — nothing charged)'); renderView(); renderHeader(); },
+  startprem:()=>{
+    if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore){
+      NATIVE.billing.purchasePlus(payPlan); return;
+    }
+    S.premium=true; S.premiumPlan=payPlan; S.updated=Date.now(); save(); syncUp(); closeSheet(); toast('Brainbow Plus is on (demo — nothing charged)'); renderView(); renderHeader();
+  },
   cancelprem:()=>{ S.premium=false; const stripped=avStripLocked(); avEdit=false; avDraft=Object.assign({},S.avatar); S.updated=Date.now(); save(); syncUp();
     toast(stripped?'Brainbow Plus ended · Plus-only avatar items were taken off':'Brainbow Plus ended'); renderView(); },
-  demopack:d=>{ S.coins+=Number(d.k); S.updated=Date.now(); save(); syncUp(); renderHeader(); toast('+'+d.k+' gold added (demo purchase)'); if(cur==='profile')renderView(); },
+  demopack:d=>{
+    if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore){
+      NATIVE.billing.purchasePack(Number(d.k)); return;
+    }
+    S.coins+=Number(d.k); S.updated=Date.now(); save(); syncUp(); renderHeader(); toast('+'+d.k+' gold added (demo purchase)'); if(cur==='profile')renderView();
+  },
   quiz:()=>openQuiz(),
   qans:d=>{ qa[qi]=Number(d.k); qi++; drawQuiz(); },
-  flag:d=>{ S.flag=d.k; S.updated=Date.now(); save(); syncUp(); renderView(); },
+  flag:d=>{ S.flag=d.k; S.updated=Date.now(); save(); syncUp();
+    if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{countryFlag:d.k});
+    renderView(); },
   avedit:()=>{ avEdit=true; avCam='full'; sfx('tap'); renderView(); },
   avclose:()=>avCloseStudio(),
   avmode:d=>setAvMode(d.k),

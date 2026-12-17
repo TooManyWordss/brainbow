@@ -11,14 +11,23 @@ function applyTheme(){
   $$('meta[name="theme-color"]').forEach(m=>{
     const dark=/dark/.test(m.media||'');
     m.content=(t==='system'||!bg)?THEME_BAR[dark?'dark':'light']:bg; });
+  const isDark=t==='dark'||(t!=='light'&&!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));
+  if(typeof NATIVE!=='undefined'&&NATIVE&&typeof NATIVE.setStatusBarTheme==='function') NATIVE.setStatusBarTheme(isDark);
 }
 applyTheme();
+if(window.matchMedia){
+  const _themeMq=matchMedia('(prefers-color-scheme: dark)');
+  const _onThemeMq=()=>{ if(S&&S.prefs&&S.prefs.theme==='system') applyTheme(); };
+  if(_themeMq.addEventListener) _themeMq.addEventListener('change',_onThemeMq);
+  else if(_themeMq.addListener) _themeMq.addListener(_onThemeMq);
+}
 
 /* a short buzz to match each sound; phones without vibration (iOS Safari) simply skip it */
 const HAPTICS={tap:8,good:[12,40,12],bad:30,win:[15,50,15,50,30]};
-const canVibrate=()=>typeof navigator.vibrate==='function';
+const canVibrate=()=>(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative)||typeof navigator.vibrate==='function';
 function haptic(kind){
   if(!S.prefs.haptics||!canVibrate()||!HAPTICS[kind]) return;
+  if(typeof NATIVE!=='undefined'&&NATIVE&&typeof NATIVE.haptic==='function'){ NATIVE.haptic(kind); return; }
   try{ navigator.vibrate(HAPTICS[kind]); }catch(e){}
 }
 
