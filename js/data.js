@@ -10,40 +10,43 @@ const INTEL = {
   naturalistic:{n:'Naturalistic',s:'Nature smart',c:'var(--w7)'},
   kinaesthetic:{n:'Kinaesthetic',s:'Body smart',c:'var(--w8)'}
 };
-/* five difficulty levels; gold rewards scale with the level */
+/* five difficulty levels; gold rewards scale with the level, each carrying its own bright rainbow badge colour */
 const DIFFS = [
-  {n:'Easy',      c:'var(--w6)', gold:1},
-  {n:'Medium',    c:'var(--w8)', gold:1.5},
-  {n:'Hard',      c:'var(--w3)', gold:2},
-  {n:'Super Hard',c:'var(--w1)', gold:3},
-  {n:'Omega',     c:'var(--w4)', gold:4}
+  {n:'Easy',      c:'#268634', gold:1},
+  {n:'Medium',    c:'#0A79A8', gold:1.5},
+  {n:'Hard',      c:'#BD5A00', gold:2},
+  {n:'Super Hard',c:'#D93B30', gold:3},
+  {n:'Omega',     c:'#6F45DC', gold:4}
 ];
 const IORDER = ['linguistic','logical','interpersonal','intrapersonal','musical','spatial','naturalistic','kinaesthetic'];
-/* each puzzle has its own tile color; it also fills the screen while you play it */
+/* the same eight in rainbow spectrum order (red → violet): the header arc, wheel and day's rainbow use it */
+const SPECTRUM = ['linguistic','interpersonal','naturalistic','spatial','kinaesthetic','logical','intrapersonal','musical'];
+/* each puzzle has its own vivid, joyful rainbow tile colour (calibrated ≥4.5:1 under white type).
+   Every tile bursts with its full colour in the lobby AND fills the screen while you play it. */
 const GAMES = [
-  {id:'ripple', c:'#E8590C', name:'Word Ripple', tag:'Word ladder', intel:'linguistic', wide:true},
-  {id:'link', c:'#2F9E44',   name:'Link Logic',  tag:'Find the link', intel:'naturalistic', w:{linguistic:.4}},
-  {id:'tumble', c:'#1C7ED6', name:'Target Tumble', tag:'Number fusion', intel:'logical'},
-  {id:'forge', c:'#7048E8',  name:'Shape Forge', tag:'Fit the pieces', intel:'spatial'},
-  {id:'path', c:'#0C8599',   name:'Path & Paradox', tag:'Connect pairs', intel:'spatial', w:{logical:.3}},
-  {id:'locks', c:'#8C5A2B',  name:'Number Locks', tag:'Deduction', intel:'logical', w:{intrapersonal:.2}},
-  {id:'echo', c:'#C2255C',   name:'Echo Beat', tag:'Repeat the rhythm', intel:'musical', w:{kinaesthetic:.2}},
-  {id:'mood', c:'#C98200',   name:'Mood Match', tag:'Read the room', intel:'interpersonal', w:{intrapersonal:.3}},
-  {id:'trail', c:'#E03131',  name:'Tap Trail', tag:'Speed & order', intel:'kinaesthetic', w:{spatial:.2}},
-  {id:'anagram', c:'#9C36B5', name:'Letter Swap', tag:'Unscramble words', intel:'linguistic'},
-  {id:'pairs', c:'#4263EB',  name:'Word Pairs', tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
-  {id:'sequence', c:'#1864AB', name:'Number Run', tag:'What comes next', intel:'logical'},
-  {id:'kind', c:'#F06595',   name:'Kind Words', tag:'Say the right thing', intel:'interpersonal', w:{intrapersonal:.3,linguistic:.2}},
-  {id:'gift', c:'#A61E4D',   name:'Gift Guess', tag:'Know your friends', intel:'interpersonal', w:{logical:.3}},
-  {id:'sure', c:'#5F3DC4',   name:'Sure Thing', tag:'Know what you know', intel:'intrapersonal', w:{logical:.3}},
-  {id:'breath', c:'#1098AD', name:'Steady Breath', tag:'Calm your rhythm', intel:'intrapersonal', w:{kinaesthetic:.2}},
-  {id:'holdback', c:'#C92A2A', name:'Hold Back', tag:'Stop and think', intel:'intrapersonal', w:{kinaesthetic:.3}},
-  {id:'pitch', c:'#D6336C',  name:'Pitch Climb', tag:'Higher or lower', intel:'musical'},
-  {id:'beat', c:'#0CA678',   name:'Beat Keeper', tag:'Keep the tempo', intel:'musical', w:{kinaesthetic:.3}},
-  {id:'rotate', c:'#6741D9', name:'Turn It', tag:'Spot the rotation', intel:'spatial'},
-  {id:'odd', c:'#5C940D',    name:'Odd One Out', tag:'Nature sorting', intel:'naturalistic', w:{logical:.2}},
-  {id:'sort', c:'#2B8A3E',   name:'Sort It', tag:'Group by kind', intel:'naturalistic'},
-  {id:'catch', c:'#F76707',  name:'Quick Catch', tag:'Fast reflexes', intel:'kinaesthetic', w:{spatial:.2}}
+  {id:'ripple',   c:'#D44406', name:'Word Ripple',    tag:'Word ladder',      intel:'linguistic', wide:true},
+  {id:'link',     c:'#1E8637', name:'Link Logic',     tag:'Find the link',    intel:'naturalistic', w:{linguistic:.4}},
+  {id:'tumble',   c:'#1A73D8', name:'Target Tumble',  tag:'Number fusion',    intel:'logical'},
+  {id:'forge',    c:'#6D42E0', name:'Shape Forge',    tag:'Fit the pieces',   intel:'spatial'},
+  {id:'path',     c:'#0B7E91', name:'Path & Paradox', tag:'Connect pairs',    intel:'spatial', w:{logical:.3}},
+  {id:'locks',    c:'#C24F0E', name:'Number Locks',   tag:'Deduction',        intel:'logical', w:{intrapersonal:.2}},
+  {id:'echo',     c:'#C4245C', name:'Echo Beat',      tag:'Repeat the rhythm',intel:'musical', w:{kinaesthetic:.2}},
+  {id:'mood',     c:'#AB6400', name:'Mood Match',     tag:'Read the room',    intel:'interpersonal', w:{intrapersonal:.3}},
+  {id:'trail',    c:'#D92D2D', name:'Tap Trail',      tag:'Speed & order',    intel:'kinaesthetic', w:{spatial:.2}},
+  {id:'anagram',  c:'#9B30B8', name:'Letter Swap',    tag:'Unscramble words', intel:'linguistic'},
+  {id:'pairs',    c:'#3653D9', name:'Word Pairs',     tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
+  {id:'sequence', c:'#1764B8', name:'Number Run',     tag:'What comes next',  intel:'logical'},
+  {id:'kind',     c:'#D12E68', name:'Kind Words',     tag:'Say the right thing',intel:'interpersonal', w:{intrapersonal:.3,linguistic:.2}},
+  {id:'gift',     c:'#A435C2', name:'Gift Guess',     tag:'Know your friends',intel:'interpersonal', w:{logical:.3}},
+  {id:'sure',     c:'#5B37C4', name:'Sure Thing',     tag:'Know what you know',intel:'intrapersonal', w:{logical:.3}},
+  {id:'breath',   c:'#0B8278', name:'Steady Breath',  tag:'Calm your rhythm', intel:'intrapersonal', w:{kinaesthetic:.2}},
+  {id:'holdback', c:'#C42525', name:'Hold Back',      tag:'Stop and think',   intel:'intrapersonal', w:{kinaesthetic:.3}},
+  {id:'pitch',    c:'#CC2F66', name:'Pitch Climb',    tag:'Higher or lower',  intel:'musical'},
+  {id:'beat',     c:'#09855F', name:'Beat Keeper',    tag:'Keep the tempo',   intel:'musical', w:{kinaesthetic:.3}},
+  {id:'rotate',   c:'#623CD4', name:'Turn It',        tag:'Spot the rotation',intel:'spatial'},
+  {id:'odd',      c:'#4E830B', name:'Odd One Out',    tag:'Nature sorting',   intel:'naturalistic', w:{logical:.2}},
+  {id:'sort',     c:'#237D36', name:'Sort It',        tag:'Group by kind',    intel:'naturalistic'},
+  {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}}
 ];
 const ABGS = ['#D2CBEF','#F4D2B6','#C1E0CE','#B9D5EE','#F1C9D2','#EAE0B5','#C1E6E2','#DDDAD2'];
 /* ---------- 3D avatar options (v3 full-body stylized chibi) ----------

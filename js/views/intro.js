@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- "Introducing Brainbow": a scroll story ----------
    Plays once on first launch (main.js) and again from any data-act="intro" button (header, Profile).
-   The idea: the logo's 8 coloured dots are the rainbow of the 8 intelligences.
+   The idea: the logo's 8 coloured dots are the prism of the 8 intelligences, always in SPECTRUM order (red → violet).
      1 hero   the wordmark rises and the dots drop in; scrolling fans them into a rainbow arc
      2 wheel  the arc swirls shut into the intelligence wheel, then each intelligence lights up in turn
      3 games  a puzzle for each: the real logos wave in, grouped by intelligence; five difficulty levels
@@ -18,25 +18,25 @@ const BI_DESC={linguistic:'Words, meaning and wordplay.',logical:'Patterns, numb
 const BI_SAMPLE=[86,72,90,68,80,88,74,82];
 const BI_SCORE=Math.round(70+BI_SAMPLE.reduce((a,b)=>a+b,0)/8*.6);
 const BI_STREAK=7;
-/* the 4×2 logo grid the dots start in, in px around the wheel's centre (just under the wordmark) */
-const BI_PITCH=24, BI_DROP=8;
+/* the row of 8 the dots start in (the header prism, made big), in px around the wheel's centre, just under the wordmark */
+const BI_PITCH=22, BI_DROP=8;
 const BI_SUN='<svg class="bi-sun" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/><path d="M8 .8v2.2M8 13v2.2M.8 8H3M13 8h2.2M2.9 2.9l1.6 1.6M11.5 11.5l1.6 1.6M2.9 13.1l1.6-1.6M11.5 4.5l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 let bi=null; /* the open intro: {el, sc (its scroller), mm, first, prev (focus to return), bodyOv, y, closing} */
 
 /* ---- markup ---- */
 const biDot=k=>'<i data-flip-id="dot-'+k+'" style="background:'+INTEL[k].c+'"></i>';
-const biDots=cls=>'<div class="bi-dots '+cls+'" aria-hidden="true">'+IORDER.map(biDot).join('')+'</div>';
+const biDots=cls=>'<div class="bi-dots '+cls+'" aria-hidden="true">'+SPECTRUM.map(biDot).join('')+'</div>';
 /* the wheel's eight sectors, drawn full size around 0,0 (so scaling them grows them from the centre) */
-const biSectors=(cls,attr)=>IORDER.map((k,i)=>'<path class="'+cls+'" d="'+sectorPath(0,0,88,-90+i*45+1.5,-90+(i+1)*45-1.5)+'" fill="'+INTEL[k].c+'"'+(attr?attr(i):'')+'/>').join('');
+const biSectors=(cls,attr)=>SPECTRUM.map((k,i)=>'<path class="'+cls+'" d="'+sectorPath(0,0,88,-90+i*45+1.5,-90+(i+1)*45-1.5)+'" fill="'+INTEL[k].c+'"'+(attr?attr(i):'')+'/>').join('');
 function biHTML(){
   const word=[...'brainbow'].map(c=>'<span class="bi-ch">'+c+'</span>').join('');
-  const caps=IORDER.map(k=>{ const I=INTEL[k];
+  const caps=SPECTRUM.map(k=>{ const I=INTEL[k];
     return '<li class="bi-cap" style="--c:'+I.c+'"><span class="bi-cn"><i></i>'+I.n+'</span><span class="bi-cs">'+I.s+'</span>'+
       '<span class="bi-cd">'+BI_DESC[k]+'</span><span class="bi-cg">'+GAMES.filter(g=>g.intel===k).map(g=>esc(g.name)).join(' · ')+'</span></li>'; }).join('');
-  const groups=IORDER.map(k=>{ const I=INTEL[k];
+  const groups=SPECTRUM.map(k=>{ const I=INTEL[k];
     return '<div class="bi-grp"><div class="bi-gh" style="--c:'+I.c+'"><i></i><b>'+I.n+'</b><span>'+I.s+'</span></div><div class="bi-tiles">'+
-      GAMES.filter(g=>g.intel===k).map(g=>'<div class="lt bi-tile" style="--c:'+g.c+'">'+logoHTML(g,'sm stack')+'</div>').join('')+'</div></div>'; }).join('');
-  const steps=DIFFS.map((d,i)=>'<li class="bi-step"><span class="bi-col" style="--c:'+d.c+';height:'+(34+i*16)+'px">'+diffBars(i)+'</span>'+
+      GAMES.filter(g=>g.intel===k).map(g=>'<div class="bi-tile" style="--c:'+g.c+'">'+logoHTML(g,'sm')+'</div>').join('')+'</div></div>'; }).join('');
+  const steps=DIFFS.map((d,i)=>'<li class="bi-step"><span class="bi-col" style="--c:'+d.c+';--bd:'+(i*0.32).toFixed(2)+'s;height:'+(38+i*18)+'px">'+diffBars(i)+'</span>'+
     '<b>'+d.n+'</b><span class="bi-gx"><span class="coinic" aria-hidden="true"></span>×'+d.gold+'<span class="bi-sr"> gold</span></span></li>').join('');
   return '<div class="bi-bar"><span class="bi-prog" aria-hidden="true"><i></i></span><button class="bi-skip" data-act="introskip">Skip</button></div>'+
   '<div class="bi-scroll" tabindex="-1">'+
@@ -44,14 +44,14 @@ function biHTML(){
       '<div class="bi-hero">'+
         '<h1 class="bi-word" aria-label="brainbow"><span aria-hidden="true">'+word+'</span></h1>'+
         biDots('bi-dots-hero')+
-        '<p class="bi-tag"><b>'+GAMES.length+' daily puzzles.</b> 8 ways to be smart.</p>'+
+        '<p class="bi-tag"><b>'+GAMES.length+' daily puzzles.</b> <span>8 ways to be smart.</span></p>'+
         '<div class="bi-cue" aria-hidden="true">Scroll<i></i></div>'+
       '</div>'+
       '<p class="bi-arcline">Every colour is a different kind of smart.</p>'+
       '<div class="bi-wheelwrap">'+
         '<h2 class="bi-h2 bi-wh">Eight ways to be smart</h2>'+
         '<div class="bi-ring"><svg class="bi-wheel" viewBox="-100 -100 200 200" aria-hidden="true">'+biSectors('bi-sec')+'<circle r="15" fill="var(--bg)"/></svg>'+
-          '<div class="bi-orbit" aria-hidden="true">'+IORDER.map(k=>'<span class="bi-od">'+biDot(k)+'</span>').join('')+'</div></div>'+
+          '<div class="bi-orbit" aria-hidden="true">'+SPECTRUM.map(k=>'<span class="bi-od">'+biDot(k)+'</span>').join('')+'</div></div>'+
         '<ol class="bi-caps">'+caps+'</ol>'+
       '</div>'+
     '</div></section>'+
@@ -68,7 +68,7 @@ function biHTML(){
       '<p class="bi-lead">Every puzzle you finish feeds the sides it trains. Keep a streak going and the wheel fills in.</p>'+
       '<svg class="bi-gwheel" viewBox="-100 -100 200 200" role="img" aria-label="A sample mind wheel, filled in after some play">'+
         [22,44,66,88].map(r=>'<circle r="'+r+'" fill="none" stroke="var(--line)"/>').join('')+
-        IORDER.map((k,i)=>'<path d="'+arcPath(0,0,93,-90+i*45+2,-90+(i+1)*45-2)+'" fill="none" stroke="'+INTEL[k].c+'" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>').join('')+
+        SPECTRUM.map((k,i)=>'<path d="'+arcPath(0,0,93,-90+i*45+2,-90+(i+1)*45-2)+'" fill="none" stroke="'+INTEL[k].c+'" stroke-width="2.5" stroke-linecap="round" opacity=".5"/>').join('')+
         biSectors('bi-gsec',i=>' data-v="'+BI_SAMPLE[i]/100+'" transform="scale('+BI_SAMPLE[i]/100+')"')+
         '<circle r="14" fill="var(--card)" stroke="var(--line)"/></svg>'+
       '<div class="bi-stats">'+
@@ -80,7 +80,7 @@ function biHTML(){
     '<section class="bi-end">'+
       biDots('bi-dots-end')+
       '<h2 class="bi-h2">Ready when you are</h2>'+
-      '<p class="bi-lead">'+GAMES.length+' fresh puzzles every day, in any order. Solved ones turn grey until tomorrow.</p>'+
+      '<p class="bi-lead">'+GAMES.length+' colourful puzzles every day, in any order. Solve them to collect gleaming gold stars and light up your full rainbow.</p>'+
       '<button class="btn primary bi-go" data-act="introgo">Start today’s puzzles</button>'+
       '<p class="bi-note">Replay this intro any time from Profile.</p>'+
     '</section>'+
@@ -103,7 +103,7 @@ function biMotion(b){
      in wheel radii. The timeline tweens those numbers; render() writes the transforms, with no layout reads. */
   const ring=one('.bi-ring'); let R=ring.offsetWidth/2;
   const arcA=i=>180+i*180/7, ringA=i=>292.5+i*45;  /* a rainbow over the top → the wheel's sector middles */
-  const P=IORDER.map((k,i)=>({k:0,a:arcA(i),r:.86,x:(i%4-1.5)*BI_PITCH,y:(Math.floor(i/4)-.5)*BI_PITCH+BI_DROP}));
+  const P=SPECTRUM.map((k,i)=>({k:0,a:arcA(i),r:.86,x:(i-3.5)*BI_PITCH,y:BI_DROP}));
   const setX=holders.map(h=>gsap.quickSetter(h,'x','px')), setY=holders.map(h=>gsap.quickSetter(h,'y','px'));
   const render=()=>P.forEach((p,i)=>{ const t=p.a*RAD; setX[i](p.x+(Math.cos(t)*p.r*R-p.x)*p.k); setY[i](p.y+(Math.sin(t)*p.r*R-p.y)*p.k); });
   render();
@@ -136,7 +136,7 @@ function biMotion(b){
     .to(secs,{opacity:1,scale:1},'out').to(dots,{scale:.62},'out').to(caps[caps.length-1],{autoAlpha:0,y:-12,duration:.3},'out')
     .to({},{duration:.4});
   /* snap to the resting beats: the hero, the rainbow, then each intelligence. No inertia, so a flick moves one beat. */
-  const stops=['arc'].concat(IORDER.map((k,i)=>'k'+i)).map(l=>tl.labels[l]/tl.duration());
+  const stops=['arc'].concat(SPECTRUM.map((k,i)=>'k'+i)).map(l=>tl.labels[l]/tl.duration());
   ScrollTrigger.create({animation:tl,trigger:one('.bi-a'),scroller:sc,start:'top top',end:'bottom bottom',scrub:.6,
     snap:{snapTo:[0].concat(stops,1),duration:{min:.2,max:.6},delay:.1,inertia:false,ease:'power1.inOut'},
     onRefresh:()=>{ R=ring.offsetWidth/2; render(); }});

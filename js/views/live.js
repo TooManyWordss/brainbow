@@ -3,10 +3,10 @@
 function myRank(rows){ if(!UID||!rows) return -1; return rows.findIndex(r=>r.id===UID); }
 function lbRowHTML(r,i){
   const me = UID && r.id===UID;
-  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i+1)+'</span>'+avatarHTML(r.avatar,'sm',r.premium)+
-    '<span class="lbname">'+esc(r.name||'Player')+' <span style="font-weight:400">'+esc(r.flag||'')+'</span>'+(me?' <span class="muted small">(you)</span>':'')+'</span>'+
-    '<span style="margin-left:auto" class="num"><b>'+(r.points||0)+'</b> <span class="muted small">pts</span></span>'+
-    '<span class="chip num" title="Mind score">'+(r.iq||100)+'</span></div>';
+  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i+1)+'</span>'+avatarHTML(r.avatar,'',r.premium)+
+    '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span style="font-weight:400">'+esc(r.flag||'')+'</span>'+(me?' <span class="muted small" style="font-weight:500">(you)</span>':'')+'</span>'+
+    '<span class="lbsub num">Mind '+(r.iq||100)+'</span></span>'+
+    '<span class="lbpts num"><b>'+(r.points||0)+'</b> <span class="muted small">pts</span></span></div>';
 }
 /* "Live" only while the leaderboard listener is connected and showing fresh data */
 function lbChip(){
@@ -15,31 +15,46 @@ function lbChip(){
   return '<span class="chip" data-lb="'+st[0].toLowerCase()+'"><span class="idot" style="background:'+st[1]+'"></span>'+st[0]+'</span>';
 }
 function meRow(){ return {id:UID,name:S.name,flag:S.flag,avatar:S.avatar,points:S.points,iq:S.iq,premium:S.premium}; }
+/* offline, empty or failed: the player's own avatar and numbers, one sentence of what is happening, one next action */
+function lbStateCard(rank,title,sentence){
+  return '<div class="card statecard" role="status">'+avatarHTML(S.avatar,'big',S.premium)+
+    '<div class="sname">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
+    '<div class="srank">'+rank+'</div>'+
+    '<div class="sstats"><div class="sstat"><b class="num">'+S.points+'</b><span>Points</span></div><div class="sstat"><b class="num">'+S.iq+'</b><span>Mind score</span></div></div>'+
+    '<p><b>'+title+'</b>'+sentence+'</p>'+
+    '<button class="btn primary" data-act="nav" data-v="daily">Play today’s puzzles</button></div>';
+}
+/* loading: three shimmering rows in the shape of the real ones */
+function lbSkeleton(msg){
+  const row=w=>'<div class="skelrow"><span class="sk c"></span><span style="flex:1;display:grid;gap:6px"><span class="sk" style="width:'+w+'%"></span><span class="sk" style="width:34%;height:10px"></span></span><span class="sk" style="width:44px"></span></div>';
+  return '<div class="card lbcard" role="status" aria-label="'+esc(msg)+'" aria-busy="true">'+row(52)+row(64)+row(44)+'</div><p class="lbnote">'+esc(msg)+'</p>';
+}
 function vLive(){
   let body='';
-  if(!dbTried){ body='<div class="card muted">Connecting to the leaderboard…</div>'; }
+  if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
-    body='<div class="card"><b>Playing offline.</b><div class="muted small" style="margin-top:4px">Progress is saved on this device and joins the worldwide board when you’re connected.</div></div>'+
-      '<div class="card" style="margin-top:12px">'+lbRowHTML(meRow(),0)+'</div>';
+    body=lbStateCard('Local #1 · On this device','Playing offline.','Your progress is saved on this device and joins the worldwide board when you are connected.');
   } else if(lbErr==='slow' && !lbLoaded){
-    body='<div class="card muted">The leaderboard can’t be reached yet — still trying…</div>';
+    body=lbSkeleton('Still trying to reach the leaderboard');
   } else if(lbErr && !lbRows){
-    body='<div class="card muted">The leaderboard is unavailable right now. Your scores are safe and will count once the connection returns.</div>';
+    body=lbStateCard('Local #1 · Not on the board yet','The leaderboard is unavailable right now.','Your scores are safe and will count once the connection returns.');
   } else if(!lbRows){
-    body='<div class="card muted">Loading the leaderboard…</div>';
+    body=lbSkeleton('Loading the leaderboard');
   } else if(lbRows.length===0){
-    body='<div class="card"><b>No one on the board yet.</b><div class="muted small" style="margin-top:4px">Solve any puzzle today and yours will be the first name here.</div></div>';
+    body=lbStateCard('You could be #1','No one is on the board yet.','Solve any puzzle today and yours will be the first name here.');
   } else {
     const rows=lbRows; const top=rows.slice(0,3); const rest=rows.slice(3);
-    const podOrder=[1,0,2].filter(i=>top[i]);
+    const podOrder=[1,0,2].filter(i=>top[i]), cls=['first','second','third'];
+    const goldStar='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4c.4 0 .8.2 1 .6l2.5 5.1 5.6.8c.9.1 1.2 1.2.6 1.8l-4.1 3.9 1 5.6c.2.9-.8 1.5-1.5 1.1L12 18.6l-5.1 2.7c-.8.4-1.7-.2-1.5-1.1l1-5.6-4.1-3.9c-.6-.6-.3-1.7.6-1.8l5.6-.8L11 3c.2-.4.6-.6 1-.6z"/></svg>';
     body = '<div class="podium">'+podOrder.map(i=>{
-      const r=top[i]; return '<div class="pod'+(i===0?' first':'')+'"'+(UID&&r.id===UID?' data-me':'')+'><div class="place">'+(i+1)+(i===0?'st':i===1?'nd':'rd')+'</div>'+avatarHTML(r.avatar,'',r.premium)+'<div class="lbname small" style="margin-top:6px">'+esc(r.name||'Player')+'</div><div class="num small"><b>'+(r.points||0)+'</b> pts '+esc(r.flag||'')+'</div></div>';
+      const r=top[i]; return '<div class="pod '+cls[i]+'"'+(UID&&r.id===UID?' data-me':'')+'><div class="place num">'+(i===0?goldStar:'')+(i+1)+'</div>'+avatarHTML(r.avatar,'',r.premium)+
+        '<div class="lbname">'+esc(r.name||'Player')+' '+esc(r.flag||'')+'</div><div class="pts num"><b>'+(r.points||0)+'</b> pts</div></div>';
     }).join('')+'</div>'+
-    '<div class="card" style="padding:8px 12px">'+rest.map((r,i)=>lbRowHTML(r,i+3)).join('')+(rest.length? '':'<div class="muted small" style="padding:8px 2px">More players will appear here as they join.</div>')+'</div>';
+    '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
     const mr=myRank(rows);
-    if(mr<0) body = '<div class="card" style="margin-bottom:12px">'+lbRowHTML(meRow(), rows.length)+'<div class="muted small" style="padding:0 4px 4px">Solve a puzzle to claim your spot.</div></div>'+body;
+    if(mr<0) body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), rows.length)+'<div class="lbmore" style="padding-top:var(--s1)">Solve a puzzle to claim your spot.</div></div>'+body;
   }
-  const note = syncBlocked?'<p class="muted small" style="text-align:center;margin-top:12px">You’re viewing as a guest — your scores stay on this device.</p>':
-    (lbLive?'<p class="muted small" style="text-align:center;margin-top:12px">Updates as players around the world solve puzzles.</p>':'');
-  return '<div class="todaybar"><div><div class="eyebrow">Worldwide · all-time points</div><div class="vtitle">Leaderboard</div></div>'+lbChip()+'</div>'+body+note;
+  const note = syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
+    (lbLive?'<p class="lbnote">Updates as players around the world solve puzzles.</p>':'');
+  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+body+note;
 }

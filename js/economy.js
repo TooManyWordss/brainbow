@@ -31,7 +31,7 @@ function avPreset(id){
 function avBuy(){
   const L=avLocked(), cost=L.reduce((a,f)=>a+avPrice(f,avDraft[f]),0);
   if(!L.length) return;
-  if(S.coins<cost){ toast('You need '+cost+' gold — solve puzzles to earn more'); openGold(); return; }
+  if(S.coins<cost){ toast('You need '+cost+' gold. Solve puzzles to earn more.'); openGold(); return; }
   S.coins-=cost; L.forEach(f=>{ S.owned.i.push(f+':'+avDraft[f]); S.avatar[f]=avDraft[f]; });
   S.updated=Date.now(); save(); syncUp(); renderHeader(); sfx('good'); toast('Unlocked for '+cost+' gold');
   if(AV3D.viewer && AV3D.viewer.pulse) AV3D.viewer.pulse(true);

@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- state ---------- */
-const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:100,
+const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:70,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
   today:{d:'',ids:[]},days:{},time:{},xp:{},selfEval:null,updated:0,diff:1,hist:{},
   /* device-only settings (never synced): theme, sound/haptics, intro seen, avatarMode ('bust'|'head'|'full') */
@@ -83,5 +83,5 @@ avStripLocked();
 if(!Object.keys(S.xp).length && Object.keys(S.best).length){
   Object.keys(S.best).forEach(id=>{ const g=GAMES.find(x=>x.id===id); if(!g) return; const w=gameIntels(g);
     Object.keys(w).forEach(k=>{ S.xp[k]=(S.xp[k]||0)+xpGain(S.best[id],1,w[k]); }); });
-  recomputeIQ();
 }
+recomputeIQ(); /* the score always follows xp, so a first solve can never lower it */
