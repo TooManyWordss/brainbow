@@ -1,22 +1,152 @@
 'use strict';
 /* ---------- cloud sync ----------
-   Offline-first: the device copy (localStorage) is the truth while playing; the cloud keeps two docs per player.
-   - players/{uid}: the small public leaderboard row (playerDoc), read by everyone, so it stays light.
-   - data/users/{uid}/progress: the full private progress (saveDoc), so a second device gets everything back.
-   On connect both are MERGED into this device (bests, days, xp… never go down), then written back.
-   Every backend call goes through CLOUD below: moving to another database means rewriting only that object. */
+   Offline-first: the device copy (localStorage) is the truth while playing; every backend call goes through CLOUD.
+   - When window.BRAINBOW_API_URL (or localStorage 'brainbow_api_url') is configured, REST_CLOUD talks to the
+     authoritative Brainbow REST API (/v1/auth/anonymous, /v1/me/bootstrap, /v1/sync/events, /v1/leaderboard, /v1/me).
+   - Otherwise, falls back to the host runtime window.claude.use('user'|'db') (Firestore-like docs) or offline-device mode. */
 
-/* the current backend: the host page's runtime, window.claude.use('user'|'db') (Firestore-like docs) */
+function apiBase(){
+  let u=(typeof window!=='undefined'&&window.BRAINBOW_API_URL)||'';
+  if(!u){ try{ u=localStorage.getItem('brainbow_api_url')||''; }catch(e){} }
+  return String(u||'').trim().replace(/\/+$/,'');
+}
+function jwtSub(token){
+  try{
+    const parts=String(token||'').split('.');
+    if(parts.length<2) return null;
+    const b64=parts[1].replace(/-/g,'+').replace(/_/g,'/');
+    const json=JSON.parse(atob(b64+'==='.slice((b64.length+3)%4)));
+    return (json&&(json.sub||json.userId||json.user_id||json.id))?String(json.sub||json.userId||json.user_id||json.id):null;
+  }catch(e){ return null; }
+}
+function localTimezone(){
+  try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'; }catch(e){ return 'UTC'; }
+}
+
+/* REST API backend: activates whenever window.BRAINBOW_API_URL or localStorage 'brainbow_api_url' is set */
+const REST_CLOUD={
+  tokenKey:'brainbow_token',
+  uidKey:'brainbow_uid',
+  getToken(){ try{ return localStorage.getItem(this.tokenKey)||''; }catch(e){ return ''; } },
+  setToken(t){ try{ if(t) localStorage.setItem(this.tokenKey,t); else localStorage.removeItem(this.tokenKey); }catch(e){} },
+  getUid(){ try{ return localStorage.getItem(this.uidKey)||''; }catch(e){ return ''; } },
+  setUid(id){ try{ if(id) localStorage.setItem(this.uidKey,id); else localStorage.removeItem(this.uidKey); }catch(e){} },
+  async req(path,opts){
+    const base=apiBase();
+    if(!base) throw {code:'unavailable',message:'No API URL configured'};
+    const o=opts||{};
+    const headers=Object.assign({},o.headers);
+    const token=o.noAuth?'':this.getToken();
+    if(token) headers.Authorization='Bearer '+token;
+    let body=o.body;
+    if(body!==undefined&&typeof body!=='string'){ headers['Content-Type']='application/json'; body=JSON.stringify(body); }
+    const res=await fetch(base+path,{method:o.method||'GET',headers,body});
+    let data=null;
+    const ct=(res.headers&&res.headers.get('content-type'))||'';
+    if(res.status!==204&&ct.indexOf('application/json')>=0){ try{ data=await res.json(); }catch(e){} }
+    if(!res.ok){
+      const code=res.status===401?'unauthenticated':res.status===403?'permission-denied':res.status===400?'invalid-argument':'http-'+res.status;
+      throw {code,status:res.status,message:(data&&(data.error||data.message))||res.statusText||'Request failed'};
+    }
+    return data||{};
+  },
+  async init(){
+    if(!apiBase()) return null;
+    let token=this.getToken(), uid=this.getUid();
+    if(!token){
+      if(navigator.onLine===false) return null;
+      const res=await inTime(this.req('/v1/auth/anonymous',{
+        method:'POST',noAuth:true,
+        body:{timezone:localTimezone(),displayName:(S&&S.name)||'Player',countryFlag:(S&&S.flag)||'🌐'}
+      }));
+      token=res.token||res.accessToken||res.jwt||'';
+      uid=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
+      if(!token||!uid) return null;
+      this.setToken(token); this.setUid(String(uid));
+    } else if(!uid){
+      uid=jwtSub(token)||'';
+      if(!uid&&navigator.onLine!==false){
+        try{
+          const b=await inTime(this.req('/v1/me/bootstrap'));
+          uid=b.userId||b.user_id||(b.user&&b.user.id)||(b.profile&&b.profile.user_id)||'';
+        }catch(e){}
+      }
+      if(uid) this.setUid(String(uid));
+    }
+    if(!uid) return null;
+    return {db:this,id:String(uid)};
+  },
+  pull(){ return this.req('/v1/me/bootstrap'); },
+  flush(events){
+    const flat=(events||[]).map(ev=>Object.assign({},ev.payload||{},{
+      id:ev.idempotencyKey,
+      idempotencyKey:ev.idempotencyKey,
+      type:ev.type,
+      occurredAt:ev.occurredAt
+    }));
+    return this.req('/v1/sync/events',{method:'POST',body:{events:flat}});
+  },
+  watchTop(n,onRows,onErr){
+    let stopped=false, timer=null;
+    const limit=Math.max(1,Math.min(100,Number(n)||100));
+    const normRow=r=>({
+      id:String(r.user_id||r.userId||r.id||''),
+      name:r.display_name||r.displayName||r.name||'Player',
+      flag:r.country_flag||r.countryFlag||r.flag||'🌐',
+      avatar:r.avatar_json||r.avatar?migrateAvatar(r.avatar_json||r.avatar):AV_DEFAULT(),
+      points:Number(r.total_points!=null?r.total_points:(r.points||0)),
+      iq:Number(r.mind_score!=null?r.mind_score:(r.iq||70)),
+      premium:!!(r.is_plus!=null?r.is_plus:(r.isPlus!=null?r.isPlus:r.premium)),
+      rank:r.rank!=null?Number(r.rank):undefined
+    });
+    const fetchOnce=async()=>{
+      if(stopped||document.hidden||navigator.onLine===false) return;
+      try{
+        const res=await inTime(this.req('/v1/leaderboard?scope=global&limit='+limit));
+        if(stopped) return;
+        const list=Array.isArray(res)?res:(res.rows||res.entries||res.leaderboard||[]);
+        if(res&&res.me&&typeof res.me==='object'){
+          lbMe=Object.assign(normRow(res.me),{rank:Number(res.me.rank||0)});
+        } else {
+          lbMe=null;
+        }
+        onRows(list.map(normRow),true);
+      }catch(e){
+        if(!stopped) onErr(String((e&&e.code)||'error'));
+      }
+    };
+    const startTimer=()=>{ if(stopped||timer) return; timer=setInterval(fetchOnce,30000); };
+    const stopTimer=()=>{ if(timer){ clearInterval(timer); timer=null; } };
+    const onVis=()=>{ if(stopped) return; if(document.hidden) stopTimer(); else { fetchOnce(); startTimer(); } };
+    document.addEventListener('visibilitychange',onVis);
+    if(!document.hidden){ fetchOnce(); startTimer(); }
+    return ()=>{ stopped=true; stopTimer(); document.removeEventListener('visibilitychange',onVis); };
+  },
+  async remove(){
+    try{ if(this.getToken()) await inTime(this.req('/v1/me',{method:'DELETE'}),8000); }catch(e){}
+    this.setToken(''); this.setUid('');
+    try{ localStorage.removeItem('brainbow'); }catch(e){}
+  }
+};
+
+/* Unified cloud adapter: prefers REST_CLOUD when API URL is configured, else falls back to window.claude.use(...) */
 const CLOUD={
   db:null,
+  mode:null,
+  rest:REST_CLOUD,
   /* resolves {db,id} when this viewer has a cloud and a player id, else null */
   async init(){
+    if(apiBase()){
+      const r=await REST_CLOUD.init();
+      if(r){ this.db=REST_CLOUD; this.mode='rest'; return r; }
+      return null;
+    }
     if(!(window.claude&&window.claude.use)) return null;
     const [u,db]=await Promise.all([window.claude.use('user'),window.claude.use('db')]);
     if(!u||!db) return null;
     let id=null; try{ id=await u.id(); }catch(e){}
     if(!id) return null;
-    this.db=db; return {db,id};
+    this.db=db; this.mode='claude'; return {db,id};
   },
   /* reads give {exists, data, cached}; cached means "maybe stale", so a missing doc then proves nothing */
   async read(path){ const s=await this.db.doc(path).get();
@@ -27,29 +157,190 @@ const CLOUD={
   setSave(id,doc){ return this.db.doc('data/users/'+id+'/progress').set(doc); },
   /* top n players by points; onRows(rows, live) — live is false while showing a cached copy. Returns stop(). */
   watchTop(n,onRows,onErr){
+    if(this.mode==='rest') return REST_CLOUD.watchTop(n,onRows,onErr);
     return this.db.collection('players').orderBy('points','desc').limit(n).onSnapshot(s=>{
       onRows(s.docs.filter(d=>d.exists).map(d=>Object.assign({},d.data()||{},{id:d.id})), !(s.metadata&&s.metadata.fromCache));
     }, e=>onErr(String((e&&e.code)||'error')));
   },
-  remove(id){ return Promise.all(['players/'+id,'data/users/'+id+'/progress'].map(p=>this.db.doc(p).delete().catch(()=>{}))); }
+  remove(id){
+    if(this.mode==='rest') return REST_CLOUD.remove();
+    return Promise.all(['players/'+id,'data/users/'+id+'/progress'].map(p=>this.db.doc(p).delete().catch(()=>{})));
+  }
 };
 
 /* globals other views read: DBNS (truthy once the cloud is reachable), UID (this player's id), syncBlocked (the
-   leaderboard refuses our writes: guest), the leaderboard rows/state, and dbTried (the first connect attempt ended) */
-let DBNS=null, UID=null, syncBlocked=false, lbUnsub=null, lbRows=null, lbErr=null, lbLoaded=false, lbLive=false, dbTried=false;
-/* sync bookkeeping: pulled = both docs were read (writing before that could overwrite another device's progress);
+   leaderboard refuses our writes: guest), the leaderboard rows/state, lbMe (exact caller rank), and dbTried */
+let DBNS=null, UID=null, syncBlocked=false, lbUnsub=null, lbRows=null, lbMe=null, lbErr=null, lbLoaded=false, lbLive=false, dbTried=false;
+/* sync bookkeeping: pulled = remote state was read (writing before that could overwrite another device's progress);
    dirty = local changes not yet written; saveOff = the private save is refused, so only players/ is used */
 let pulled=false, dirty=false, busy=false, again=false, wiping=false, saveOff=false, onBoard=false, syncErr=false;
 let syncT=null, retryT=null, retryMs=0, lastP='', lastS='';
 
 function playerDoc(){ return {name:S.name,flag:S.flag,avatar:S.avatar,premium:!!S.premium,coins:S.coins,owned:S.owned,
   points:S.points,best:S.best,xp:S.xp,iq:S.iq,solved:S.solved,streakN:S.streakN,streakLast:S.streakLast,updated:S.updated}; }
-/* everything worth keeping across devices; device-only bits (prefs, syncedAt, diff) stay out */
+/* everything worth keeping across devices; device-only bits (prefs, syncedAt, diff, syncQueue) stay out */
 function saveDoc(){ return {v:1,name:S.name,flag:S.flag,avatar:S.avatar,premium:!!S.premium,premiumPlan:S.premiumPlan||null,coins:S.coins,
-  owned:S.owned,points:S.points,best:S.best,xp:S.xp,solved:S.solved,streakN:S.streakN,streakLast:S.streakLast,
+  owned:S.owned,points:S.points,best:S.best,xp:S.xp,intelPerf:S.intelPerf,replays:S.replays,solved:S.solved,streakN:S.streakN,streakLast:S.streakLast,
   today:S.today,days:S.days,time:S.time,hist:S.hist,selfEval:S.selfEval,updated:S.updated}; }
 
-/* fold a cloud copy into this device without losing progress made on either side */
+/* enqueue an offline-first idempotent event (consumed by REST_CLOUD.flush; kept locally in S.syncQueue, max 500) */
+function queueSyncEvent(type,payload){
+  if(!S.syncQueue||!Array.isArray(S.syncQueue)) S.syncQueue=[];
+  const idempotencyKey=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  S.syncQueue.push({idempotencyKey,type,payload:payload||{},occurredAt:Date.now()});
+  if(S.syncQueue.length>500) S.syncQueue=S.syncQueue.slice(-500);
+  storeLocal();
+  syncUp();
+  return idempotencyKey;
+}
+
+/* apply server-authoritative REST bootstrap or sync response into S */
+function applyServerState(res){
+  if(!res||typeof res!=='object') return;
+  const p=(res.profile&&typeof res.profile==='object')?res.profile:{};
+  const u=(res.user&&typeof res.user==='object')?res.user:{};
+  const firstDef=(...vals)=>{ for(let i=0;i<vals.length;i++){ if(vals[i]!==undefined&&vals[i]!==null) return vals[i]; } return undefined; };
+
+  const uid=firstDef(res.userId,res.user_id,u.id,p.user_id);
+  if(uid&&!UID) UID=String(uid);
+
+  const name=firstDef(p.display_name,p.displayName,res.display_name,res.displayName,res.name);
+  if(typeof name==='string'&&name.trim()) S.name=name.trim().slice(0,16);
+
+  const flag=firstDef(p.country_flag,p.countryFlag,res.country_flag,res.countryFlag,res.flag);
+  if(typeof flag==='string'&&flag) S.flag=flag;
+
+  const av=firstDef(p.avatar_json,p.avatar,res.avatar_json,res.avatar);
+  if(av&&typeof av==='object') S.avatar=migrateAvatar(av);
+
+  const coins=firstDef(res.coins,res.coin_balance,u.coins,u.coin_balance,p.coins);
+  if(coins!==undefined&&isFinite(Number(coins))) S.coins=Math.max(0,Math.round(Number(coins)));
+
+  const isPlus=firstDef(res.is_plus,res.isPlus,res.premium,p.is_plus,p.isPlus,p.premium);
+  if(isPlus!==undefined) S.premium=!!isPlus;
+
+  const plusPlan=firstDef(res.plus_plan,res.plusPlan,res.premiumPlan,p.plus_plan,p.plusPlan);
+  if(plusPlan!==undefined) S.premiumPlan=plusPlan;
+
+  const owned=firstDef(res.owned,res.cosmetics);
+  if(Array.isArray(owned)){
+    S.owned=Object.assign({f:[],a:[],b:[0],i:[]},S.owned);
+    S.owned.i=owned.slice();
+  } else if(owned&&typeof owned==='object'){
+    S.owned=Object.assign({f:[],a:[],b:[0],i:[]},owned);
+  }
+
+  if(res.xp&&typeof res.xp==='object'&&!Array.isArray(res.xp)){
+    const nx={};
+    Object.keys(res.xp).forEach(k=>{ const v=Number(res.xp[k]); if(isFinite(v)&&v>=0) nx[k]=v; });
+    S.xp=nx;
+  }
+  if(res.intelPerf&&typeof res.intelPerf==='object'&&!Array.isArray(res.intelPerf)){
+    const np={};
+    Object.keys(res.intelPerf).forEach(k=>{
+      const e=res.intelPerf[k];
+      if(e&&typeof e==='object'){
+        const sum=e.sum!=null?e.sum:(e.weightedSum!=null?e.weightedSum:e.weighted_score_sum);
+        const cnt=e.count!=null?e.count:(e.weightedCount!=null?e.weightedCount:e.weighted_score_count);
+        np[k]={sum:Number(sum||0),count:Number(cnt||0)};
+      }
+    });
+    S.intelPerf=np;
+  }
+  if(Array.isArray(res.intel)){
+    const nx={}, np={}; let se=null;
+    res.intel.forEach(row=>{
+      const k=row&&(row.intel_key||row.intelKey||row.key);
+      if(!k) return;
+      if(row.xp!=null) nx[k]=Number(row.xp);
+      if(row.weighted_score_sum!=null||row.weighted_score_count!=null||row.sum!=null){
+        np[k]={
+          sum:Number(row.weighted_score_sum!=null?row.weighted_score_sum:(row.sum||0)),
+          count:Number(row.weighted_score_count!=null?row.weighted_score_count:(row.count||0))
+        };
+      }
+      if(row.self_eval_score!=null||row.selfEvalScore!=null){
+        se=se||{};
+        se[k]=Number(row.self_eval_score!=null?row.self_eval_score:row.selfEvalScore);
+      }
+    });
+    if(Object.keys(nx).length) S.xp=nx;
+    if(Object.keys(np).length) S.intelPerf=np;
+    if(se) S.selfEval=Object.assign({},S.selfEval,se);
+  }
+
+  const selfEval=firstDef(res.selfEval,res.self_eval,p.selfEval);
+  if(selfEval&&typeof selfEval==='object') S.selfEval=Object.assign({},selfEval);
+
+  if(res.days&&typeof res.days==='object'&&!Array.isArray(res.days)){
+    const nd={};
+    Object.keys(res.days).forEach(d=>{
+      const dayObj=res.days[d];
+      if(dayObj&&typeof dayObj==='object'){
+        nd[d]={};
+        Object.keys(dayObj).forEach(gid=>{
+          const sc=Number(dayObj[gid]);
+          if(isFinite(sc)){ nd[d][gid]=sc; S.best[gid]=Math.max(S.best[gid]||0,sc); }
+        });
+      }
+    });
+    S.days=nd;
+  }
+  const dp=res.dailyProgress||res.daily_progress;
+  if(Array.isArray(dp)){
+    const nd={}, nr={};
+    dp.forEach(row=>{
+      const d=String((row&&(row.play_date||row.playDate))||'').slice(0,10);
+      const gid=row&&(row.game_id||row.gameId);
+      if(!d||!gid) return;
+      const sc=Number(row.best_score!=null?row.best_score:(row.score||0));
+      nd[d]=nd[d]||{}; nd[d][gid]=sc;
+      S.best[gid]=Math.max(S.best[gid]||0,sc);
+      if(row.paid_replays!=null||row.paidReplays!=null){
+        nr[d]=nr[d]||{};
+        nr[d][gid]=Number(row.paid_replays!=null?row.paid_replays:row.paidReplays);
+      }
+    });
+    S.days=nd;
+    if(Object.keys(nr).length) S.replays=nr;
+  }
+  const replaysObj=firstDef(res.replays,res.paidReplays);
+  if(replaysObj&&typeof replaysObj==='object'&&!Array.isArray(replaysObj)){
+    S.replays=Object.assign({},replaysObj);
+  }
+  if(res.time&&typeof res.time==='object'&&!Array.isArray(res.time)){
+    Object.keys(res.time).forEach(d=>{ const v=Number(res.time[d]); if(isFinite(v)&&v>=0) S.time[d]=Math.max(S.time[d]||0,v); });
+  }
+  if(res.hist&&typeof res.hist==='object'&&!Array.isArray(res.hist)){
+    Object.keys(res.hist).forEach(gid=>{
+      const h=res.hist[gid];
+      if(h&&typeof h==='object') S.hist[gid]={n:Number(h.n||0),t:Number(h.t||0)};
+    });
+  }
+  if(res.best&&typeof res.best==='object'){
+    Object.keys(res.best).forEach(gid=>{ const v=Number(res.best[gid]); if(isFinite(v)) S.best[gid]=Math.max(S.best[gid]||0,v); });
+  }
+
+  const streakN=firstDef(res.streakN,res.streak_current,p.streakN,p.streak_current);
+  if(streakN!==undefined&&isFinite(Number(streakN))) S.streakN=Math.max(0,Math.round(Number(streakN)));
+
+  const streakLast=firstDef(res.streakLast,res.streak_last_date,p.streakLast,p.streak_last_date);
+  if(typeof streakLast==='string') S.streakLast=streakLast.slice(0,10);
+
+  const points=firstDef(res.points,res.totalPoints,res.total_points,p.points,p.totalPoints,p.total_points);
+  if(points!==undefined&&isFinite(Number(points))) S.points=Math.max(0,Math.round(Number(points)));
+
+  const solved=firstDef(res.solved,res.totalSolved,res.total_solved,p.solved,p.totalSolved,p.total_solved);
+  if(solved!==undefined&&isFinite(Number(solved))) S.solved=Math.max(0,Math.round(Number(solved)));
+
+  const t=todayStr();
+  if(S.days[t]&&typeof S.days[t]==='object') S.today={d:t,ids:Object.keys(S.days[t])};
+
+  recomputeIQ();
+  avStripLocked();
+}
+
+/* fold a legacy cloud doc into this device without losing progress made on either side */
 function mergeProgress(r){
   if(!r||typeof r!=='object') return;
   const obj=o=>o&&typeof o==='object'?o:{};
@@ -65,6 +356,13 @@ function mergeProgress(r){
   /* the streak that reached the later day is the live one */
   if(r.streakLast&&(r.streakLast>S.streakLast||(r.streakLast===S.streakLast&&(r.streakN||0)>S.streakN))){ S.streakN=r.streakN||0; S.streakLast=r.streakLast; }
   maxIn(S.best,r.best); maxIn(S.xp,r.xp); maxIn(S.time,r.time);
+  S.intelPerf=S.intelPerf||{};
+  Object.keys(obj(r.intelPerf)).forEach(k=>{
+    const rp=obj(r.intelPerf[k]), mp=S.intelPerf[k];
+    if((rp.count||0)>((mp&&mp.count)||0)) S.intelPerf[k]={sum:Number(rp.sum||0),count:Number(rp.count||0)};
+  });
+  S.replays=S.replays||{};
+  Object.keys(obj(r.replays)).forEach(d=>{ S.replays[d]=maxIn(Object.assign({},S.replays[d]),r.replays[d]); });
   Object.keys(obj(r.days)).forEach(d=>{ S.days[d]=maxIn(Object.assign({},S.days[d]),r.days[d]); });
   Object.keys(obj(r.hist)).forEach(id=>{ const h=obj(r.hist[id]), mine=S.hist[id];
     if((h.n||0)>((mine&&mine.n)||0)) S.hist[id]={n:h.n|0,t:h.t|0}; });
@@ -83,10 +381,22 @@ const refused=e=>/^(invalid.argument|permission.denied|failed.precondition|unaut
 /* a hung request (flaky network) must not block later syncs */
 const inTime=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({code:'timeout'}),ms||15000))]);
 
-/* read both docs and merge them in; true once it is safe to write */
+/* read remote state and merge it in; true once it is safe to write */
 async function pull(){
   if(pulled) return true;
   if(!DBNS||!UID||wiping||navigator.onLine===false) return false;
+  if(CLOUD.mode==='rest'){
+    try{
+      const data=await inTime(CLOUD.rest.pull());
+      applyServerState(data);
+    }catch(e){
+      if(e&&e.status===401){ syncBlocked=true; if(cur==='live') renderView(); }
+      return false;
+    }
+    pulled=true; S.syncedAt=Date.now(); storeLocal();
+    renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
+    return true;
+  }
   try{
     const p=await inTime(CLOUD.getPlayer(UID));
     if(!p.exists&&p.cached) return false;
@@ -101,6 +411,27 @@ async function pull(){
   return true;
 }
 
+/* flush pending REST syncQueue batches (up to 50 events per request) and reconcile server state */
+async function flushRestQueue(){
+  if(!Array.isArray(S.syncQueue)||!S.syncQueue.length) return true;
+  while(S.syncQueue.length>0){
+    const batch=S.syncQueue.slice(0,50);
+    const res=await inTime(CLOUD.rest.flush(batch));
+    const extractKeys=arr=>Array.isArray(arr)?arr.map(x=>typeof x==='string'?x:(x&&(x.id||x.idempotencyKey)||(x&&typeof x.index==='number'&&batch[x.index]?batch[x.index].idempotencyKey:null))).filter(Boolean):[];
+    const keys=extractKeys(res&&res.processedKeys).concat(extractKeys(res&&res.acceptedKeys),extractKeys(res&&res.processed));
+    const dupes=extractKeys(res&&res.duplicateKeys);
+    const rejected=extractKeys(res&&res.rejected);
+    const doneSet=new Set((keys.length||rejected.length)?keys.concat(dupes,rejected):batch.map(ev=>ev.idempotencyKey));
+    const beforeLen=S.syncQueue.length;
+    S.syncQueue=S.syncQueue.filter(ev=>!doneSet.has(ev.idempotencyKey));
+    const serverState=res&&(res.state||res.bootstrap||((res.coins!=null||res.points!=null||res.xp||res.days||res.profile)?res:null));
+    if(serverState) applyServerState(serverState);
+    storeLocal();
+    if(S.syncQueue.length===beforeLen) return false;
+  }
+  return true;
+}
+
 /* write what changed; called after a short pause in changes, or at once when the page is being left */
 async function flush(){
   clearTimeout(syncT); clearTimeout(retryT);
@@ -108,16 +439,39 @@ async function flush(){
   if(busy){ again=true; return; }
   busy=true; again=false;
   let failed=false;
-  if(!(await pull())) failed=true;
-  else if(dirty){
-    dirty=false;
-    if(!saveOff){ const d=saveDoc(), j=JSON.stringify(d);
-      if(j!==lastS){ try{ await inTime(CLOUD.setSave(UID,d)); lastS=j; }catch(e){ if(refused(e)) saveOff=true; else failed=true; } } }
-    /* the leaderboard row appears with the first solve, not for every visitor */
-    if(!syncBlocked&&(onBoard||S.solved>0)){ const d=playerDoc(), j=JSON.stringify(d);
-      if(j!==lastP){ try{ await inTime(CLOUD.setPlayer(UID,d)); lastP=j; onBoard=true; }
-        catch(e){ if(refused(e)){ syncBlocked=true; if(cur==='live') renderView(); } else failed=true; } } }
-    if(failed) dirty=true; else { S.syncedAt=Date.now(); storeLocal(); }
+  if(CLOUD.mode==='rest'){
+    if(navigator.onLine===false){
+      failed=true;
+    } else {
+      try{
+        /* flush queued offline events before bootstrap pull so local plays are reconciled server-side first */
+        if(Array.isArray(S.syncQueue)&&S.syncQueue.length>0){
+          const ok=await flushRestQueue();
+          if(!ok) failed=true;
+        }
+        if(!failed&&!pulled){
+          if(!(await pull())) failed=true;
+        } else if(!failed){
+          dirty=false; S.syncedAt=Date.now(); storeLocal();
+          renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
+        }
+      }catch(e){
+        if(e&&e.status===401){ syncBlocked=true; if(cur==='live') renderView(); }
+        failed=true;
+      }
+    }
+  } else {
+    if(!(await pull())) failed=true;
+    else if(dirty){
+      dirty=false;
+      if(!saveOff){ const d=saveDoc(), j=JSON.stringify(d);
+        if(j!==lastS){ try{ await inTime(CLOUD.setSave(UID,d)); lastS=j; }catch(e){ if(refused(e)) saveOff=true; else failed=true; } } }
+      /* the leaderboard row appears with the first solve, not for every visitor */
+      if(!syncBlocked&&(onBoard||S.solved>0)){ const d=playerDoc(), j=JSON.stringify(d);
+        if(j!==lastP){ try{ await inTime(CLOUD.setPlayer(UID,d)); lastP=j; onBoard=true; }
+          catch(e){ if(refused(e)){ syncBlocked=true; if(cur==='live') renderView(); } else failed=true; } } }
+      if(failed) dirty=true; else { S.syncedAt=Date.now(); storeLocal(); }
+    }
   }
   busy=false; syncErr=failed;
   if(failed){ retryMs=Math.min(120000,(retryMs||4000)*2); retryT=setTimeout(flush,retryMs); }
@@ -126,10 +480,13 @@ async function flush(){
 /* every save() lands here: mark dirty and write once changes settle (at once if the page is going away) */
 function syncUp(){ dirty=true; if(!DBNS||!UID||wiping) return; clearTimeout(syncT);
   if(document.hidden) flush(); else syncT=setTimeout(flush,1200); }
-window.addEventListener('online',()=>{ flush(); if(cur==='live') renderView(); });
+window.addEventListener('online',()=>{
+  if(apiBase()&&!DBNS&&!wiping){ initSync(); return; }
+  flush(); if(cur==='live') renderView();
+});
 window.addEventListener('offline',()=>{ if(cur==='live') renderView(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(dirty) flush(); } else if(!pulled||dirty) flush(); });
-window.addEventListener('pagehide',()=>{ if(dirty) flush(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush(); } else if(!pulled||dirty||(S.syncQueue&&S.syncQueue.length)) flush(); });
+window.addEventListener('pagehide',()=>{ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush(); });
 
 /* for the Profile settings card */
 function syncState(){
@@ -138,14 +495,16 @@ function syncState(){
   if(!DBNS||!UID||(syncBlocked&&saveOff)) return {status:'guest',last};
   if(navigator.onLine===false||!pulled&&!busy) return {status:'offline',last};
   if(busy) return {status:'syncing',last};
-  return {status:syncErr?'error':dirty?'syncing':'synced',last};
+  const hasQueued=CLOUD.mode==='rest'&&Array.isArray(S.syncQueue)&&S.syncQueue.length>0;
+  return {status:syncErr?'error':(dirty||hasQueued)?'syncing':'synced',last};
 }
 /* erase this player everywhere we can, then start fresh */
 async function deleteMyData(){
   wiping=true; clearTimeout(syncT); clearTimeout(retryT);
   if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
   if(DBNS&&UID){ try{ await inTime(CLOUD.remove(UID),8000); }catch(e){} }
-  lockSave(); try{ localStorage.removeItem('brainbow'); }catch(e){}
+  lockSave();
+  try{ localStorage.removeItem('brainbow'); localStorage.removeItem('brainbow_token'); localStorage.removeItem('brainbow_uid'); }catch(e){}
   location.reload();
 }
 

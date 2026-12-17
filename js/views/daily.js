@@ -52,8 +52,9 @@ onAct({
   },
   starinfo:()=>{
     const done=dayDone(playDate), st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
+    const spec=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
     sfx('star1');
-    toast(st+' of '+(GAMES.length*3)+' gold stars · Score 90+ for 3 stars');
+    toast(st+' of '+(GAMES.length*3)+' gold stars · '+spec+'/8 intelligences trained');
   }
 });
 
@@ -63,14 +64,17 @@ function spectrumGroups(){
 
 function pickUpNext(groups, done){
   const perf=perfByType();
-  let best=null, bestLv=Infinity;
+  let best=null, bestTrained=2, bestLv=Infinity;
   for(let i=0;i<groups.length;i++){
     const gList=groups[i].list;
+    const trainedToday=gList.some(g=>done[g.id]!=null)?1:0;
     for(let j=0;j<gList.length;j++){
       const g=gList[j];
       if(done[g.id]!=null) continue;
       const lv=perf[g.intel]||0;
-      if(lv<bestLv || (lv===bestLv && dayDiff(playDate,g.id)<dayDiff(playDate,best.id))){ best=g; bestLv=lv; }
+      if(trainedToday<bestTrained || (trainedToday===bestTrained && (lv<bestLv || (lv===bestLv && dayDiff(playDate,g.id)<dayDiff(playDate,best.id))))){
+        best=g; bestTrained=trainedToday; bestLv=lv;
+      }
     }
   }
   return best;
@@ -122,9 +126,11 @@ function heroHTML(next, n, totalStars){
     '</section>';
   }
   const I=INTEL[next.intel], dv=dayDiff(playDate,next.id);
+  const spec=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
+  const kickerTag=spec<8?'Up next · '+esc(I.n)+' ('+spec+'/8)':'Spectrum 8/8 · '+esc(I.n);
   return '<section class="hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
     '<span class="hero-wm" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
-    '<div class="hero-kicker"><span class="hero-tag">Up next · '+esc(I.n)+'</span><span class="hero-cat">'+esc(next.tag)+'</span></div>'+
+    '<div class="hero-kicker"><span class="hero-tag">'+kickerTag+'</span><span class="hero-cat">'+esc(next.tag)+'</span></div>'+
     '<div class="hero-main">'+
       '<span class="hero-ic" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
       '<div class="hero-tx">'+
@@ -224,7 +230,7 @@ function vDaily(){
       '<span class="quizrow-tx">Rate yourself on the eight intelligences</span>'+
       '<span class="quizrow-ar" aria-hidden="true">'+DAY_ICONS.right+'</span>'+
     '</button>'+
-    '<p class="dayfoot muted small">Difficulty rolls daily. Score 90+ for 3 gold stars and bonus gold.</p>';
+    '<p class="dayfoot muted small">Train all 8 intelligences to complete your Daily Spectrum, or solve all '+GAMES.length+' for a Full Rainbow.</p>';
 }
 
 function goDate(d){

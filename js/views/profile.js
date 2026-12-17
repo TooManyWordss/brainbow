@@ -225,5 +225,7 @@ function wireProfile(){
   const ni=$('#nameInput');
   const st=$('#avstage'); if(st) AV3D.viewer.mount(st,avDraft,activeCam(),{mode:stageModelMode()});
   if(avEdit) revealTab(0);
-  if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp(); renderView(); toast('Name updated'); });
+  if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp();
+    if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{displayName:v});
+    renderView(); toast('Name updated'); });
 }

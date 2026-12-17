@@ -1,0 +1,253 @@
+import { timingSafeEqual } from 'node:crypto';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { withTransaction } from '../db/pool.js';
+import {
+  GOLD_PACK_SKUS,
+  PLUS_SKUS,
+  type GoldPackSku,
+  type PlusSku,
+} from '../shared/catalog.js';
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const revenueCatEventSchema = z.object({
+  api_version: z.string().optional(),
+  event: z.object({
+    type: z.string().min(1),
+    id: z.string().min(1).optional(),
+    app_user_id: z.string().min(1),
+    product_id: z.string().min(1),
+    transaction_id: z.string().min(1).optional(),
+    original_transaction_id: z.string().min(1).optional(),
+    store: z.string().optional(),
+    expiration_at_ms: z.number().nullable().optional(),
+  }),
+});
+
+function verifyWebhookSecret(authHeader: string | undefined): boolean {
+  const expectedSecret = process.env.REVENUECAT_WEBHOOK_SECRET;
+  if (!expectedSecret) return false;
+  if (!authHeader) return false;
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  const provided = match?.[1]?.trim();
+  if (!provided) return false;
+
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expectedSecret, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function normalizeStore(raw?: string): 'apple' | 'google' | 'stripe' | 'promo' {
+  const s = (raw ?? '').toUpperCase();
+  if (s === 'APP_STORE' || s === 'MAC_APP_STORE' || s === 'APPLE') return 'apple';
+  if (s === 'PLAY_STORE' || s === 'GOOGLE') return 'google';
+  if (s === 'STRIPE') return 'stripe';
+  return 'promo';
+}
+
+export function createBillingRoutes(): Hono {
+  const app = new Hono();
+
+  app.post('/v1/webhooks/revenuecat', async (c) => {
+    if (!verifyWebhookSecret(c.req.header('Authorization'))) {
+      return c.json({ error: 'unauthorized', message: 'Invalid webhook secret' }, 401);
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_json', message: 'Malformed JSON body' }, 400);
+    }
+
+    const parsed = revenueCatEventSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: 'validation_error', message: parsed.error.issues[0]?.message ?? 'Invalid payload' },
+        400,
+      );
+    }
+
+    const ev = parsed.data.event;
+    const eventType = ev.type.toUpperCase();
+    const userId = ev.app_user_id;
+    const productId = ev.product_id;
+
+    if (!UUID_RE.test(userId)) {
+      return c.json({ error: 'invalid_user_id', message: 'app_user_id must be a valid UUID' }, 400);
+    }
+
+    const store = normalizeStore(ev.store);
+    const storeTxId = ev.transaction_id || ev.id || `${eventType}:${userId}:${productId}`;
+
+    const isGoldPack = Object.prototype.hasOwnProperty.call(GOLD_PACK_SKUS, productId);
+    const isPlusSku = Object.prototype.hasOwnProperty.call(PLUS_SKUS, productId);
+
+    if (!isGoldPack && !isPlusSku) {
+      return c.json({ ok: true, ignored: true, reason: 'unknown_product_id' });
+    }
+
+    const outcome = await withTransaction(async (client) => {
+      const userRes = await client.query<{ id: string; coin_balance: number }>(
+        `SELECT id, coin_balance FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [userId],
+      );
+      const user = userRes.rows[0];
+      if (!user) {
+        return { notFound: true as const };
+      }
+
+      if (isGoldPack) {
+        const pack = GOLD_PACK_SKUS[productId as GoldPackSku];
+
+        if (
+          eventType !== 'NON_RENEWING_PURCHASE' &&
+          eventType !== 'INITIAL_PURCHASE'
+        ) {
+          return { ignored: true as const, reason: `unhandled_consumable_event:${eventType}` };
+        }
+
+        const insertRes = await client.query<{ id: string }>(
+          `INSERT INTO iap_transactions (
+             user_id, store, store_tx_id, product_id, tx_type, status, raw_payload
+           ) VALUES ($1, $2, $3, $4, 'consumable', 'completed', $5::jsonb)
+           ON CONFLICT (store_tx_id) DO NOTHING
+           RETURNING id`,
+          [userId, store, storeTxId, productId, JSON.stringify(rawBody)],
+        );
+
+        if (insertRes.rowCount === 0) {
+          return { duplicate: true as const, goldCredited: 0, balanceAfter: user.coin_balance };
+        }
+
+        const newBalance = user.coin_balance + pack.gold;
+        await client.query(
+          `UPDATE users SET coin_balance = $1, updated_at = now() WHERE id = $2`,
+          [newBalance, userId],
+        );
+        await client.query(
+          `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+           VALUES ($1, $2, $3, 'iap_pack', $4, $5::jsonb)
+           ON CONFLICT (user_id, reason, ref_id) DO NOTHING`,
+          [
+            userId,
+            pack.gold,
+            newBalance,
+            storeTxId,
+            JSON.stringify({ productId, store }),
+          ],
+        );
+
+        return {
+          duplicate: false as const,
+          goldCredited: pack.gold,
+          balanceAfter: newBalance,
+        };
+      }
+
+      // Subscription SKU (Brainbow Plus)
+      const plusDef = PLUS_SKUS[productId as PlusSku];
+      const now = new Date();
+      let expiresAt: Date | null =
+        typeof ev.expiration_at_ms === 'number' ? new Date(ev.expiration_at_ms) : null;
+
+      let txStatus: 'active' | 'cancelled' | 'expired' | 'billing_issue';
+      let isPlusActive: boolean;
+
+      switch (eventType) {
+        case 'INITIAL_PURCHASE':
+        case 'RENEWAL':
+        case 'UNCANCELLATION':
+        case 'PRODUCT_CHANGE': {
+          txStatus = 'active';
+          if (!expiresAt) {
+            const days = plusDef.plan === 'annual' ? 366 : 32;
+            expiresAt = new Date(now.getTime() + days * 86_400_000);
+          }
+          isPlusActive = expiresAt.getTime() > now.getTime();
+          break;
+        }
+        case 'CANCELLATION': {
+          txStatus = 'cancelled';
+          isPlusActive = expiresAt ? expiresAt.getTime() > now.getTime() : false;
+          break;
+        }
+        case 'EXPIRATION': {
+          txStatus = 'expired';
+          if (!expiresAt) expiresAt = now;
+          isPlusActive = false;
+          break;
+        }
+        case 'BILLING_ISSUE': {
+          txStatus = 'billing_issue';
+          isPlusActive = expiresAt ? expiresAt.getTime() > now.getTime() : false;
+          break;
+        }
+        default:
+          return { ignored: true as const, reason: `unhandled_subscription_event:${eventType}` };
+      }
+
+      // Check if exact same tx + status was already recorded
+      const existingTx = await client.query<{ status: string; expires_at: Date | null }>(
+        `SELECT status, expires_at FROM iap_transactions WHERE store_tx_id = $1`,
+        [storeTxId],
+      );
+      if (
+        existingTx.rows[0] &&
+        existingTx.rows[0].status === txStatus &&
+        (existingTx.rows[0].expires_at?.getTime() ?? null) === (expiresAt?.getTime() ?? null)
+      ) {
+        return { duplicate: true as const, isPlus: isPlusActive, plan: plusDef.plan };
+      }
+
+      await client.query(
+        `INSERT INTO iap_transactions (
+           user_id, store, store_tx_id, product_id, tx_type, status, expires_at, raw_payload, updated_at
+         ) VALUES ($1, $2, $3, $4, 'subscription', $5, $6, $7::jsonb, now())
+         ON CONFLICT (store_tx_id) DO UPDATE SET
+           status = EXCLUDED.status,
+           expires_at = EXCLUDED.expires_at,
+           raw_payload = EXCLUDED.raw_payload,
+           updated_at = now()`,
+        [userId, store, storeTxId, productId, txStatus, expiresAt, JSON.stringify(rawBody)],
+      );
+
+      await client.query(
+        `UPDATE profiles
+         SET is_plus = $1,
+             plus_plan = $2,
+             plus_expires_at = $3,
+             updated_at = now()
+         WHERE user_id = $4`,
+        [isPlusActive, plusDef.plan, expiresAt, userId],
+      );
+
+      return {
+        duplicate: false as const,
+        isPlus: isPlusActive,
+        plan: plusDef.plan,
+        expiresAt: expiresAt?.toISOString() ?? null,
+      };
+    });
+
+    if ('notFound' in outcome) {
+      return c.json({ error: 'user_not_found', message: 'User not found' }, 404);
+    }
+    if ('ignored' in outcome) {
+      return c.json({ ok: true, ignored: true, reason: outcome.reason });
+    }
+
+    return c.json({
+      ok: true,
+      userId,
+      eventType,
+      productId,
+      ...outcome,
+    });
+  });
+
+  return app;
+}

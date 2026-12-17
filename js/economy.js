@@ -8,7 +8,8 @@ function avLocked(){ return Object.keys(avDraft||{}).filter(f=>f!=='v'&&!avOwned
 function avSet(f,v){
   if(f in AV_COLORS) v=Number(v);
   avDraft[f]=v;
-  if(avOwned(f,v)){ S.avatar[f]=v; S.updated=Date.now(); save(); syncUp(); }
+  if(avOwned(f,v)){ S.avatar[f]=v; S.updated=Date.now(); save(); syncUp();
+    if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{avatar:Object.assign({},S.avatar)}); }
   else sfx('tap');
   /* smoothly zoom to the exact body part being edited */
   if(typeof avEdit!=='undefined' && avEdit){
@@ -25,6 +26,7 @@ function avPreset(id){
   avDraft=next;
   Object.keys(next).forEach(k=>{ if(k==='v'||avOwned(k,next[k])) S.avatar[k]=next[k]; });
   S.updated=Date.now(); save(); syncUp(); sfx('tap');
+  if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{avatar:Object.assign({},S.avatar)});
   if(AV3D.viewer && AV3D.viewer.pulse) AV3D.viewer.pulse(true);
   refreshAv();
 }
@@ -32,8 +34,9 @@ function avBuy(){
   const L=avLocked(), cost=L.reduce((a,f)=>a+avPrice(f,avDraft[f]),0);
   if(!L.length) return;
   if(S.coins<cost){ toast('You need '+cost+' gold. Solve puzzles to earn more.'); openGold(); return; }
-  S.coins-=cost; L.forEach(f=>{ S.owned.i.push(f+':'+avDraft[f]); S.avatar[f]=avDraft[f]; });
+  S.coins-=cost; const bought=L.map(f=>f+':'+avDraft[f]); L.forEach(f=>{ S.owned.i.push(f+':'+avDraft[f]); S.avatar[f]=avDraft[f]; });
   S.updated=Date.now(); save(); syncUp(); renderHeader(); sfx('good'); toast('Unlocked for '+cost+' gold');
+  if(typeof queueSyncEvent==='function') queueSyncEvent('cosmetic_buy',{items:bought,equip:true});
   if(AV3D.viewer && AV3D.viewer.pulse) AV3D.viewer.pulse(true);
   refreshAv();
 }
@@ -49,6 +52,7 @@ function avRandom(){
   avDraft.facial=S.avatar.facial=Math.random()<.8?'none':ids('facial')[r(ids('facial').length)];
   ['skin','eyeC','hairC','shirt','bottomC','shoeC','gearC'].forEach(f=>{ avDraft[f]=S.avatar[f]=r(AVD[f].length); });
   S.updated=Date.now(); save(); syncUp();
+  if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{avatar:Object.assign({},S.avatar)});
   if(AV3D.viewer && AV3D.viewer.pulse) AV3D.viewer.pulse(true);
   refreshAv();
 }

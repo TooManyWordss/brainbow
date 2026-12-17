@@ -187,7 +187,9 @@ function useHint(){
 function takeHint(){
   const r=pendingHint; pendingHint=null; if(!r||!curGame) return closeSheet();
   if(S.coins<HINT_COST){ closeSheet(); gPause(false); toast('A hint costs '+HINT_COST+' gold — solve puzzles to earn more'); openGold({onClose:gResume}); return; }
-  S.coins-=HINT_COST; gHints++; S.updated=Date.now(); save(); syncUp(); renderHeader();
+  S.coins-=HINT_COST; gHints++; S.updated=Date.now(); save();
+  if(typeof queueSyncEvent==='function') queueSyncEvent('hint_spent',{playDate,gameId:curGame.id,cost:HINT_COST}); else syncUp();
+  renderHeader();
   closeSheet(); r(); toast('Hint used · −'+HINT_COST+' gold');
 }
 /* show a hint message in the game's status line and make matching elements glow */
@@ -199,7 +201,8 @@ function hintShow(el,msg,sel){
 /* time spent playing counts towards the day it happens on (for the activity calendar) */
 let playT0=null;
 function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const s=Math.min(1800,(Date.now()-playT0)/1000); playT0=null;
-  if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s); save(); } }
+  if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s); save();
+    if(typeof queueSyncEvent==='function') queueSyncEvent('time_logged',{playDate:d,seconds:Math.round(s)}); } }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(true); });
 /* Opening a puzzle shows its title screen first; "Play puzzle" starts the clock. */
@@ -237,28 +240,70 @@ function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); s
   const t=id&&$('#view [data-act="open"][data-g="'+id+'"]'); if(t) t.focus({preventScroll:true}); }
 function finishGame(score,secs){
   score=Math.max(0,Math.min(100,Math.round(score)));
-  const g=curGame; if(!g) return {reward:0,gains:{}};
+  const g=curGame; if(!g) return {reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false};
   flushTime();
   const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
-  S.solved++;
   const dd=S.days[playDate]=S.days[playDate]||{};
+  const prevDayScore=dd[g.id];
+  const isFirstSolve=prevDayScore==null;
+  const specBefore=dailySpectrumCount(playDate);
   /* the first solve of a puzzle on a day lights it: Today plays the "spectrum ignition" for it on return (js/motion.js) */
-  if(dd[g.id]==null) justLit={id:g.id,date:playDate,intel:g.intel,at:Date.now()};
+  if(isFirstSolve){ S.solved++; justLit={id:g.id,date:playDate,intel:g.intel,at:Date.now()}; }
   dd[g.id]=Math.max(dd[g.id]||0,score);
+  const justCompletedSpectrum=isFirstSolve&&specBefore===7&&dailySpectrumCount(playDate)===8;
   const today=todayStr();
   /* only today's puzzles count towards today's list and the streak */
   if(playDate===today){
     const t=freshToday(); if(!t.ids.includes(g.id)) t.ids.push(g.id);
     if(S.streakLast!==today){ S.streakN=(S.streakLast===addDays(today,-1))?S.streakN+1:1; S.streakLast=today; }
   }
-  const reward=Math.round((Math.round(score/10)+3)*DIFFS[diffLv()].gold)*(S.premium?2:1);
-  /* intelligence points for every intelligence this game trains */
+  const dlv=diffLv();
+  const baseGold=sc=>Math.round((Math.round(sc/10)+3)*DIFFS[dlv].gold)*(S.premium?2:1);
+  const pointsDelta=isFirstSolve?score:Math.max(0,score-prevDayScore);
+  S.replays=S.replays||{};
+  const dayReplays=S.replays[playDate]=S.replays[playDate]||{};
+  const paidReplays=dayReplays[g.id]||0;
+  let reward=0;
+  if(isFirstSolve){
+    reward=baseGold(score);
+  } else if(paidReplays<2&&score>0){
+    const deltaGold=score>prevDayScore?Math.max(0,baseGold(score)-baseGold(prevDayScore)):0;
+    const practiceGold=Math.max(1,Math.round(baseGold(score)*0.25));
+    reward=Math.max(deltaGold,practiceGold);
+    dayReplays[g.id]=paidReplays+1;
+  } else {
+    reward=score>prevDayScore?Math.max(0,baseGold(score)-baseGold(prevDayScore)):0;
+  }
+  /* intelligence points and skill mastery for every intelligence this game trains */
+  S.intelPerf=S.intelPerf||{};
   const w=gameIntels(g), gains={};
-  Object.keys(w).forEach(k=>{ const before=intelLevel(S.xp[k]); const add=xpGain(score,diffLv(),w[k]); S.xp[k]=(S.xp[k]||0)+add; gains[k]={add,before,after:intelLevel(S.xp[k])}; });
-  S.coins+=reward; S.points+=score; S.updated=Date.now();
-  recomputeIQ(); save(); syncUp(); renderHeader();
-  return {reward,gains};
+  Object.keys(w).forEach(k=>{
+    const weight=w[k], dw=weight*(1+dlv*0.1);
+    const p=S.intelPerf[k]=S.intelPerf[k]||{sum:0,count:0};
+    const before=intelLevel(S.xp[k],p);
+    let add=0;
+    if(isFirstSolve){
+      add=xpGain(score,dlv,weight);
+      S.xp[k]=(S.xp[k]||0)+add;
+      p.sum+=score*dw;
+      p.count+=dw;
+    } else if(score>prevDayScore){
+      add=Math.max(0,xpGain(score,dlv,weight)-xpGain(prevDayScore,dlv,weight));
+      S.xp[k]=(S.xp[k]||0)+add;
+      p.sum+=(score-prevDayScore)*dw;
+    }
+    gains[k]={add,before,after:intelLevel(S.xp[k],p)};
+  });
+  S.coins+=reward; S.points+=pointsDelta; S.updated=Date.now();
+  recomputeIQ(); save();
+  if(typeof queueSyncEvent==='function'){
+    queueSyncEvent('run_completed',{playDate,gameId:g.id,score,durationSec:Math.round(secs||0),hintsUsed:gHints});
+  } else {
+    syncUp();
+  }
+  renderHeader();
+  return {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum};
 }
 
 /* counting score on the results screen */
@@ -275,9 +320,9 @@ function showResult(score,sub){
   const secs=gElapsed(); stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
-  const {reward,gains}=finishGame(score,secs);
+  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum}=finishGame(score,secs);
   gStage='done'; $('#playbar').hidden=true;
-  drawResult({score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains});
+  drawResult({score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum});
 }
 
 /* ---------- game implementations ---------- */

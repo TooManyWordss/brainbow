@@ -52,7 +52,12 @@ function vLive(){
     }).join('')+'</div>'+
     '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
     const mr=myRank(rows);
-    if(mr<0) body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), rows.length)+'<div class="lbmore" style="padding-top:var(--s1)">Solve a puzzle to claim your spot.</div></div>'+body;
+    if(mr<0){
+      const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;
+      const myIdx=exactRank?exactRank-1:rows.length;
+      const myMsg=exactRank?'Your global rank across all players.':'Solve a puzzle to claim your spot.';
+      body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), myIdx)+'<div class="lbmore" style="padding-top:var(--s1)">'+myMsg+'</div></div>'+body;
+    }
   }
   const note = syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
     (lbLive?'<p class="lbnote">Updates as players around the world solve puzzles.</p>':'');
