@@ -2,6 +2,7 @@
 /* ---------- state ---------- */
 const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:70,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
+  streakFreezes:1,streakFreezeMonth:'',frozenDates:[],
   today:{d:'',ids:[]},days:{},time:{},xp:{},intelPerf:{},replays:{},selfEval:null,updated:0,diff:1,hist:{},
   /* device-only settings (never synced): theme, sound/haptics, intro seen, avatarMode ('bust'|'head'|'full') */
   prefs:{theme:'system',sound:true,haptics:true,seenIntro:false,avatarMode:'bust'},
@@ -12,7 +13,7 @@ const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,poi
 let S = DEF();
 /* true when the saved avatar predates the v3 3D avatars (its worn items are carried over as owned, once) */
 let legacyAvatar=false;
-try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.intelPerf=(p.intelPerf&&typeof p.intelPerf==='object'&&!Array.isArray(p.intelPerf))?Object.assign({},p.intelPerf):{}; S.replays=(p.replays&&typeof p.replays==='object'&&!Array.isArray(p.replays))?Object.assign({},p.replays):{}; S.syncQueue=Array.isArray(p.syncQueue)?p.syncQueue.slice(-500):[]; S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
+try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.intelPerf=(p.intelPerf&&typeof p.intelPerf==='object'&&!Array.isArray(p.intelPerf))?Object.assign({},p.intelPerf):{}; S.replays=(p.replays&&typeof p.replays==='object'&&!Array.isArray(p.replays))?Object.assign({},p.replays):{}; S.syncQueue=Array.isArray(p.syncQueue)?p.syncQueue.slice(-500):[]; S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); S.streakFreezes=(typeof p.streakFreezes==='number'&&Number.isFinite(p.streakFreezes)&&p.streakFreezes>=0)?Math.floor(p.streakFreezes):1; S.streakFreezeMonth=typeof p.streakFreezeMonth==='string'?p.streakFreezeMonth:''; S.frozenDates=Array.isArray(p.frozenDates)?p.frozenDates.filter(x=>typeof x==='string').slice(-60):[]; if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
 /* each game gets its own difficulty for each day, picked at random but fixed for that day */
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
 const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
@@ -24,7 +25,7 @@ let saveWarned=false, saveLocked=false;
 function storeLocal(){ if(saveLocked) return;
   try{ localStorage.setItem('brainbow', JSON.stringify(S)); }
   catch(e){ if(!saveWarned&&typeof toast==='function'){ saveWarned=true; toast('Storage is full — progress can’t be saved on this device'); } } }
-function save(){ storeLocal(); if(typeof syncUp==='function') syncUp(); }
+function save(){ if(typeof ensureFreezeRefill==='function') ensureFreezeRefill(); storeLocal(); if(typeof syncUp==='function') syncUp(); }
 /* used right before wiping this device's data, so nothing writes it back while the page unloads */
 function lockSave(){ saveLocked=true; }
 /* dates are local calendar days, written YYYY-MM-DD */
@@ -37,7 +38,26 @@ const addMonths = (s,n)=>{ const d=parseDay(s), day=d.getDate(); d.setDate(1); d
 /* which day's puzzles are showing: today, or a past day picked from the archive */
 let playDate = todayStr();
 const isToday = ()=> playDate===todayStr();
-function freshToday(){ const t=todayStr(); if(S.today.d!==t){ S.today={d:t,ids:[]}; } return S.today; }
+function freshToday(){ const t=todayStr(); if(S.today.d!==t){ S.today={d:t,ids:[]}; } ensureFreezeRefill(); return S.today; }
+/* Plus members get 2 Streak Freezes at the start of every calendar month */
+function ensureFreezeRefill(){
+  const ym=todayStr().slice(0,7);
+  if(S.premium && S.streakFreezeMonth!==ym){
+    S.streakFreezes=Math.max(S.streakFreezes||0,2);
+    S.streakFreezeMonth=ym;
+    return true;
+  }
+  return false;
+}
+/* 7-day free archive window (today + past 6 days); older unplayed days require Brainbow Plus */
+const FREE_ARCHIVE_DAYS=7;
+function isDateLocked(dateStr){
+  if(!dateStr) return false;
+  if(S.premium) return false;
+  if(dateStr>=addDays(todayStr(),-(FREE_ARCHIVE_DAYS-1))) return false;
+  if(Object.keys(dayDone(dateStr)).length>0) return false;
+  return true;
+}
 /* scores per day: S.days['2026-12-05'] = {ripple:84, ...} */
 function dayDone(d){ return S.days[d]||{}; }
 /* minutes spent playing on a calendar day (older saves without timing count ~2 min per solve) */
@@ -100,3 +120,4 @@ if(!Object.keys(S.xp).length && Object.keys(S.best).length){
     Object.keys(w).forEach(k=>{ S.xp[k]=(S.xp[k]||0)+xpGain(S.best[id],1,w[k]); }); });
 }
 recomputeIQ(); /* the score always follows xp, so a first solve can never lower it */
+if(ensureFreezeRefill()) storeLocal();

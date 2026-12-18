@@ -30,6 +30,14 @@ function lbSkeleton(msg){
   return '<div class="card lbcard" role="status" aria-label="'+esc(msg)+'" aria-busy="true">'+row(52)+row(64)+row(44)+'</div><p class="lbnote">'+esc(msg)+'</p>';
 }
 function vLive(){
+  const scope=(typeof lbScope!=='undefined'&&lbScope)?lbScope:'global';
+  const isRest=typeof CLOUD!=='undefined'&&CLOUD&&CLOUD.mode==='rest';
+  const countryLbl=(S.flag&&S.flag!=='🌐')?esc(S.flag)+' Country':'Country';
+  const scopeSeg='<div class="seg seg3" role="radiogroup" aria-label="Leaderboard scope" style="margin-bottom:var(--s3)">'+
+    [['global','Worldwide'],['country',countryLbl],['weekly','This week']].map(([k,n])=>
+      '<button role="radio" aria-checked="'+(scope===k)+'" class="'+(scope===k?'on':'')+'" data-act="lbscope" data-k="'+k+'">'+n+'</button>'
+    ).join('')+'</div>';
+  const rows=(Array.isArray(lbRows)&&!isRest&&scope==='country')?lbRows.filter(r=>r.flag===S.flag):lbRows;
   let body='';
   if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
@@ -38,12 +46,16 @@ function vLive(){
     body=lbSkeleton('Still trying to reach the leaderboard');
   } else if(lbErr && !lbRows){
     body=lbStateCard('Local #1 · Not on the board yet','The leaderboard is unavailable right now.','Your scores are safe and will count once the connection returns.');
-  } else if(!lbRows){
+  } else if(!rows){
     body=lbSkeleton('Loading the leaderboard');
-  } else if(lbRows.length===0){
-    body=lbStateCard('You could be #1','No one is on the board yet.','Solve any puzzle today and yours will be the first name here.');
+  } else if(rows.length===0){
+    const emptyTitle=scope==='country'?'No players from '+esc(S.flag||'🌐')+' on the board yet.':
+      scope==='weekly'?'No scores posted this week yet.':'No one is on the board yet.';
+    const emptySent=scope==='weekly'?'Solve any puzzle today to claim the top spot this week.':
+      'Solve any puzzle today and yours will be the first name here.';
+    body=lbStateCard('You could be #1',emptyTitle,emptySent);
   } else {
-    const rows=lbRows; const top=rows.slice(0,3); const rest=rows.slice(3);
+    const top=rows.slice(0,3); const rest=rows.slice(3);
     const podOrder=[1,0,2].filter(i=>top[i]), cls=['first','second','third'];
     const goldStar='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4c.4 0 .8.2 1 .6l2.5 5.1 5.6.8c.9.1 1.2 1.2.6 1.8l-4.1 3.9 1 5.6c.2.9-.8 1.5-1.5 1.1L12 18.6l-5.1 2.7c-.8.4-1.7-.2-1.5-1.1l1-5.6-4.1-3.9c-.6-.6-.3-1.7.6-1.8l5.6-.8L11 3c.2-.4.6-.6 1-.6z"/></svg>';
     body = '<div class="podium">'+podOrder.map(i=>{
@@ -55,11 +67,19 @@ function vLive(){
     if(mr<0){
       const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;
       const myIdx=exactRank?exactRank-1:rows.length;
-      const myMsg=exactRank?'Your global rank across all players.':'Solve a puzzle to claim your spot.';
+      const myMsg=exactRank
+        ?(scope==='country'?'Your rank among players from '+esc(S.flag||'🌐')+'.':scope==='weekly'?'Your rank over the last 7 days.':'Your global rank across all players.')
+        :(scope==='weekly'?'Solve a puzzle this week to claim your spot.':'Solve a puzzle to claim your spot.');
       body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), myIdx)+'<div class="lbmore" style="padding-top:var(--s1)">'+myMsg+'</div></div>'+body;
     }
   }
+  const liveNote=scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
+    scope==='weekly'?(isRest?'Points earned over the last 7 days.':'Weekly rankings require cloud sync; showing worldwide scores.'):
+    'Updates as players around the world solve puzzles.';
   const note = syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
-    (lbLive?'<p class="lbnote">Updates as players around the world solve puzzles.</p>':'');
-  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+body+note;
+    (lbLive?'<p class="lbnote">'+liveNote+'</p>':'');
+  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+scopeSeg+body+note;
 }
+if(typeof onAct==='function') onAct({
+  lbscope:(d)=>{ if(typeof setLeaderboardScope==='function'){ setLeaderboardScope(d.k); if(typeof sfx==='function') sfx('tap'); } renderView(); }
+});

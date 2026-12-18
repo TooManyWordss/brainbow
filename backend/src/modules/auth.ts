@@ -1,8 +1,79 @@
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { SignJWT, jwtVerify } from 'jose';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
 import { FLAGS, STARTER_GOLD } from '../shared/catalog.js';
+import { notifyOpsEvent } from '../shared/notify.js';
+
+export type ClientPlatform = 'ios' | 'android' | 'web';
+
+export type AuthEventType =
+  | 'register_anon'
+  | 'link_apple'
+  | 'link_google'
+  | 'login'
+  | 'bootstrap'
+  | 'delete_account';
+
+export function normalizePlatform(raw: unknown): ClientPlatform {
+  if (typeof raw !== 'string') return 'web';
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'ios' || cleaned === 'android' || cleaned === 'web') {
+    return cleaned;
+  }
+  return 'web';
+}
+
+export function normalizeAppVersion(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, 32);
+}
+
+export function extractClientMeta(
+  c: Context,
+  body?: { platform?: unknown; appVersion?: unknown },
+): {
+  platform: ClientPlatform;
+  hasExplicitPlatform: boolean;
+  appVersion: string | null;
+} {
+  const headerPlatform = c.req.header('X-Brainbow-Platform');
+  const rawPlatform = headerPlatform && headerPlatform.trim() ? headerPlatform : body?.platform;
+  const hasExplicitPlatform = typeof rawPlatform === 'string' && rawPlatform.trim().length > 0;
+  const platform = normalizePlatform(rawPlatform);
+
+  const headerVersion = c.req.header('X-Brainbow-Version');
+  const rawVersion = headerVersion && headerVersion.trim() ? headerVersion : body?.appVersion;
+  const appVersion = normalizeAppVersion(rawVersion);
+
+  return { platform, hasExplicitPlatform, appVersion };
+}
+
+export async function recordAuthEvent(
+  db: Pool | PoolClient,
+  params: {
+    userId: string;
+    eventType: AuthEventType;
+    platform?: ClientPlatform;
+    appVersion?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await db.query(
+    `INSERT INTO auth_events (user_id, event_type, platform, app_version, metadata)
+     VALUES ($1, $2, $3, $4, $5::jsonb)`,
+    [
+      params.userId,
+      params.eventType,
+      params.platform ?? 'web',
+      params.appVersion ?? null,
+      JSON.stringify(params.metadata ?? {}),
+    ],
+  );
+}
 
 export type AppVariables = {
   userId: string;
@@ -106,6 +177,8 @@ const anonymousBodySchema = z
     timezone: z.string().trim().min(1).max(64).optional(),
     displayName: z.string().trim().min(1).max(16).optional(),
     countryFlag: z.string().trim().min(1).max(12).optional(),
+    platform: z.string().trim().max(16).optional(),
+    appVersion: z.string().trim().max(32).optional(),
   })
   .optional();
 
@@ -114,6 +187,8 @@ const linkBodySchema = z.object({
   providerSub: z.string().trim().min(1).max(255),
   identityToken: z.string().min(1).max(8192).optional(),
   email: z.string().trim().email().max(255).optional(),
+  platform: z.string().trim().max(16).optional(),
+  appVersion: z.string().trim().max(32).optional(),
 });
 
 async function verifyProviderAssertion(params: {
@@ -163,13 +238,17 @@ export function createAuthRoutes(): Hono {
     const displayName = (parsed.data?.displayName || 'Player').slice(0, 16);
     const rawFlag = parsed.data?.countryFlag || '🌐';
     const countryFlag = FLAGS.has(rawFlag) ? rawFlag : '🌐';
+    const { platform, appVersion } = extractClientMeta(c, parsed.data);
 
     const userId = await withTransaction(async (client) => {
       const uRes = await client.query<{ id: string }>(
-        `INSERT INTO users (auth_provider, timezone, coin_balance)
-         VALUES ('anonymous', $1, $2)
+        `INSERT INTO users (
+           auth_provider, timezone, coin_balance,
+           platform, app_version, last_login_at, last_seen_at, streak_freezes
+         )
+         VALUES ('anonymous', $1, $2, $3, $4, now(), now(), 1)
          RETURNING id`,
-        [timezone, STARTER_GOLD],
+        [timezone, STARTER_GOLD, platform, appVersion],
       );
       const id = uRes.rows[0]!.id;
 
@@ -191,7 +270,23 @@ export function createAuthRoutes(): Hono {
         [id],
       );
 
+      await recordAuthEvent(client, {
+        userId: id,
+        eventType: 'register_anon',
+        platform,
+        appVersion,
+        metadata: { timezone, countryFlag },
+      });
+
       return id;
+    });
+
+    notifyOpsEvent('register_anon', {
+      userId,
+      displayName,
+      countryFlag,
+      platform,
+      appVersion,
     });
 
     const token = await signAuthToken(userId, 'anonymous');
@@ -216,6 +311,7 @@ export function createAuthRoutes(): Hono {
     }
 
     const { provider, providerSub, identityToken, email } = parsed.data;
+    const { platform, hasExplicitPlatform, appVersion } = extractClientMeta(c, parsed.data);
     const assertion = await verifyProviderAssertion({ provider, providerSub, identityToken });
     if (!assertion.ok) {
       return c.json(
@@ -224,63 +320,138 @@ export function createAuthRoutes(): Hono {
       );
     }
 
-    const targetUserId = await withTransaction(async (client) => {
-      const existingRes = await client.query<{ id: string }>(
-        `SELECT id FROM users
-         WHERE auth_provider = $1 AND provider_sub = $2 AND deleted_at IS NULL
-         FOR UPDATE`,
-        [provider, assertion.sub],
-      );
+    const linkEventType: AuthEventType = provider === 'apple' ? 'link_apple' : 'link_google';
 
-      const existing = existingRes.rows[0];
-      if (existing) {
-        if (existing.id === currentUserId) {
-          if (email) {
-            await client.query(
-              `UPDATE users SET email = COALESCE($1, email), updated_at = now() WHERE id = $2`,
-              [email, currentUserId],
-            );
-          }
-          return currentUserId;
-        }
-
-        // Another account already owns this providerSub: merge any non-duplicate inventory
-        // from an anonymous shell and switch cleanly to the linked account.
-        const currentRes = await client.query<{ auth_provider: string }>(
-          `SELECT auth_provider FROM users WHERE id = $1 FOR UPDATE`,
-          [currentUserId],
+    const { targetUserId, resolvedPlatform, resolvedVersion } = await withTransaction(
+      async (client) => {
+        const existingRes = await client.query<{ id: string }>(
+          `SELECT id FROM users
+           WHERE auth_provider = $1 AND provider_sub = $2 AND deleted_at IS NULL
+           FOR UPDATE`,
+          [provider, assertion.sub],
         );
-        if (currentRes.rows[0]?.auth_provider === 'anonymous') {
-          await client.query(
-            `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
-             SELECT $1, item_key, acquired_via, price_paid
-             FROM user_inventory
-             WHERE user_id = $2
-             ON CONFLICT (user_id, item_key) DO NOTHING`,
-            [existing.id, currentUserId],
-          );
 
-          const profRes = await client.query<{ total_solved: number }>(
-            `SELECT total_solved FROM profiles WHERE user_id = $1`,
-            [currentUserId],
-          );
-          if ((profRes.rows[0]?.total_solved ?? 0) === 0) {
-            await client.query(`DELETE FROM users WHERE id = $1`, [currentUserId]);
+        const existing = existingRes.rows[0];
+        let resolvedId: string;
+        let mergedFromUserId: string | undefined;
+
+        if (existing) {
+          if (existing.id === currentUserId) {
+            resolvedId = currentUserId;
+          } else {
+            // Another account already owns this providerSub: merge any non-duplicate inventory
+            // from an anonymous shell and switch cleanly to the linked account.
+            const currentRes = await client.query<{ auth_provider: string }>(
+              `SELECT auth_provider FROM users WHERE id = $1 FOR UPDATE`,
+              [currentUserId],
+            );
+            if (currentRes.rows[0]?.auth_provider === 'anonymous') {
+              await client.query(
+                `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
+                 SELECT $1, item_key, acquired_via, price_paid
+                 FROM user_inventory
+                 WHERE user_id = $2
+                 ON CONFLICT (user_id, item_key) DO NOTHING`,
+                [existing.id, currentUserId],
+              );
+
+              const profRes = await client.query<{ total_solved: number }>(
+                `SELECT total_solved FROM profiles WHERE user_id = $1`,
+                [currentUserId],
+              );
+              if ((profRes.rows[0]?.total_solved ?? 0) === 0) {
+                await client.query(`DELETE FROM users WHERE id = $1`, [currentUserId]);
+              }
+              mergedFromUserId = currentUserId;
+            }
+            resolvedId = existing.id;
           }
-        }
-        return existing.id;
-      }
 
-      await client.query(
-        `UPDATE users
-         SET auth_provider = $1,
-             provider_sub = $2,
-             email = COALESCE($3, email),
-             updated_at = now()
-         WHERE id = $4`,
-        [provider, assertion.sub, email ?? null, currentUserId],
-      );
-      return currentUserId;
+          const updated = await client.query<{
+            platform: ClientPlatform;
+            app_version: string | null;
+          }>(
+            `UPDATE users
+             SET email = COALESCE($1, email),
+                 platform = COALESCE($2, platform),
+                 app_version = COALESCE($3, app_version),
+                 last_login_at = now(),
+                 last_seen_at = now(),
+                 updated_at = now()
+             WHERE id = $4
+             RETURNING platform, app_version`,
+            [email ?? null, hasExplicitPlatform ? platform : null, appVersion, resolvedId],
+          );
+          const finalPlatform = updated.rows[0]?.platform ?? platform;
+          const finalVersion = updated.rows[0]?.app_version ?? appVersion;
+
+          await recordAuthEvent(client, {
+            userId: resolvedId,
+            eventType: linkEventType,
+            platform: finalPlatform,
+            appVersion: finalVersion,
+            metadata: {
+              provider,
+              hasEmail: Boolean(email),
+              ...(mergedFromUserId ? { mergedFromUserId } : {}),
+            },
+          });
+
+          return {
+            targetUserId: resolvedId,
+            resolvedPlatform: finalPlatform,
+            resolvedVersion: finalVersion,
+          };
+        }
+
+        const updated = await client.query<{
+          platform: ClientPlatform;
+          app_version: string | null;
+        }>(
+          `UPDATE users
+           SET auth_provider = $1,
+               provider_sub = $2,
+               email = COALESCE($3, email),
+               platform = COALESCE($4, platform),
+               app_version = COALESCE($5, app_version),
+               last_login_at = now(),
+               last_seen_at = now(),
+               updated_at = now()
+           WHERE id = $6
+           RETURNING platform, app_version`,
+          [
+            provider,
+            assertion.sub,
+            email ?? null,
+            hasExplicitPlatform ? platform : null,
+            appVersion,
+            currentUserId,
+          ],
+        );
+        const finalPlatform = updated.rows[0]?.platform ?? platform;
+        const finalVersion = updated.rows[0]?.app_version ?? appVersion;
+
+        await recordAuthEvent(client, {
+          userId: currentUserId,
+          eventType: linkEventType,
+          platform: finalPlatform,
+          appVersion: finalVersion,
+          metadata: { provider, hasEmail: Boolean(email) },
+        });
+
+        return {
+          targetUserId: currentUserId,
+          resolvedPlatform: finalPlatform,
+          resolvedVersion: finalVersion,
+        };
+      },
+    );
+
+    notifyOpsEvent('account_linked', {
+      userId: targetUserId,
+      provider,
+      platform: resolvedPlatform,
+      appVersion: resolvedVersion,
     });
 
     const token = await signAuthToken(targetUserId, provider);
@@ -289,7 +460,17 @@ export function createAuthRoutes(): Hono {
 
   app.delete('/v1/me', requireAuth, async (c) => {
     const userId = c.get('userId');
-    await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    const { platform, appVersion } = extractClientMeta(c);
+    await withTransaction(async (client) => {
+      await recordAuthEvent(client, {
+        userId,
+        eventType: 'delete_account',
+        platform,
+        appVersion,
+      });
+      // ON DELETE CASCADE cleanly purges auth_events, streak_freeze_uses, runs, ledger, etc.
+      await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    });
     return c.json({ ok: true });
   });
 
