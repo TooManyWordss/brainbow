@@ -73,6 +73,8 @@ window.addEventListener('keydown',e=>{
 
 let payPlan='annual';
 const PERK_ICONS={
+  archive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  freeze:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.3-7.5 9.5-4.4-1.2-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M9.5 12l1.8 1.8 3.5-3.8"/></svg>',
   unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="9" r="4.5"/><path d="M4.5 20c1.6-3 4.3-4.5 7.5-4.5s5.9 1.5 7.5 4.5"/></svg>',
   gold:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 4h10l5 8-5 8H7l-5-8z"/><path d="M10 12h4M12 10v4" stroke-linecap="round"/></svg>',
   ring:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" stroke-dasharray="2 2.4"/></svg>'
@@ -93,9 +95,9 @@ function openPaywall(){
     '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:var(--s3)" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<p class="muted" style="margin:var(--s1) 0 0">For players who want the whole spectrum.</p>'+
     '<ul class="perks">'+
-      '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.unlock+'</span><span><b>Every hairstyle, hat, glasses and backdrop</b><span class="muted small">Dress your 3D avatar without spending gold.</span></span></li>'+
-      '<li><span class="pi" style="--c:var(--w3)">'+PERK_ICONS.gold+'</span><span><b>Double gold</b><span class="muted small">2× gold from every puzzle you solve.</span></span></li>'+
-      '<li><span class="pi" style="--c:var(--w6)">'+PERK_ICONS.ring+'</span><span><b>Spectrum ring</b><span class="muted small">A rainbow ring around your avatar on the leaderboard.</span></span></li>'+
+      '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.archive+'</span><span><b>Full 12-month puzzle archive</b><span class="muted small">Replay any past day beyond the 7-day free window.</span></span></li>'+
+      '<li><span class="pi" style="--c:var(--w3)">'+PERK_ICONS.freeze+'</span><span><b>2 monthly Streak Freezes</b><span class="muted small">Automatically protect your streak if you miss a day.</span></span></li>'+
+      '<li><span class="pi" style="--c:var(--w6)">'+PERK_ICONS.ring+'</span><span><b>All 3D avatar items, 2× gold and spectrum ring</b><span class="muted small">Dress up freely and earn double gold from puzzles.</span></span></li>'+
     '</ul>'+
     '<div class="seg" role="radiogroup" aria-label="Billing">'+
       Object.keys(PLANS).map(k=>'<button role="radio" aria-checked="'+(k===payPlan)+'" class="'+(k===payPlan?'on':'')+'" data-act="plan" data-k="'+k+'">'+PLANS[k].label+(PLANS[k].note?' <span class="off">'+PLANS[k].note+'</span>':'')+'</button>').join('')+

@@ -10,7 +10,8 @@ const DAY_ICONS={
   star:'<svg class="star-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2c.45 0 .85.24 1.05.64l2.45 4.96 5.48.8c.9.13 1.26 1.24.6 1.88l-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38l-4.96 2.58c-.8.42-1.75-.26-1.6-1.16l.94-5.46-3.96-3.86c-.66-.64-.3-1.75.6-1.88l5.48-.8 2.45-4.96c.2-.4.6-.64 1.05-.64z"/><path class="star-sh" d="M12 12.6l5.62-2.96-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38V12.6z" fill="#D97700" opacity=".38"/><path class="star-hi" d="M12 3.3l-2.1 4.28-4.72.69 3.4 3.31L12 10.6l.95-5.75L12 3.3z" fill="#FFFDE0" opacity=".78"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
   die:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>',
-  quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18"/></svg>'
+  quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18"/></svg>',
+  share:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>'
 };
 
 const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
@@ -90,12 +91,16 @@ function calendarHTML(){
   let cells=''; for(let i=0;i<lead;i++) cells+='<span aria-hidden="true"></span>';
   for(let d=1;d<=nd;d++){
     const ds=calMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, lv=fut?0:heatLv(ds), mins=Math.round(dayMinutes(ds));
-    cells+='<button class="hday h'+lv+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+
-      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+'">'+d+'</button>';
+    const locked=!fut&&typeof isDateLocked==='function'&&isDateLocked(ds);
+    cells+='<button class="hday h'+lv+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+(locked?' data-locked="1" style="opacity:0.55"':'')+
+      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+(locked?', Brainbow Plus archive':'')+'">'+d+'</button>';
   }
   return '<section class="card calcard" id="daycal" aria-label="Activity calendar">'+
     '<div class="calnav"><b>'+esc(first.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+'</b>'+
-      '<div class="calq">'+quick.map(([l,d])=>'<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'" aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago">'+l+'</button>').join('')+'</div>'+
+      '<div class="calq">'+quick.map(([l,d])=>{
+        const ql=typeof isDateLocked==='function'&&isDateLocked(d);
+        return '<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'"'+(ql?' data-locked="1" style="opacity:0.55"':'')+' aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago'+(ql?', Brainbow Plus archive':'')+'">'+l+'</button>';
+      }).join('')+'</div>'+
       '<div class="cala">'+
         '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>'+CAL_AR[0]+'</button>'+
         '<button class="ar" data-act="calm" data-k="1" aria-label="Next month"'+(canFwd?'':' disabled')+'>'+CAL_AR[1]+'</button>'+
@@ -122,6 +127,7 @@ function heroHTML(next, n, totalStars){
       '<p class="hero-sub">Every intelligence trained and '+totalStars+' gold stars collected. See how your Mind map grew.</p>'+
       '<div class="hero-acts">'+
         '<button class="btn hero-mind" data-act="nav" data-v="mind">See your Mind map</button>'+
+        '<button class="btn sm hero-rand" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share</button>'+
       '</div>'+
     '</section>';
   }
@@ -230,10 +236,17 @@ function vDaily(){
       '<span class="quizrow-tx">Rate yourself on the eight intelligences</span>'+
       '<span class="quizrow-ar" aria-hidden="true">'+DAY_ICONS.right+'</span>'+
     '</button>'+
+    (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' spectrum</button></div>':'')+
     '<p class="dayfoot muted small">Train all 8 intelligences to complete your Daily Spectrum, or solve all '+GAMES.length+' for a Full Rainbow.</p>';
 }
 
 function goDate(d){
   const today=todayStr(); if(d>today) d=today;
+  if(typeof isDateLocked==='function'&&isDateLocked(d)){
+    sfx('tap');
+    toast('Past 7 days are free. Join Brainbow Plus for the full 12-month archive.');
+    if(typeof openPaywall==='function') openPaywall();
+    return;
+  }
   playDate=d; calMonth=d.slice(0,7); if(cur!=='daily') setView('daily'); else renderView();
 }

@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { pool } from './db/pool.js';
+import { createAdminRoutes } from './modules/admin.js';
 import { createAuthRoutes } from './modules/auth.js';
 import { createBillingRoutes } from './modules/billing.js';
 import { createBootstrapRoutes } from './modules/bootstrap.js';
@@ -86,7 +87,13 @@ export function createApp(): Hono {
         return '';
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization'],
+      allowHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Brainbow-Platform',
+        'X-Brainbow-Version',
+        'X-Admin-Key',
+      ],
       exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'],
       maxAge: 86400,
     }),
@@ -109,6 +116,7 @@ export function createApp(): Hono {
   app.route('/', createSyncRoutes());
   app.route('/', createLeaderboardRoutes());
   app.route('/', createBillingRoutes());
+  app.route('/', createAdminRoutes());
 
   app.notFound((c) => {
     return c.json({ error: 'not_found', message: `Route ${c.req.method} ${c.req.path} not found` }, 404);

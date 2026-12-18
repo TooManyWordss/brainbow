@@ -154,6 +154,7 @@ function setAvMode(next){
   else renderView();
 }
 function vProfile(){
+  if(typeof ensureFreezeRefill==='function') ensureFreezeRefill();
   if(!avEdit||!avDraft) avDraft=Object.assign({},S.avatar);
   const m=avMode();
   const plan=PLANS[S.premiumPlan]||PLANS.annual;
@@ -202,12 +203,13 @@ function vProfile(){
       '</div>';
 
   /* gold and Plus: two slim rows in one card (the full gold shop lives in the Get gold sheet) */
-  const goldRow='<div class="setrow"><span class="lbl"><span class="goldamt"><span class="coinic"></span>Gold <span class="muted" style="font-weight:600">·</span> <span class="num">'+S.coins+'</span></span><small>You mostly earn it by solving puzzles</small></span>'+
+  const freezes=S.streakFreezes||0;
+  const goldRow='<div class="setrow"><span class="lbl"><span class="goldamt"><span class="coinic"></span>Gold <span class="muted" style="font-weight:600">·</span> <span class="num">'+S.coins+'</span></span><small>You mostly earn it by solving puzzles'+(S.premium?'':' · '+freezes+' Streak '+(freezes===1?'Freeze':'Freezes')+' left')+'</small></span>'+
     '<button class="btn sm" data-act="gold">Get gold</button></div>';
   const plusMark='<span class="plusav"><span class="ava plus" style="--abg:var(--inset)">'+PLUS_IC+'</span></span>';
   const plusRow=S.premium
-    ?'<div class="setrow">'+plusMark+'<span class="lbl">Brainbow Plus · '+plan.label.toLowerCase()+'<small>Everything unlocked, 2× gold, spectrum ring. Demo membership, nothing is charged.</small></span><button class="btn sm" data-act="cancelprem">End</button></div>'
-    :'<button class="setrow" data-act="paywall">'+plusMark+'<span class="lbl">Brainbow Plus<small>Every item unlocked, 2× gold and a spectrum ring</small></span>'+CHEV+'</button>';
+    ?'<div class="setrow">'+plusMark+'<span class="lbl">Brainbow Plus · '+plan.label.toLowerCase()+'<small>Full archive, 2 monthly freezes ('+freezes+' left), all avatar items, 2× gold.</small></span><button class="btn sm" data-act="cancelprem">End</button></div>'
+    :'<button class="setrow" data-act="paywall">'+plusMark+'<span class="lbl">Brainbow Plus<small>Full 12-month archive, 2 monthly freezes, all avatar items and 2× gold</small></span>'+CHEV+'</button>';
 
   return '<h1 class="sr">Profile</h1>'+heroCard+
     '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid">'+

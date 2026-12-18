@@ -5,7 +5,7 @@
                   grounded studio shadow, and dual render finishes (Toon Ink / Soft Clay).
    AV3D.viewer  → interactive live 3D studio preview (360° drag, smooth camera focus, blink, wave)
    AV3D.hydrate → fills every <img data-avk> on the page with cached rendered snapshots. */
-const AV3D=(()=>{
+window.AV3D=(()=>{
   const T=window.THREE;
   let ok=false; try{ ok=!!(T && document.createElement('canvas').getContext('webgl')); }catch(e){}
   const AVKEYS=['skin','shape','jaw','cheeks','detail','eyes','eyeC','brows','nose','mouth','facial',

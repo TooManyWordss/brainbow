@@ -37,6 +37,12 @@ async function jsonReq<T = any>(
   return { status: res.status, body, headers: res.headers };
 }
 
+function addDaysUtc(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
 test('Brainbow live Neon API end-to-end suite', async (t) => {
   const today = new Date().toISOString().slice(0, 10);
   const testRunPrefix = `test-${randomUUID()}`;
@@ -55,10 +61,14 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
   });
 
   // 2. Anonymous auth & bootstrap
-  await t.test('2. POST /v1/auth/anonymous creates user with 20 starter gold & profile', async () => {
+  await t.test('2. POST /v1/auth/anonymous creates user with 20 starter gold, audit event & platform', async () => {
     const res = await jsonReq('/v1/auth/anonymous', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Brainbow-Platform': 'ios',
+        'X-Brainbow-Version': '1.2.3',
+      },
       body: JSON.stringify({
         timezone: 'UTC',
         displayName: 'TestPilot',
@@ -85,7 +95,42 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
     assert.equal(boot.body.profile.mindScore, 70);
     assert.equal(boot.body.solved, 0);
     assert.equal(boot.body.streakN, 0);
+    assert.equal(boot.body.streakFreezes, 1);
+    assert.deepEqual(boot.body.frozenDates, []);
     assert.ok(boot.body.owned.i.includes('bg:0'));
+
+    // Verify users platform/version/last_login_at/last_seen_at & auth_events register_anon row
+    const userMetaRes = await pool.query<{
+      platform: string;
+      app_version: string | null;
+      last_login_at: Date | null;
+      last_seen_at: Date | null;
+      streak_freezes: number;
+    }>(
+      `SELECT platform, app_version, last_login_at, last_seen_at, streak_freezes
+       FROM users WHERE id = $1`,
+      [userId],
+    );
+    assert.equal(userMetaRes.rows[0]?.platform, 'ios');
+    assert.equal(userMetaRes.rows[0]?.app_version, '1.2.3');
+    assert.ok(userMetaRes.rows[0]?.last_login_at instanceof Date);
+    assert.ok(userMetaRes.rows[0]?.last_seen_at instanceof Date);
+    assert.equal(userMetaRes.rows[0]?.streak_freezes, 1);
+
+    const authEvRes = await pool.query<{
+      event_type: string;
+      platform: string;
+      app_version: string | null;
+    }>(
+      `SELECT event_type, platform, app_version FROM auth_events
+       WHERE user_id = $1 ORDER BY created_at ASC`,
+      [userId],
+    );
+    // Bootstrap within 30 min of register_anon must be throttled -> only 1 event
+    assert.equal(authEvRes.rowCount, 1);
+    assert.equal(authEvRes.rows[0]?.event_type, 'register_anon');
+    assert.equal(authEvRes.rows[0]?.platform, 'ios');
+    assert.equal(authEvRes.rows[0]?.app_version, '1.2.3');
   });
 
   // 3. First daily solve
@@ -557,6 +602,8 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
+        'X-Brainbow-Platform': 'android',
+        'X-Brainbow-Version': '1.2.4',
       },
       body: JSON.stringify({
         provider: 'apple',
@@ -568,6 +615,281 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
     assert.equal(linkRes.body.userId, userId);
     assert.equal(linkRes.body.provider, 'apple');
     token = linkRes.body.token;
+
+    // Verify link_apple auth_event and updated platform/app_version
+    const linkEvRes = await pool.query<{
+      event_type: string;
+      platform: string;
+      app_version: string | null;
+    }>(
+      `SELECT event_type, platform, app_version FROM auth_events
+       WHERE user_id = $1 AND event_type = 'link_apple'`,
+      [userId],
+    );
+    assert.equal(linkEvRes.rowCount, 1);
+    assert.equal(linkEvRes.rows[0]?.platform, 'android');
+    assert.equal(linkEvRes.rows[0]?.app_version, '1.2.4');
+  });
+
+  // 9c. Streak Freeze + 7-day Archive gate + Plus freeze refill
+  await t.test('9c. Streak Freeze saves a 2-day gap & 7-day archive gate enforces Plus', async () => {
+    const createRes = await jsonReq('/v1/auth/anonymous', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Brainbow-Platform': 'web',
+        'X-Brainbow-Version': '2.0.0',
+      },
+      body: JSON.stringify({
+        timezone: 'UTC',
+        displayName: 'FreezeTester',
+        countryFlag: '🇯🇵',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const freezeToken = createRes.body.token as string;
+    const freezeUserId = createRes.body.userId as string;
+    createdUserIds.push(freezeUserId);
+
+    // Simulate a 5-day streak whose last solved date was 2 days ago (1 day missed = yesterday)
+    const twoDaysAgo = addDaysUtc(today, -2);
+    const yesterday = addDaysUtc(today, -1);
+    await pool.query(
+      `UPDATE profiles
+       SET streak_current = 5, streak_best = 5, streak_last_date = $1::date
+       WHERE user_id = $2`,
+      [twoDaysAgo, freezeUserId],
+    );
+
+    const freezeSync = await jsonReq('/v1/sync/events', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${freezeToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        events: [
+          {
+            id: 'ev-freeze-save',
+            type: 'run_completed',
+            idempotencyKey: `${testRunPrefix}:freeze-save`,
+            gameId: 'ripple',
+            playDate: today,
+            score: 85,
+            durationSec: 25,
+          },
+        ],
+      }),
+    });
+    assert.equal(freezeSync.status, 200);
+    assert.equal(freezeSync.body.rejected.length, 0);
+    assert.equal(freezeSync.body.processed[0].result.usedStreakFreeze, true);
+    assert.equal(freezeSync.body.state.streakN, 6);
+    assert.equal(freezeSync.body.state.streakLast, today);
+    assert.equal(freezeSync.body.state.streakFreezes, 0);
+    assert.ok(freezeSync.body.state.frozenDates.includes(yesterday));
+
+    // Verify streak_freeze_uses row in Neon DB directly
+    const freezeDbRes = await pool.query<{ frozen_date: string }>(
+      `SELECT frozen_date FROM streak_freeze_uses WHERE user_id = $1`,
+      [freezeUserId],
+    );
+    assert.equal(freezeDbRes.rowCount, 1);
+    assert.equal(freezeDbRes.rows[0]?.frozen_date, yesterday);
+
+    // Archive >7 days rejected for free user
+    const oldArchiveDate = addDaysUtc(today, -10);
+    const recentArchiveDate = addDaysUtc(today, -5);
+    const olderMonthDate = addDaysUtc(today, -45);
+    const olderMonth = olderMonthDate.slice(0, 7);
+
+    const freeArchMonth = await jsonReq(`/v1/me/archive?month=${olderMonth}`, {
+      headers: { Authorization: `Bearer ${freezeToken}` },
+    });
+    assert.equal(freeArchMonth.status, 200);
+    assert.equal(freeArchMonth.body.plusLocked, true);
+    assert.equal(freeArchMonth.body.freeWindowDays, 7);
+
+    const archiveAttempt = await jsonReq('/v1/sync/events', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${freezeToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        events: [
+          {
+            id: 'ev-old-locked',
+            type: 'run_completed',
+            idempotencyKey: `${testRunPrefix}:old-archive-locked`,
+            gameId: 'ripple',
+            playDate: oldArchiveDate,
+            score: 90,
+            durationSec: 20,
+          },
+          {
+            id: 'ev-recent-ok',
+            type: 'run_completed',
+            idempotencyKey: `${testRunPrefix}:recent-archive-ok`,
+            gameId: 'ripple',
+            playDate: recentArchiveDate,
+            score: 90,
+            durationSec: 20,
+          },
+        ],
+      }),
+    });
+    assert.equal(archiveAttempt.status, 200);
+    assert.equal(archiveAttempt.body.rejected.length, 1);
+    assert.equal(archiveAttempt.body.rejected[0].id, 'ev-old-locked');
+    assert.equal(archiveAttempt.body.rejected[0].reason, 'plus_required_archive');
+    assert.equal(archiveAttempt.body.processed.length, 1);
+    assert.equal(archiveAttempt.body.processed[0].id, 'ev-recent-ok');
+
+    // Activate Plus via RevenueCat -> refills streakFreezes from 0 to 2 & unlocks >7d archive
+    const rcSecret = process.env.REVENUECAT_WEBHOOK_SECRET!;
+    const plusActivate = await jsonReq('/v1/webhooks/revenuecat', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${rcSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        api_version: '1.0',
+        event: {
+          type: 'INITIAL_PURCHASE',
+          id: `${testRunPrefix}:ev-freeze-plus`,
+          app_user_id: freezeUserId,
+          product_id: 'brainbow_plus_annual',
+          transaction_id: `${testRunPrefix}:rc-freeze-plus-tx`,
+          store: 'APP_STORE',
+          expiration_at_ms: Date.now() + 365 * 86_400_000,
+        },
+      }),
+    });
+    assert.equal(plusActivate.status, 200);
+    assert.equal(plusActivate.body.isPlus, true);
+
+    const plusBoot = await jsonReq('/v1/me/bootstrap', {
+      headers: { Authorization: `Bearer ${freezeToken}` },
+    });
+    assert.equal(plusBoot.status, 200);
+    assert.equal(plusBoot.body.profile.isPlus, true);
+    assert.equal(plusBoot.body.streakFreezes, 2);
+
+    const plusArchMonth = await jsonReq(`/v1/me/archive?month=${olderMonth}`, {
+      headers: { Authorization: `Bearer ${freezeToken}` },
+    });
+    assert.equal(plusArchMonth.status, 200);
+    assert.equal(plusArchMonth.body.plusLocked, false);
+
+    // Now the >7 days archive play succeeds!
+    const oldUnlocked = await jsonReq('/v1/sync/events', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${freezeToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        events: [
+          {
+            id: 'ev-old-unlocked',
+            type: 'run_completed',
+            idempotencyKey: `${testRunPrefix}:old-archive-unlocked`,
+            gameId: 'ripple',
+            playDate: oldArchiveDate,
+            score: 95,
+            durationSec: 22,
+          },
+        ],
+      }),
+    });
+    assert.equal(oldUnlocked.status, 200);
+    assert.equal(oldUnlocked.body.rejected.length, 0);
+    assert.equal(oldUnlocked.body.processed.length, 1);
+    assert.equal(oldUnlocked.body.processed[0].result.isFirstSolve, true);
+
+    // Link via Google & verify link_google auth_event
+    const googleLink = await jsonReq('/v1/auth/link', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${freezeToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        provider: 'google',
+        providerSub: `google-sub-${testRunPrefix}`,
+        email: 'freeze@example.com',
+      }),
+    });
+    assert.equal(googleLink.status, 200);
+    const gEv = await pool.query(
+      `SELECT id FROM auth_events WHERE user_id = $1 AND event_type = 'link_google'`,
+      [freezeUserId],
+    );
+    assert.equal(gEv.rowCount, 1);
+
+    // Delete FreezeTester cleanly via DELETE /v1/me
+    const delFreeze = await jsonReq('/v1/me', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${googleLink.body.token}` },
+    });
+    assert.equal(delFreeze.status, 200);
+
+    const checkFreezeRows = await pool.query(
+      `SELECT user_id FROM streak_freeze_uses WHERE user_id = $1`,
+      [freezeUserId],
+    );
+    assert.equal(checkFreezeRows.rowCount, 0);
+    const checkAuthRows = await pool.query(
+      `SELECT id FROM auth_events WHERE user_id = $1`,
+      [freezeUserId],
+    );
+    assert.equal(checkAuthRows.rowCount, 0);
+
+    const fIdx = createdUserIds.indexOf(freezeUserId);
+    if (fIdx !== -1) createdUserIds.splice(fIdx, 1);
+  });
+
+  // 9d. Founder Admin Overview endpoint
+  await t.test('9d. GET /v1/admin/overview enforces X-Admin-Key and returns live metrics', async () => {
+    const adminKey = process.env.ADMIN_API_KEY;
+    assert.ok(adminKey, 'ADMIN_API_KEY must be set');
+
+    const missingKey = await jsonReq('/v1/admin/overview');
+    assert.equal(missingKey.status, 401);
+
+    const wrongKey = await jsonReq('/v1/admin/overview', {
+      headers: { 'X-Admin-Key': 'wrong-admin-key-value' },
+    });
+    assert.equal(wrongKey.status, 401);
+
+    const okRes = await jsonReq('/v1/admin/overview', {
+      headers: { 'X-Admin-Key': adminKey },
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(typeof okRes.body.totals.users, 'number');
+    assert.ok(okRes.body.totals.users >= 1);
+    assert.equal(typeof okRes.body.totals.linkedUsers, 'number');
+    assert.ok(okRes.body.totals.linkedUsers >= 1);
+    assert.equal(typeof okRes.body.totals.plusActive, 'number');
+    assert.ok(okRes.body.totals.plusActive >= 1);
+    assert.equal(typeof okRes.body.totals.totalRuns, 'number');
+    assert.ok(okRes.body.totals.totalRuns >= 1);
+    assert.equal(typeof okRes.body.totals.totalPoints, 'number');
+    assert.equal(typeof okRes.body.activity.newToday, 'number');
+    assert.equal(typeof okRes.body.activity.new7d, 'number');
+    assert.equal(typeof okRes.body.activity.dau, 'number');
+    assert.equal(typeof okRes.body.activity.wau, 'number');
+    assert.equal(typeof okRes.body.activity.mau, 'number');
+    assert.ok(Array.isArray(okRes.body.topGames));
+    assert.ok(okRes.body.topGames.length >= 1);
+    assert.ok(Array.isArray(okRes.body.recentAuthEvents));
+    assert.ok(
+      okRes.body.recentAuthEvents.some(
+        (ev: any) => ev.userId === userId && ev.eventType === 'link_apple',
+      ),
+    );
   });
 
   // 10. Account deletion (App Store 5.1.1(v) + clean Neon DB)
@@ -594,6 +916,10 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
     assert.equal(checkLedger.rowCount, 0);
     const checkIap = await pool.query(`SELECT id FROM iap_transactions WHERE user_id = $1`, [userId]);
     assert.equal(checkIap.rowCount, 0);
+    const checkAuthEvents = await pool.query(`SELECT id FROM auth_events WHERE user_id = $1`, [userId]);
+    assert.equal(checkAuthEvents.rowCount, 0);
+    const checkFreezes = await pool.query(`SELECT user_id FROM streak_freeze_uses WHERE user_id = $1`, [userId]);
+    assert.equal(checkFreezes.rowCount, 0);
 
     // Remove from cleanup list since already deleted
     const idx = createdUserIds.indexOf(userId);

@@ -240,7 +240,7 @@ function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); s
   const t=id&&$('#view [data-act="open"][data-g="'+id+'"]'); if(t) t.focus({preventScroll:true}); }
 function finishGame(score,secs){
   score=Math.max(0,Math.min(100,Math.round(score)));
-  const g=curGame; if(!g) return {reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false};
+  const g=curGame; if(!g) return {reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false,usedStreakFreeze:false};
   flushTime();
   const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
@@ -253,10 +253,25 @@ function finishGame(score,secs){
   dd[g.id]=Math.max(dd[g.id]||0,score);
   const justCompletedSpectrum=isFirstSolve&&specBefore===7&&dailySpectrumCount(playDate)===8;
   const today=todayStr();
+  let usedStreakFreeze=false;
   /* only today's puzzles count towards today's list and the streak */
   if(playDate===today){
     const t=freshToday(); if(!t.ids.includes(g.id)) t.ids.push(g.id);
-    if(S.streakLast!==today){ S.streakN=(S.streakLast===addDays(today,-1))?S.streakN+1:1; S.streakLast=today; }
+    if(S.streakLast!==today){
+      if(S.streakLast===addDays(today,-1)){
+        S.streakN+=1;
+      } else if(S.streakLast===addDays(today,-2) && (S.streakFreezes||0)>0){
+        S.streakFreezes-=1;
+        if(!Array.isArray(S.frozenDates)) S.frozenDates=[];
+        const missed=addDays(today,-1);
+        if(!S.frozenDates.includes(missed)) S.frozenDates.push(missed);
+        S.streakN+=1;
+        usedStreakFreeze=true;
+      } else {
+        S.streakN=1;
+      }
+      S.streakLast=today;
+    }
   }
   const dlv=diffLv();
   const baseGold=sc=>Math.round((Math.round(sc/10)+3)*DIFFS[dlv].gold)*(S.premium?2:1);
@@ -303,7 +318,7 @@ function finishGame(score,secs){
     syncUp();
   }
   renderHeader();
-  return {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum};
+  return {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze};
 }
 
 /* counting score on the results screen */
@@ -320,9 +335,11 @@ function showResult(score,sub){
   const secs=gElapsed(); stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
-  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum}=finishGame(score,secs);
+  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze}=finishGame(score,secs);
   gStage='done'; $('#playbar').hidden=true;
-  drawResult({score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum});
+  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv()};
+  if(typeof window!=='undefined') window._lastResult=resultData;
+  drawResult(resultData);
 }
 
 /* ---------- game implementations ---------- */

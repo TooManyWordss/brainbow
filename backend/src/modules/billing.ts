@@ -8,6 +8,8 @@ import {
   type GoldPackSku,
   type PlusSku,
 } from '../shared/catalog.js';
+import { notifyOpsEvent } from '../shared/notify.js';
+import { ensureMonthlyPlusFreezeRefill } from './bootstrap.js';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -225,6 +227,10 @@ export function createBillingRoutes(): Hono {
         [isPlusActive, plusDef.plan, expiresAt, userId],
       );
 
+      if (isPlusActive && (eventType === 'INITIAL_PURCHASE' || eventType === 'RENEWAL')) {
+        await ensureMonthlyPlusFreezeRefill(client, userId, true, now.getTime());
+      }
+
       return {
         duplicate: false as const,
         isPlus: isPlusActive,
@@ -238,6 +244,32 @@ export function createBillingRoutes(): Hono {
     }
     if ('ignored' in outcome) {
       return c.json({ ok: true, ignored: true, reason: outcome.reason });
+    }
+
+    if (!outcome.duplicate) {
+      if ('goldCredited' in outcome && typeof outcome.goldCredited === 'number' && outcome.goldCredited > 0) {
+        notifyOpsEvent('purchase', {
+          userId,
+          eventType,
+          productId,
+          store,
+          goldCredited: outcome.goldCredited,
+          kind: 'consumable',
+        });
+      } else if (
+        'isPlus' in outcome &&
+        outcome.isPlus &&
+        (eventType === 'INITIAL_PURCHASE' || eventType === 'RENEWAL')
+      ) {
+        notifyOpsEvent('purchase', {
+          userId,
+          eventType,
+          productId,
+          store,
+          plan: outcome.plan,
+          kind: 'subscription',
+        });
+      }
     }
 
     return c.json({

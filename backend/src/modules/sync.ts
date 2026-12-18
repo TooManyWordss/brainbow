@@ -213,6 +213,7 @@ async function handleRunCompleted(
   // Lock user + profile rows for atomic balance, streak & totals updates
   const upRes = await client.query<{
     coin_balance: number;
+    streak_freezes: number;
     is_plus: boolean;
     plus_expires_at: Date | null;
     total_points: string;
@@ -221,7 +222,7 @@ async function handleRunCompleted(
     streak_best: number;
     streak_last_date: string | null;
   }>(
-    `SELECT u.coin_balance,
+    `SELECT u.coin_balance, u.streak_freezes,
             p.is_plus, p.plus_expires_at,
             p.total_points::text, p.total_solved,
             p.streak_current, p.streak_best, p.streak_last_date
@@ -253,8 +254,16 @@ async function handleRunCompleted(
     [userId, ev.playDate, ev.gameId],
   );
 
-  const prevBestScore = dailyRes.rows[0] ? dailyRes.rows[0].best_score : null;
-  const paidReplays = dailyRes.rows[0] ? dailyRes.rows[0].paid_replays : 0;
+  const existingDaily = dailyRes.rows[0] ?? null;
+
+  // Enforce 7-day free archive window for brand-new unsolved archive dates
+  const todayUtc = utcDateFromMs(nowMs);
+  if (ev.playDate < addDaysUtc(todayUtc, -7) && !isPlus && existingDaily == null) {
+    throw new EventRejectError('plus_required_archive');
+  }
+
+  const prevBestScore = existingDaily ? existingDaily.best_score : null;
+  const paidReplays = existingDaily ? existingDaily.paid_replays : 0;
 
   const { isFirstSolve, pointsDelta, goldAwarded, consumedPaidReplay } = computeRunRewards({
     score: ev.score,
@@ -389,13 +398,52 @@ async function handleRunCompleted(
     ],
   );
 
-  // Wallet ledger & coin balance update
+  // Streak update (only advances for today's date within +-14h UTC),
+  // with server-authoritative Streak Freeze on a single missed day (2-day gap).
+  let streakCurrent = up.streak_current;
+  let streakBest = up.streak_best;
+  let streakLastDate = up.streak_last_date;
+  let usedStreakFreeze = false;
+  let newStreakFreezes = up.streak_freezes;
+
+  if (isTodayWithinStreakWindow(ev.playDate, nowMs)) {
+    if (!streakLastDate || ev.playDate > streakLastDate) {
+      const yesterday = addDaysUtc(ev.playDate, -1);
+      const twoDaysAgo = addDaysUtc(ev.playDate, -2);
+
+      if (streakLastDate === yesterday) {
+        streakCurrent = streakCurrent + 1;
+      } else if (streakLastDate === twoDaysAgo && streakCurrent > 0 && up.streak_freezes > 0) {
+        newStreakFreezes = up.streak_freezes - 1;
+        usedStreakFreeze = true;
+        streakCurrent = streakCurrent + 1;
+        await client.query(
+          `INSERT INTO streak_freeze_uses (user_id, frozen_date)
+           VALUES ($1, $2::date)
+           ON CONFLICT (user_id, frozen_date) DO NOTHING`,
+          [userId, yesterday],
+        );
+      } else {
+        streakCurrent = 1;
+      }
+      streakLastDate = ev.playDate;
+      streakBest = Math.max(streakBest, streakCurrent);
+    }
+  }
+
+  // Wallet balance, streak freezes & last_seen_at update
+  const newBalance = up.coin_balance + goldAwarded;
+  await client.query(
+    `UPDATE users
+     SET coin_balance = $1,
+         streak_freezes = $2,
+         last_seen_at = now(),
+         updated_at = now()
+     WHERE id = $3`,
+    [newBalance, newStreakFreezes, userId],
+  );
+
   if (goldAwarded > 0) {
-    const newBalance = up.coin_balance + goldAwarded;
-    await client.query(
-      `UPDATE users SET coin_balance = $1, updated_at = now() WHERE id = $2`,
-      [newBalance, userId],
-    );
     await client.query(
       `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
        VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
@@ -408,20 +456,6 @@ async function handleRunCompleted(
         JSON.stringify({ gameId: ev.gameId, playDate: ev.playDate, score: ev.score, dlv }),
       ],
     );
-  }
-
-  // Streak update (only advances for today's date within +-14h UTC)
-  let streakCurrent = up.streak_current;
-  let streakBest = up.streak_best;
-  let streakLastDate = up.streak_last_date;
-
-  if (isTodayWithinStreakWindow(ev.playDate, nowMs)) {
-    if (!streakLastDate || ev.playDate > streakLastDate) {
-      const yesterday = addDaysUtc(ev.playDate, -1);
-      streakCurrent = streakLastDate === yesterday ? streakCurrent + 1 : 1;
-      streakLastDate = ev.playDate;
-      streakBest = Math.max(streakBest, streakCurrent);
-    }
   }
 
   const newTotalPoints = Number(up.total_points) + pointsDelta;
@@ -458,6 +492,7 @@ async function handleRunCompleted(
       goldAwarded,
       xpAwarded,
       mindScore,
+      usedStreakFreeze,
     },
   };
 }

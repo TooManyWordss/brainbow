@@ -35,7 +35,10 @@ const REST_CLOUD={
     const base=apiBase();
     if(!base) throw {code:'unavailable',message:'No API URL configured'};
     const o=opts||{};
-    const headers=Object.assign({},o.headers);
+    const headers=Object.assign({
+      'X-Brainbow-Platform':(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.platform)?NATIVE.platform:'web',
+      'X-Brainbow-Version':'1.2.0'
+    },o.headers);
     const token=o.noAuth?'':this.getToken();
     if(token) headers.Authorization='Bearer '+token;
     let body=o.body;
@@ -77,6 +80,9 @@ const REST_CLOUD={
     return {db:this,id:String(uid)};
   },
   pull(){ return this.req('/v1/me/bootstrap'); },
+  getArchive(month){
+    return this.req('/v1/me/archive?month='+encodeURIComponent(String(month||'')));
+  },
   flush(events){
     const flat=(events||[]).map(ev=>Object.assign({},ev.payload||{},{
       id:ev.idempotencyKey,
@@ -86,9 +92,15 @@ const REST_CLOUD={
     }));
     return this.req('/v1/sync/events',{method:'POST',body:{events:flat}});
   },
-  watchTop(n,onRows,onErr){
+  watchTop(n,onRows,onErr,scopeOpt){
     let stopped=false, timer=null;
     const limit=Math.max(1,Math.min(100,Number(n)||100));
+    const scope=['global','country','weekly'].includes(scopeOpt||lbScope)?(scopeOpt||lbScope):'global';
+    const lbUrl=()=>{
+      if(scope==='country') return '/v1/leaderboard?scope=country&country='+encodeURIComponent((typeof S!=='undefined'&&S&&S.flag)||'🌐')+'&limit='+limit;
+      if(scope==='weekly') return '/v1/leaderboard?scope=weekly&limit='+limit;
+      return '/v1/leaderboard?scope=global&limit='+limit;
+    };
     const normRow=r=>({
       id:String(r.user_id||r.userId||r.id||''),
       name:r.display_name||r.displayName||r.name||'Player',
@@ -102,7 +114,7 @@ const REST_CLOUD={
     const fetchOnce=async()=>{
       if(stopped||document.hidden||navigator.onLine===false) return;
       try{
-        const res=await inTime(this.req('/v1/leaderboard?scope=global&limit='+limit));
+        const res=await inTime(this.req(lbUrl()));
         if(stopped) return;
         const list=Array.isArray(res)?res:(res.rows||res.entries||res.leaderboard||[]);
         if(res&&res.me&&typeof res.me==='object'){
@@ -156,8 +168,8 @@ const CLOUD={
   getSave(id){ return this.read('data/users/'+id+'/progress'); },
   setSave(id,doc){ return this.db.doc('data/users/'+id+'/progress').set(doc); },
   /* top n players by points; onRows(rows, live) — live is false while showing a cached copy. Returns stop(). */
-  watchTop(n,onRows,onErr){
-    if(this.mode==='rest') return REST_CLOUD.watchTop(n,onRows,onErr);
+  watchTop(n,onRows,onErr,scopeOpt){
+    if(this.mode==='rest') return REST_CLOUD.watchTop(n,onRows,onErr,scopeOpt);
     return this.db.collection('players').orderBy('points','desc').limit(n).onSnapshot(s=>{
       onRows(s.docs.filter(d=>d.exists).map(d=>Object.assign({},d.data()||{},{id:d.id})), !(s.metadata&&s.metadata.fromCache));
     }, e=>onErr(String((e&&e.code)||'error')));
@@ -171,6 +183,8 @@ const CLOUD={
 /* globals other views read: DBNS (truthy once the cloud is reachable), UID (this player's id), syncBlocked (the
    leaderboard refuses our writes: guest), the leaderboard rows/state, lbMe (exact caller rank), and dbTried */
 let DBNS=null, UID=null, syncBlocked=false, lbUnsub=null, lbRows=null, lbMe=null, lbErr=null, lbLoaded=false, lbLive=false, dbTried=false;
+let lbScope='global';
+let lbSlowT=null;
 /* sync bookkeeping: pulled = remote state was read (writing before that could overwrite another device's progress);
    dirty = local changes not yet written; saveOff = the private save is refused, so only players/ is used */
 let pulled=false, dirty=false, busy=false, again=false, wiping=false, saveOff=false, onBoard=false, syncErr=false;
@@ -326,6 +340,16 @@ function applyServerState(res){
 
   const streakLast=firstDef(res.streakLast,res.streak_last_date,p.streakLast,p.streak_last_date);
   if(typeof streakLast==='string') S.streakLast=streakLast.slice(0,10);
+
+  const streakFreezes=firstDef(res.streakFreezes,res.streak_freezes,p.streakFreezes,p.streak_freezes);
+  if(streakFreezes!==undefined&&isFinite(Number(streakFreezes))) S.streakFreezes=Math.max(0,Math.round(Number(streakFreezes)));
+
+  const frozenDates=firstDef(res.frozenDates,res.frozen_dates,p.frozenDates,p.frozen_dates);
+  if(Array.isArray(frozenDates)){
+    S.frozenDates=frozenDates.map(d=>String(d||'').slice(0,10)).filter(Boolean);
+  } else if(frozenDates&&typeof frozenDates==='object'){
+    S.frozenDates=Object.assign({},frozenDates);
+  }
 
   const points=firstDef(res.points,res.totalPoints,res.total_points,p.points,p.totalPoints,p.total_points);
   if(points!==undefined&&isFinite(Number(points))) S.points=Math.max(0,Math.round(Number(points)));
@@ -500,7 +524,7 @@ function syncState(){
 }
 /* erase this player everywhere we can, then start fresh */
 async function deleteMyData(){
-  wiping=true; clearTimeout(syncT); clearTimeout(retryT);
+  wiping=true; clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
   if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
   if(DBNS&&UID){ try{ await inTime(CLOUD.remove(UID),8000); }catch(e){} }
   lockSave();
@@ -509,13 +533,27 @@ async function deleteMyData(){
 }
 
 function startLB(){ if(lbUnsub||!DBNS) return;
-  const tm=setTimeout(()=>{ if(!lbLoaded){ lbErr='slow'; if(cur==='live')renderView(); } },10000);
+  clearTimeout(lbSlowT);
+  lbSlowT=setTimeout(()=>{ if(!lbLoaded){ lbErr='slow'; if(cur==='live')renderView(); } },10000);
   try{
     lbUnsub=CLOUD.watchTop(100,(rows,live)=>{
-      lbLoaded=true; lbErr=null; lbLive=live; clearTimeout(tm); lbRows=rows;
+      lbLoaded=true; lbErr=null; lbLive=live; clearTimeout(lbSlowT); lbRows=rows;
       if(cur==='live')renderView();
-    }, code=>{ lbErr=code; lbLive=false; clearTimeout(tm); if(cur==='live')renderView(); });
-  }catch(e){ lbErr='error'; clearTimeout(tm); }
+    }, code=>{ lbErr=code; lbLive=false; clearTimeout(lbSlowT); if(cur==='live')renderView(); }, lbScope);
+  }catch(e){ lbErr='error'; clearTimeout(lbSlowT); }
+}
+function setLeaderboardScope(nextScope){
+  if(!['global','country','weekly'].includes(nextScope)) return;
+  if(nextScope===lbScope) return;
+  lbScope=nextScope;
+  if(CLOUD.mode==='rest'&&DBNS){
+    clearTimeout(lbSlowT);
+    if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+    lbLoaded=false; lbRows=null; lbMe=null; lbErr=null;
+    startLB();
+  } else if(typeof renderView==='function'){
+    renderView();
+  }
 }
 async function initSync(){
   /* the runtime can take a minute to answer "no cloud here": show the offline board meanwhile */
