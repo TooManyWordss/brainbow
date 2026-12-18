@@ -1,9 +1,10 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
 import { FLAGS, STARTER_GOLD } from '../shared/catalog.js';
+import { getJwtSecret, isProduction } from '../shared/env.js';
 import { notifyOpsEvent } from '../shared/notify.js';
 
 export type ClientPlatform = 'ios' | 'android' | 'web';
@@ -86,10 +87,24 @@ export type OptionalAuthVariables = {
 const JWT_ISSUER = 'brainbow-api';
 const JWT_EXPIRES_IN = '90d';
 
+const APPLE_JWKS = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
+
+function parseCsvEnv(...names: string[]): string[] {
+  const out: string[] = [];
+  for (const name of names) {
+    const val = process.env[name];
+    if (!val) continue;
+    for (const part of val.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+    }
+  }
+  return out;
+}
+
 function getJwtSecretBytes(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET || 'brainbow-dev-secret-fallback-change-in-production-32b';
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(getJwtSecret());
 }
 
 export async function signAuthToken(userId: string, provider: string): Promise<string> {
@@ -184,32 +199,90 @@ const anonymousBodySchema = z
 
 const linkBodySchema = z.object({
   provider: z.enum(['apple', 'google']),
-  providerSub: z.string().trim().min(1).max(255),
+  providerSub: z.string().trim().min(1).max(255).optional(),
   identityToken: z.string().min(1).max(8192).optional(),
   email: z.string().trim().email().max(255).optional(),
   platform: z.string().trim().max(16).optional(),
   appVersion: z.string().trim().max(32).optional(),
 });
 
-async function verifyProviderAssertion(params: {
-  provider: 'apple' | 'google';
-  providerSub: string;
-  identityToken?: string;
-}): Promise<{ ok: boolean; sub: string; reason?: string }> {
-  const allowDev =
-    process.env.ALLOW_DEV_AUTH_LINK === 'true' || process.env.NODE_ENV !== 'production';
+const signInBodySchema = z.object({
+  provider: z.enum(['apple', 'google']),
+  providerSub: z.string().trim().min(1).max(255).optional(),
+  identityToken: z.string().min(1).max(8192).optional(),
+  email: z.string().trim().email().max(255).optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
+  displayName: z.string().trim().min(1).max(16).optional(),
+  countryFlag: z.string().trim().min(1).max(12).optional(),
+  platform: z.string().trim().max(16).optional(),
+  appVersion: z.string().trim().max(32).optional(),
+});
 
-  if (allowDev) {
+export async function verifyProviderAssertion(params: {
+  provider: 'apple' | 'google';
+  providerSub?: string;
+  identityToken?: string;
+}): Promise<{ ok: boolean; sub: string; email?: string; reason?: string }> {
+  // Real cryptographic JWKS verification whenever identityToken is supplied (or always in production)
+  if (params.identityToken) {
+    try {
+      if (params.provider === 'apple') {
+        const audiences = parseCsvEnv('APPLE_CLIENT_IDS', 'APPLE_CLIENT_ID');
+        const expectedAud = audiences.length > 0 ? audiences : ['com.brainbow.app'];
+        const { payload } = await jwtVerify(params.identityToken, APPLE_JWKS, {
+          issuer: 'https://appleid.apple.com',
+          audience: expectedAud,
+        });
+        const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
+        if (!sub) return { ok: false, sub: '', reason: 'Apple token missing subject' };
+        if (params.providerSub && params.providerSub !== sub) {
+          return { ok: false, sub: '', reason: 'Apple token subject mismatch' };
+        }
+        const email = typeof payload.email === 'string' ? payload.email : undefined;
+        return { ok: true, sub, email };
+      }
+
+      const googleAudiences = parseCsvEnv('GOOGLE_CLIENT_IDS', 'GOOGLE_CLIENT_ID');
+      if (googleAudiences.length === 0) {
+        return {
+          ok: false,
+          sub: '',
+          reason: 'GOOGLE_CLIENT_IDS is not configured on the server',
+        };
+      }
+      const { payload } = await jwtVerify(params.identityToken, GOOGLE_JWKS, {
+        issuer: ['https://accounts.google.com', 'accounts.google.com'],
+        audience: googleAudiences,
+      });
+      const sub = typeof payload.sub === 'string' ? payload.sub.trim() : '';
+      if (!sub) return { ok: false, sub: '', reason: 'Google token missing subject' };
+      if (params.providerSub && params.providerSub !== sub) {
+        return { ok: false, sub: '', reason: 'Google token subject mismatch' };
+      }
+      const email =
+        typeof payload.email === 'string' && payload.email_verified !== false
+          ? payload.email
+          : undefined;
+      return { ok: true, sub, email };
+    } catch {
+      return {
+        ok: false,
+        sub: '',
+        reason: `Invalid or expired ${params.provider} identity token`,
+      };
+    }
+  }
+
+  // Dev-only bypass when NODE_ENV !== 'production' and no identityToken was supplied
+  if (!isProduction() && params.providerSub) {
     return { ok: true, sub: params.providerSub };
   }
 
-  if (!params.identityToken) {
-    return { ok: false, sub: '', reason: 'identityToken is required in production' };
-  }
-
-  // Production hook: integrate Apple JWKS (appleid.apple.com/auth/keys) / Google JWKS
-  // (www.googleapis.com/oauth2/v3/certs) verification here.
-  return { ok: false, sub: '', reason: 'Provider token verification not configured' };
+  return {
+    ok: false,
+    sub: '',
+    reason: 'identityToken is required in production',
+  };
 }
 
 export function createAuthRoutes(): Hono {
@@ -310,7 +383,7 @@ export function createAuthRoutes(): Hono {
       );
     }
 
-    const { provider, providerSub, identityToken, email } = parsed.data;
+    const { provider, providerSub, identityToken, email: bodyEmail } = parsed.data;
     const { platform, hasExplicitPlatform, appVersion } = extractClientMeta(c, parsed.data);
     const assertion = await verifyProviderAssertion({ provider, providerSub, identityToken });
     if (!assertion.ok) {
@@ -319,6 +392,7 @@ export function createAuthRoutes(): Hono {
         401,
       );
     }
+    const email = assertion.email ?? bodyEmail;
 
     const linkEventType: AuthEventType = provider === 'apple' ? 'link_apple' : 'link_google';
 
@@ -456,6 +530,154 @@ export function createAuthRoutes(): Hono {
 
     const token = await signAuthToken(targetUserId, provider);
     return c.json({ token, userId: targetUserId, provider });
+  });
+
+  // Returning player sign-in on a new device or fresh install (Apple / Google)
+  app.post('/v1/auth/signin', async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_json', message: 'Malformed JSON body' }, 400);
+    }
+
+    const parsed = signInBodySchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: 'validation_error', message: parsed.error.issues[0]?.message ?? 'Invalid input' },
+        400,
+      );
+    }
+
+    const { provider, providerSub, identityToken, email: bodyEmail } = parsed.data;
+    const { platform, appVersion } = extractClientMeta(c, parsed.data);
+    const assertion = await verifyProviderAssertion({ provider, providerSub, identityToken });
+    if (!assertion.ok) {
+      return c.json(
+        { error: 'provider_verification_failed', message: assertion.reason ?? 'Invalid token' },
+        401,
+      );
+    }
+
+    const verifiedEmail = assertion.email ?? bodyEmail ?? null;
+    const timezone = parsed.data.timezone || 'UTC';
+    const displayName = (parsed.data.displayName || 'Player').slice(0, 16);
+    const rawFlag = parsed.data.countryFlag || '🌐';
+    const countryFlag = FLAGS.has(rawFlag) ? rawFlag : '🌐';
+
+    const result = await withTransaction(async (client) => {
+      const existingRes = await client.query<{ id: string }>(
+        `SELECT id FROM users
+         WHERE auth_provider = $1 AND provider_sub = $2 AND deleted_at IS NULL
+         FOR UPDATE`,
+        [provider, assertion.sub],
+      );
+
+      const existing = existingRes.rows[0];
+      if (existing) {
+        await client.query(
+          `UPDATE users
+           SET email = COALESCE($1, email),
+               platform = $2,
+               app_version = COALESCE($3, app_version),
+               last_login_at = now(),
+               last_seen_at = now(),
+               updated_at = now()
+           WHERE id = $4`,
+          [verifiedEmail, platform, appVersion, existing.id],
+        );
+
+        await recordAuthEvent(client, {
+          userId: existing.id,
+          eventType: 'login',
+          platform,
+          appVersion,
+          metadata: { provider },
+        });
+
+        return { userId: existing.id, isNewUser: false };
+      }
+
+      const uRes = await client.query<{ id: string }>(
+        `INSERT INTO users (
+           auth_provider, provider_sub, email, timezone, coin_balance,
+           platform, app_version, last_login_at, last_seen_at, streak_freezes
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now(), 1)
+         RETURNING id`,
+        [provider, assertion.sub, verifiedEmail, timezone, STARTER_GOLD, platform, appVersion],
+      );
+      const id = uRes.rows[0]!.id;
+
+      await client.query(
+        `INSERT INTO profiles (user_id, display_name, country_flag)
+         VALUES ($1, $2, $3)`,
+        [id, displayName, countryFlag],
+      );
+
+      await client.query(
+        `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+         VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
+        [id, STARTER_GOLD],
+      );
+
+      await client.query(
+        `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
+         VALUES ($1, 'bg:0', 'starter', 0)`,
+        [id],
+      );
+
+      await recordAuthEvent(client, {
+        userId: id,
+        eventType: provider === 'apple' ? 'link_apple' : 'link_google',
+        platform,
+        appVersion,
+        metadata: { provider, via: 'signin_register' },
+      });
+
+      return { userId: id, isNewUser: true };
+    });
+
+    if (result.isNewUser) {
+      notifyOpsEvent('account_linked', {
+        userId: result.userId,
+        provider,
+        platform,
+        appVersion,
+        isNewUser: true,
+      });
+    }
+
+    const token = await signAuthToken(result.userId, provider);
+    return c.json(
+      {
+        token,
+        userId: result.userId,
+        provider,
+        isNewUser: result.isNewUser,
+      },
+      result.isNewUser ? 201 : 200,
+    );
+  });
+
+  // Session token refresh for active mobile installs (prevents unexpected 90-day logouts)
+  app.post('/v1/auth/refresh', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const { platform, hasExplicitPlatform, appVersion } = extractClientMeta(c);
+
+    const res = await pool.query<{ auth_provider: string }>(
+      `UPDATE users
+       SET last_seen_at = now(),
+           platform = COALESCE($1, platform),
+           app_version = COALESCE($2, app_version)
+       WHERE id = $3 AND deleted_at IS NULL
+       RETURNING auth_provider`,
+      [hasExplicitPlatform ? platform : null, appVersion, userId],
+    );
+
+    const provider = res.rows[0]?.auth_provider ?? 'anonymous';
+    const token = await signAuthToken(userId, provider);
+    return c.json({ token, userId, provider });
   });
 
   app.delete('/v1/me', requireAuth, async (c) => {
