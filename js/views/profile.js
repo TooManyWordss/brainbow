@@ -253,6 +253,7 @@ function vProfile(){
       '<div class="stat" style="--sc:var(--w4)"><b class="num">'+S.iq+'</b><span>Mind</span></div>'+
       '<div class="stat" style="--sc:var(--sun)"><b class="num">'+S.streakN+'</b><span>Streak</span></div>'+
       '<div class="stat" style="--sc:var(--w7)"><b class="num">'+S.solved+'</b><span>Solves</span></div></div></div>'+
+    todayStatsHTML()+
     '<div class="secthead">About you</div><div class="card">'+
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
       '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
@@ -267,4 +268,13 @@ function wireProfile(){
   if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp();
     if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{displayName:v});
     renderView(); toast('Name updated'); });
+}
+
+/* today's gold stars and solved puzzles, moved here from the Today screen */
+function todayStatsHTML(){
+  const done=dayDone(todayStr()), n=GAMES.filter(g=>done[g.id]!=null).length, st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
+  return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:repeat(2,1fr)">'+
+    '<button class="stat" data-act="starinfo" style="--sc:var(--star);background:none;border:0;color:inherit;font:inherit;cursor:pointer" aria-label="'+st+' of '+(GAMES.length*3)+' gold stars earned today"><b class="num">'+st+'<small class="muted" style="font-size:.6em"> /'+(GAMES.length*3)+'</small></b><span>Stars today</span></button>'+
+    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+GAMES.length+'</small></b><span>Solved today</span></div>'+
+  '</div></div>';
 }

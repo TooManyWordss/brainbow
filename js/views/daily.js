@@ -161,8 +161,7 @@ function vDaily(){
       '</button>'+
       '<div class="daymeta">'+
         (isToday()?'':'<button class="btn sm backtoday" data-act="godate" data-d="'+today+'">Today</button>')+
-        '<button class="daystars num" data-act="starinfo" aria-label="'+totalStars+' of '+maxStars+' gold stars earned '+(isToday()?'today':'that day')+'">'+DAY_ICONS.star+'<b>'+totalStars+'</b><small>/'+maxStars+'</small></button>'+
-        '<span class="daycnt num"><b>'+n+'</b>/'+GAMES.length+'</span>'+
+        /* today's stars and solved count live on Profile now: the Today screen keeps only the games */
       '</div>'+
     '</div>'+
     (calOpen?calendarHTML():'')+
