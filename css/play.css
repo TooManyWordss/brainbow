@@ -26,7 +26,7 @@
 
 /* --- on the colour: luminous top studio glow over the game's vibrant hue, white focus rings --- */
 #gameovl{--lipc:color-mix(in srgb,var(--c) 55%,#000);
-  background:radial-gradient(circle at 50% 0%,rgba(255,255,255,.18),transparent 62%),var(--c)}
+  background:var(--c)} /* solid colour, no glow */
 #gameovl :focus-visible{outline-color:#fff}
 
 /* --- square buttons on the colour (back, close, pause, hint, help) --- */
@@ -394,3 +394,4 @@
   .result.rbig .rst{padding:14px 4px 12px}
   .result.rbig .rst b{font-size:25px}.result.rbig .rst.pts b{font-size:32px}
 }
+.result.rbig .rfreeze{padding:12px 16px;border-top:1px solid rgba(255,255,255,.16);text-align:center;font-weight:700}

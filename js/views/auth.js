@@ -75,16 +75,11 @@ function auHTML(st){
       '</div>'+
       '<div class="au-shell">'+
         '<div class="au-hero">'+
-          '<div class="au-stars" aria-hidden="true">'+
-            '<span class="au-st-s">'+AU_STAR+'</span>'+
-            '<span class="au-st-m">'+AU_STAR+'</span>'+
-            '<span class="au-st-e">'+AU_STAR+'</span>'+
-          '</div>'+
           '<div class="au-mark" aria-hidden="true"><span>brainbow</span><span class="au-bar8">'+bars+'</span></div>'+
           '<h1 class="au-title" id="auTitle">'+(isUp?'Create your account':'Welcome back!')+'</h1>'+
           '<p class="au-sub" id="auSub">'+(isUp
-            ?'Save your gold stars, streak &amp; Mind map.'
-            :'Restore your rainbow, streak &amp; gold stars.')+'</p>'+
+            ?'Save your progress, streak &amp; gold.'
+            :'Restore your rainbow, streak &amp; gold.')+'</p>'+
         '</div>'+
         '<div class="au-card">'+
           '<div class="au-tabs" id="auTabs" role="tablist" aria-label="Account mode" data-mode="'+st.mode+'">'+
@@ -257,8 +252,8 @@ function setAuthMode(next){
   const title=el.querySelector('#auTitle'), sub=el.querySelector('#auSub');
   if(title) title.textContent=isUp?'Create your account':'Welcome back!';
   if(sub) sub.textContent=isUp
-    ?'Save your gold stars, streak & Mind map.'
-    :'Restore your rainbow, streak & gold stars.';
+    ?'Save your progress, streak & gold.'
+    :'Restore your rainbow, streak & gold.';
   const nw=el.querySelector('#auNameWrap'), ph=el.querySelector('#auPwHint');
   if(nw) nw.hidden=!isUp;
   if(ph) ph.hidden=!isUp;

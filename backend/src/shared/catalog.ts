@@ -61,6 +61,11 @@ export const GAMES: readonly GameDef[] = [
   { id: 'globe', name: 'Globe Drop', intel: 'naturalistic', w: { spatial: 0.3 } },
   { id: 'stack', name: 'Sum Stack', intel: 'logical' },
   { id: 'spill', name: 'Color Spill', intel: 'spatial', w: { logical: 0.3 } },
+  { id: 'safari', name: 'Slide Safari', intel: 'spatial', w: { naturalistic: 0.2 } },
+  { id: 'slip', name: 'Slip Out', intel: 'logical', w: { spatial: 0.4 } },
+  { id: 'plots', name: 'Plot It', intel: 'logical', w: { spatial: 0.3 } },
+  { id: 'catnap', name: 'Cat Naps', intel: 'logical', w: { spatial: 0.2 } },
+  { id: 'loop', name: 'Letter Loop', intel: 'linguistic', w: { spatial: 0.1 } },
 ] as const;
 
 /* no longer offered, but plays from older app versions (or queued offline) still sync */
