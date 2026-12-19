@@ -192,7 +192,9 @@ function takeHint(){
 }
 /* show a hint message in the game's status line and make matching elements glow */
 function hintShow(el,msg,sel){
-  const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg hint'; m.innerHTML='<span class="a-fade"><svg class="hbulbi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>'+msg+'</span>'; }
+  const m=el.querySelector('.gmsg');
+  if(m){ m.className='gmsg hint'; m.innerHTML='<span class="a-fade"><svg class="hbulbi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>'+msg+'</span>'; }
+  else if(msg) toast(msg);
   if(sel) el.querySelectorAll(sel).forEach(x=>x.classList.add('hintglow'));
 }
 

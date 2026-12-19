@@ -30,5 +30,6 @@ IMPL.catch=function(el){
     const b=e.target.closest('.ctgt'); if(!b||!running||b.dataset.done) return; e.preventDefault(); b.dataset.done=1;
     if(b.dataset.bomb==='1'){ boom++; sfx('bad'); b.classList.add('boom'); } else { hits++; tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit'); }
     stat(); gLater(()=>b.remove(),180); };
+  gHint(()=>CFG.bomb?'Watch the center so you catch every pop — skip the bombs':'Watch the center so you catch every pop');
   draw();
 };

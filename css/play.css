@@ -41,8 +41,16 @@
 #gbody{flex:1;display:flex;flex-direction:column}
 #gbody>.gwrap{width:100%;max-width:440px;margin:auto;padding:6px 0 18px}
 
-/* --- minimalist play bar: Exit on the left, Hint on the right (when available) --- */
+/* --- minimalist play bar: Exit on the left, Hint pill on the right --- */
 .playbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.pbtn.phint{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:42px;padding:0 14px;border-radius:var(--r-md);
+  background:#fff;color:var(--c);font-family:var(--f-display);font-weight:800;font-size:14.5px;letter-spacing:-.015em;
+  box-shadow:0 3px 0 var(--lipc);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press)}
+.pbtn.phint:active{transform:translateY(3px);box-shadow:0 0 0 var(--lipc);background:#fff}
+@media (hover:hover){.pbtn.phint:hover{background:color-mix(in srgb,var(--c) 6%,#fff)}}
+.pbtn.phint svg{width:17px;height:17px}
+.pbtn.phint .hcost{display:inline-flex;align-items:center;gap:3px;font-family:var(--f-body);font-size:12.5px;font-weight:700;color:#5D5A6E;letter-spacing:0}
+.pbtn.phint .hcost .coinic{width:11px;height:11px}
 
 /* --- action bar under the board: only functional game buttons when needed --- */
 .abar{display:flex;justify-content:center;gap:8px;margin-top:4px}
