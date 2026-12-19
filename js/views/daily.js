@@ -132,8 +132,7 @@ function gameTile(g, size, done, idx){
 }
 
 /* ---------- the Today board is a rainbow: one curved band per game, nested like the arcs of a real rainbow ----------
-   Seven colours, two shades each (14 bands for 14 games), red outside to violet inside. With more games than 14 the
-   shades spread evenly so it still reads as one rainbow. Every band is the same shape and size and the stack simply
+   Two games per colour (its two shades), red outside to violet inside; past 14 games the colours start again at red. Every band is the same shape and size and the stack simply
    scrolls when it is taller than the screen; two clouds rest under the ends. A played puzzle's band goes slate grey. */
 const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8637','#13652A',
   '#1A73D8','#1257A8','#4A4FD6','#3238A6','#7A42D8','#5A2DA8'];
@@ -144,7 +143,7 @@ function rainbowHTML(list, done){
   const N=list.length;
   const bands=list.map((g,i)=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const col=solved?SOLVED_GREY:RAINBOW[Math.min(RAINBOW.length-1,Math.floor(i*RAINBOW.length/Math.max(N,1)))];
+    const col=solved?SOLVED_GREY:RAINBOW[(Math.floor(i/2)%7)*2+i%2];
     const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
     return '<button class="rb'+(solved?' solved':'')+'" style="--c:'+col+';z-index:'+(N-i)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
       '<svg class="rb-arc" viewBox="0 0 '+RB_W+' '+RB_H+'" aria-hidden="true"><path d="'+RB_PATH+'"/></svg>'+
