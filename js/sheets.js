@@ -137,7 +137,7 @@ function drawQuiz(){
     IORDER.forEach(k=>{ out[k]=Math.round((out[k]/10)*100); });
     S.selfEval=out; S.updated=Date.now(); save();
     if(typeof queueSyncEvent==='function') queueSyncEvent('self_eval',{scores:out});
-    closeSheet(); setView('mind'); toast('Self-evaluation saved'); return;
+    closeSheet(); setView('daily'); toast('Self-evaluation saved'); return;
   }
   const q=QS[qi];
   openSheet(sheetHead('Self-evaluation')+

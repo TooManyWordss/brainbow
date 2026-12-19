@@ -124,16 +124,11 @@ const MOTION=(()=>{
         const dist=pos.map(p=>Math.hypot(p[0]-pos[f][0],p[1]-pos[f][1]));
         from(days,{autoAlpha:0,scale:.55,duration:.4,ease:'power3.out',stagger:i=>dist[i]*.03,clearProps:CLEAR});
       }
-      let popped=false;
-      if(typeof filterPop!=='undefined' && filterPop){
-        filterPop=false; popped=true;
-        from($$('.lt',root),{y:14,scale:.95,autoAlpha:0,duration:.36,ease:'back.out(1.6)',stagger:.04,clearProps:CLEAR});
-      }
       if(!nav) return cleanup;
       from($$('.lspec .lseg',root),{scaleX:0,transformOrigin:'0% 50%',duration:.32,ease:'power2.out',stagger:.02,clearProps:'transform'});
       /* the "up next" card settles in, then the first mosaic tiles pop in cleanly (no below-the-fold hidden tiles) */
       from($$('.hero',root),{y:14,autoAlpha:0,duration:.5,ease:'power3.out',delay:.08,clearProps:CLEAR});
-      if(!popped) from($$('.lt',root).slice(0,9),{y:16,scale:.97,autoAlpha:0,duration:.42,ease:'power3.out',stagger:.03,delay:.12,clearProps:CLEAR});
+      from($$('.lt',root).slice(0,9),{y:16,scale:.97,autoAlpha:0,duration:.42,ease:'power3.out',stagger:.03,delay:.12,clearProps:CLEAR});
       return cleanup;
     },
     /* Ranks: the podium rises (2nd, 1st, 3rd as laid out), the first rows follow, your own row glows once.
@@ -148,19 +143,6 @@ const MOTION=(()=>{
       /* your row warms once with the streak sun's colour, then settles into its inset pad */
       if(me){ const [r,g,b]=gsap.utils.splitColor(getComputedStyle(document.documentElement).getPropertyValue('--sun').trim());
         gsap.from(me,{backgroundColor:'rgba('+r+','+g+','+b+',.28)',duration:1.2,ease:'power3.out',delay:.45,clearProps:'backgroundColor'}); }
-    },
-    /* Mind: sectors grow from the wheel's centre, self-ratings draw in, the score counts up, bars fill on scroll */
-    mind(root,nav){
-      if(!nav) return;
-      from($$('.wsec',root),{scale:0,svgOrigin:'200 180',duration:.6,ease:'power3.out',stagger:.06});
-      from($$('.wdraw',root),{strokeDashoffset:1,duration:.6,ease:'power2.inOut',stagger:.06,delay:.3});
-      const n=root.querySelector('.iqnum');
-      if(n){ const to=S.iq, o={v:Math.round(to*.6)}; n.textContent=o.v;
-        gsap.to(o,{v:to,duration:.9,ease:'power2.out',onUpdate:()=>{ n.textContent=Math.round(o.v); }}); }
-      const bars=$$('.tbar i',root);
-      if(bars.length){ gsap.set(bars,{scaleX:0});
-        ScrollTrigger.batch(bars,{start:'top 95%',once:true,
-          onEnter:b=>gsap.to(b,{scaleX:(i,el)=>Number(el.dataset.v)||0,duration:.6,ease:'power3.out',stagger:.05})}); }
     },
     /* Profile: crisp fade-up of top cards without hiding lower settings cards off-screen */
     profile(root,nav){
@@ -213,8 +195,8 @@ const MOTION=(()=>{
       const root=$('#view'), was=VIEWS.indexOf(lastView), dir=isNav&&was>=0&&lastView!==view?Math.sign(VIEWS.indexOf(view)-was):0;
       lastView=view;
       this.leave();
-      /* reduced motion skips the ignition & filter pop: the view is simply shown */
-      if(calm()){ justLit=null; if(typeof filterPop!=='undefined') filterPop=false; }
+      /* reduced motion skips the ignition: the view is simply shown */
+      if(calm()){ justLit=null; }
       mm=gsap.matchMedia(root);
       mm.add(OK,()=>{
         if(isNav) gsap.from(root,{autoAlpha:0,x:dir*18,y:dir?0:6,duration:.34,ease:'power3.out',clearProps:CLEAR});

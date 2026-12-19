@@ -59,25 +59,63 @@ IMPL.kind=function(el){
   /* rounds, how many replies, how many near-misses, seconds per round (0 = untimed) */
   const CFG=byDiff([{r:4,o:3,n:0,sec:0},{r:5,o:3,n:1,sec:0},{r:5,o:4,n:2,sec:0},{r:6,o:4,n:2,sec:14},{r:6,o:4,n:3,sec:10}]);
   const rounds=shuffle(POOL).slice(0,CFG.r).map(p=>({s:p.s,b:p.b,why:p.why,o:shuffle([p.b].concat(shuffle(p.n).slice(0,CFG.n),shuffle(p.x)).slice(0,CFG.o))}));
-  let ri=0,total=0,picked=null,busy=false,tok=0;
+  let ri=0,total=0,picked=null,busy=false,tok=0,advTok=0,canAdvance=false;
   const per=100/CFG.r;
   function draw(){
+    pips(ri,rounds.length);
     const Q=rounds[ri];
     el.innerHTML='<div class="gwrap">'+
-      (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked?';animation-play-state:paused':'')+'"></i></div>':'')+
-      '<div class="card scene dropzone bubble" data-zone="said">'+esc(Q.s)+'</div>'+
-      '<div class="replies">'+Q.o.map((o,i)=>{ let c=''; if(picked){ if(o===Q.b) c=' good'; else if(o===picked) c=' bad'; }
-        return '<button class="tac reply'+(picked?'':' drg')+c+'" data-i="'+i+'">'+esc(o)+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(picked===Q.b?Q.why:(picked==='⏱'?'Out of time · ':'')+Q.why):'',picked?(picked===Q.b?'ok':'bad'):'')+'</div>';
+      (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s"></i></div>':'')+
+      '<div class="card scene bubble">'+esc(Q.s)+'</div>'+
+      '<div class="replies">'+Q.o.map((o,i)=>'<button class="tac reply" data-i="'+i+'">'+esc(o)+'</button>').join('')+'</div>'+
+      gMsg('','')+'</div>';
   }
-  function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose('⏱'); },CFG.sec*1000); }
+  function begin(){ picked=null; busy=false; canAdvance=false; draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose('⏱'); },CFG.sec*1000); }
+  function advance(){
+    if(!busy) return;
+    advTok++; canAdvance=false; picked=null; busy=false; ri++;
+    if(ri<rounds.length) begin(); else showResult(Math.round(total));
+  }
   function choose(o){
-    if(busy) return; const Q=rounds[ri]; busy=true; picked=o; tok++;
-    if(o===Q.b){ total+=per; sfx('good'); } else sfx('bad');
-    draw(); gLater(()=>{ picked=null; busy=false; ri++; if(ri<rounds.length) begin(); else showResult(Math.round(total)); },2300);
+    if(busy) return; const Q=rounds[ri], right=o===Q.b; busy=true; picked=o; tok++; canAdvance=false;
+    if(right){ total+=per; sfx('good'); } else sfx('bad');
+    const gw=el.querySelector('.gwrap'); if(gw) gw.classList.add('busy');
+    const bar=el.querySelector('.moodclock i');
+    if(bar) bar.style.animationPlayState='paused';
+    el.querySelectorAll('.reply').forEach(b=>{
+      const txt=Q.o[+b.dataset.i];
+      b.disabled=true; b.style.pointerEvents='none';
+      if(txt===Q.b) b.classList.add('good');
+      else if(txt===o) b.classList.add('bad','shake');
+    });
+    const m=el.querySelector('.gmsg');
+    if(m){
+      const msg=right?Q.why:((o==='⏱'?'Out of time · ':'')+Q.why);
+      m.className='gmsg '+(right?'ok':'bad');
+      m.innerHTML='<span class="a-fade">'+esc(msg)+'</span>';
+    }
+    const myTok=++advTok;
+    gLater(()=>{ if(myTok===advTok) canAdvance=true; },350);
+    gLater(()=>{ if(myTok===advTok) advance(); },right?1500:2200);
   }
-  el.onclick=e=>{ const b=e.target.closest('.reply'); if(b&&!busy) choose(rounds[ri].o[+b.dataset.i]); };
-  gDrag(el,{src:'.reply.drg',drop:'[data-zone="said"]',onDrop:(d,t)=>{ if(t) choose(rounds[ri].o[+d.i]); }});
+  el.onclick=e=>{
+    if(busy){ if(canAdvance) advance(); return; }
+    const b=e.target.closest('.reply'); if(b&&!b.disabled) choose(rounds[ri].o[+b.dataset.i]);
+  };
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(busy){
+      if(canAdvance&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); advance(); }
+      return;
+    }
+    if(e.key>='1'&&e.key<='4'){
+      const idx=+e.key-1;
+      if(idx<rounds[ri].o.length){ e.preventDefault(); choose(rounds[ri].o[idx]); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
   gHint(()=>{ if(busy) return null; const Q=rounds[ri]; const k=Q.o.indexOf(Q.b);
     return ()=>{ hintShow(el,'Look for the reply that names their feeling or asks about them','.reply[data-i="'+k+'"]'); }; });
   begin();

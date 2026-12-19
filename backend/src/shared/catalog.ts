@@ -59,7 +59,6 @@ export const GAMES: readonly GameDef[] = [
     intel: 'interpersonal',
     w: { intrapersonal: 0.3, linguistic: 0.2 },
   },
-  { id: 'gift', name: 'Gift Guess', intel: 'interpersonal', w: { logical: 0.3 } },
   { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },
   { id: 'breath', name: 'Steady Breath', intel: 'intrapersonal', w: { kinaesthetic: 0.2 } },
   { id: 'holdback', name: 'Hold Back', intel: 'intrapersonal', w: { kinaesthetic: 0.3 } },

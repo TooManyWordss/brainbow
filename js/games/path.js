@@ -30,79 +30,295 @@ IMPL.path=function(el){
         pairs[nm]=[a,z]; sol[nm]=seg; });
       if(ok) return {pairs,sol,blocks:[]};
     }
+    /* deterministic serpentine fallback */
+    const p=[]; for(let r=0;r<N;r++) for(let c=0;c<N;c++) p.push([r,r%2?N-1-c:c]);
+    const base=Math.floor((N*N)/names.length), rem=(N*N)%names.length;
+    const lens=names.map((_,i)=>base+(i<rem?1:0));
+    const pairs={}, sol={}; let at=0;
+    names.forEach((nm,i)=>{ const seg=p.slice(at,at+lens[i]); at+=lens[i]; pairs[nm]=[seg[0],seg[seg.length-1]]; sol[nm]=seg; });
+    return {pairs,sol,blocks:[]};
   }
   const levels=[makeLevel(),makeLevel()];
-  let li=0,paths,active=null,total=0,freshRC=null,busy=false,shakeG=false;
-  function start(){ paths={}; Object.keys(levels[li].pairs).forEach(k=>paths[k]=[]); active=null; busy=false; draw(); }
+  let li=0,paths,active=null,hist=[],total=0,freshRC=null,busy=false;
+  let gridEl=null,pairsEl=null,leftEl=null,msgEl=null,undoBtn=null,resetBtn=null;
+  let cellEls=[],dotEls=[],epMap=[],blkSet=new Set();
+  let traceSnap=null,traceDoneCol=null,traceClearSingle=null,lastTraceAt=0;
+
+  function clonePaths(){
+    const o={}; for(const k in paths) o[k]=paths[k].map(x=>x.slice()); return o;
+  }
+  function pathsEqual(a,b){
+    for(const k in a){
+      if(a[k].length!==b[k].length) return false;
+      for(let i=0;i<a[k].length;i++) if(a[k][i][0]!==b[k][i][0]||a[k][i][1]!==b[k][i][1]) return false;
+    }
+    return true;
+  }
   function cellOwner(r,c){ for(const k in paths){ if(paths[k].some(x=>x[0]===r&&x[1]===c)) return k; } return null; }
-  function endpointAt(r,c){ const P=levels[li].pairs; for(const k in P){ if(P[k].some(x=>x[0]===r&&x[1]===c)) return k; } return null; }
+  function endpointAt(r,c){ return epMap[r*N+c]||null; }
   function doneColor(k){ const P=levels[li].pairs[k], p=paths[k];
     if(p.length<2) return false; const a=p[0], b=p[p.length-1];
     return P.some(x=>same(x,a)) && P.some(x=>same(x,b)) && !same(a,b); }
   const cellsTotal=()=>N*N-levels[li].blocks.length;
   const filled=()=>Object.keys(paths).reduce((n,k)=>n+paths[k].length,0);
-  function draw(msg,kind){
-    const L=levels[li];
-    el.innerHTML='<div class="gwrap">'+
-      '<div class="grid5 trace'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>7?4:N>5?5:6)+'px">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
-        if(L.blocks.some(x=>x[0]===r&&x[1]===c)) return '<span class="gcell blk"></span>';
-        const ep=endpointAt(r,c), own=cellOwner(r,c);
-        const isFresh=freshRC&&freshRC[0]===r&&freshRC[1]===c;
-        const inner=ep?'<span class="pdot'+(active===ep?' act':'')+'" style="--pc:'+COLS[ep]+'"></span>':'';
-        return '<button class="gcell'+(own?' fill':'')+(isFresh?' a-pop':'')+'" data-rc="'+r+','+c+'"'+(own?' style="--pc:'+COLS[own]+'"':'')+' aria-label="'+(ep?ep+' endpoint':own?own+' path':'Empty square')+'">'+inner+'</button>'; }).join('')+'</div>'+
-      gMsg(msg,kind)+
-      gBar([['reset','Restart']])+'</div>';
-    freshRC=null; shakeG=false;
+
+  function setMsg(msg,kind){
+    if(!msgEl) return;
+    msgEl.className='gmsg'+(kind?' '+kind:'');
+    msgEl.innerHTML=msg?'<span class="a-fade">'+msg+'</span>':'';
   }
-  function bad(msg,quiet){ if(quiet) return; shakeG=true; sfx('bad'); draw(msg,'bad'); }
-  /* after a pair links up: win only when every pair is linked AND the board is full */
-  function afterLink(){
-    const L=levels[li];
-    if(!Object.keys(L.pairs).every(doneColor)){ sfx('good'); draw(); return; }
+  function shakeGrid(){
+    if(!gridEl) return;
+    gridEl.classList.remove('shake');
+    void gridEl.offsetWidth;
+    gridEl.classList.add('shake');
+  }
+  function patchHudAndBar(){
+    const keys=Object.keys(levels[li].pairs);
+    const doneCount=keys.filter(doneColor).length;
     const empty=cellsTotal()-filled();
-    if(empty>0){ sfx('bad'); draw(empty+' empty square'+(empty>1?'s':'')+' left','bad'); return; }
-    busy=true; draw();
+    if(pairsEl){
+      pairsEl.textContent='Pairs '+doneCount+'/'+keys.length;
+      pairsEl.className='gpill num'+(doneCount===keys.length?' good':'');
+    }
+    if(leftEl){
+      leftEl.textContent=empty===0?'Board full!':empty+' square'+(empty===1?'':'s')+' left';
+      leftEl.className='gpill num'+(empty===0?' good':doneCount===keys.length?' bad':'');
+    }
+    if(undoBtn) undoBtn.disabled=!hist.length||busy;
+    if(resetBtn) resetBtn.disabled=filled()===0||busy;
+  }
+  function patchGrid(msg,kind,keepHints){
+    const totalCells=N*N;
+    const ownArr=new Array(totalCells).fill(null);
+    const dirArr=new Uint8Array(totalCells);
+    let headIdx=-1;
+    for(const k in paths){
+      const p=paths[k];
+      for(let i=0;i<p.length;i++){
+        const [r,c]=p[i], idx=r*N+c;
+        ownArr[idx]=k;
+        let mask=0;
+        if(i>0){
+          const pr=p[i-1][0], pc=p[i-1][1];
+          if(pr===r-1) mask|=1; else if(pr===r+1) mask|=2;
+          else if(pc===c-1) mask|=4; else if(pc===c+1) mask|=8;
+        }
+        if(i<p.length-1){
+          const nr=p[i+1][0], nc=p[i+1][1];
+          if(nr===r-1) mask|=1; else if(nr===r+1) mask|=2;
+          else if(nc===c-1) mask|=4; else if(nc===c+1) mask|=8;
+        }
+        dirArr[idx]=mask;
+      }
+      if(k===active&&p.length>0&&!doneColor(k)){
+        const tip=p[p.length-1];
+        headIdx=tip[0]*N+tip[1];
+      }
+    }
+    const freshIdx=freshRC?freshRC[0]*N+freshRC[1]:-1;
+    for(let idx=0;idx<totalCells;idx++){
+      const cell=cellEls[idx]; if(!cell) continue;
+      const own=ownArr[idx], mask=dirArr[idx], ep=epMap[idx];
+      cell.classList.toggle('fill',!!own);
+      cell.classList.toggle('pu',(mask&1)!==0);
+      cell.classList.toggle('pd',(mask&2)!==0);
+      cell.classList.toggle('pl',(mask&4)!==0);
+      cell.classList.toggle('pr',(mask&8)!==0);
+      cell.classList.toggle('phead',idx===headIdx);
+      if(!keepHints) cell.classList.remove('hintglow');
+      if(own){
+        if(cell.style.getPropertyValue('--pc')!==COLS[own]) cell.style.setProperty('--pc',COLS[own]);
+      } else if(cell.style.getPropertyValue('--pc')){
+        cell.style.removeProperty('--pc');
+      }
+      if(idx===freshIdx){
+        cell.classList.remove('a-pop');
+        void cell.offsetWidth;
+        cell.classList.add('a-pop');
+      } else {
+        cell.classList.remove('a-pop');
+      }
+      const dot=dotEls[idx];
+      if(dot) dot.classList.toggle('act',active===ep);
+      const lbl=ep?ep+' endpoint':own?own+' path':'Empty square';
+      if(cell.getAttribute('aria-label')!==lbl) cell.setAttribute('aria-label',lbl);
+    }
+    freshRC=null;
+    patchHudAndBar();
+    if(msg!==undefined) setMsg(msg,kind);
+    else if(!keepHints) setMsg('');
+  }
+  function buildGrid(){
+    const L=levels[li];
+    pips(li,levels.length);
+    epMap=new Array(N*N).fill(null);
+    for(const k in L.pairs) L.pairs[k].forEach(([r,c])=>{ epMap[r*N+c]=k; });
+    blkSet=new Set(L.blocks.map(x=>x[0]+','+x[1]));
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="ghud"><span class="gpill num" data-hud="pairs"></span><span class="gpill num" data-hud="left"></span></div>'+
+      '<div class="grid5 trace" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>7?4:N>5?5:6)+'px">'+
+        Array.from({length:N*N},(_,idx)=>{
+          const r=Math.floor(idx/N), c=idx%N;
+          if(blkSet.has(r+','+c)) return '<span class="gcell blk"></span>';
+          const ep=epMap[idx];
+          const inner=ep?'<span class="pdot" style="--pc:'+COLS[ep]+'"></span>':'';
+          return '<button class="gcell" data-rc="'+r+','+c+'" aria-label="'+(ep?ep+' endpoint':'Empty square')+'">'+inner+'</button>';
+        }).join('')+
+      '</div>'+
+      gMsg('')+
+      gBar([['undo','Undo',true],['reset','Restart',true]])+'</div>';
+    gridEl=el.querySelector('.grid5');
+    pairsEl=el.querySelector('[data-hud="pairs"]');
+    leftEl=el.querySelector('[data-hud="left"]');
+    msgEl=el.querySelector('.gmsg');
+    undoBtn=el.querySelector('[data-r="undo"]');
+    resetBtn=el.querySelector('[data-r="reset"]');
+    cellEls=new Array(N*N).fill(null);
+    dotEls=new Array(N*N).fill(null);
+    el.querySelectorAll('.grid5 .gcell[data-rc]').forEach(node=>{
+      const [r,c]=node.dataset.rc.split(',').map(Number), idx=r*N+c;
+      cellEls[idx]=node;
+      dotEls[idx]=node.querySelector('.pdot');
+    });
+    patchGrid('');
+  }
+  function start(){
+    paths={}; Object.keys(levels[li].pairs).forEach(k=>paths[k]=[]);
+    active=null; hist=[]; busy=false; freshRC=null;
+    traceSnap=null; traceDoneCol=null; traceClearSingle=null;
+    buildGrid();
+  }
+  function bad(msg,quiet){ if(quiet) return; shakeGrid(); sfx('bad'); setMsg(msg,'bad'); }
+  /* after a pair links up: win only when every pair is linked AND the board is full */
+  function afterLink(keepHints){
+    const L=levels[li];
+    if(!Object.keys(L.pairs).every(doneColor)){ sfx('good'); patchGrid(undefined,undefined,keepHints); return; }
+    const empty=cellsTotal()-filled();
+    if(empty>0){ sfx('bad'); patchGrid(empty+' empty square'+(empty>1?'s':'')+' left','bad',keepHints); return; }
+    busy=true; patchGrid('Board filled!','ok',keepHints);
     gLater(()=>stageClear('Board filled!','+50 pts',()=>{ total+=50; li++;
       if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
   }
-  /* one tap, or one step of a drag (tr: 'start' | 'move' | undefined for taps) */
-  function act(r,c,tr){
-    const ep=endpointAt(r,c); const own=cellOwner(r,c); const quiet=tr==='move';
-    if(tr==='start'){
-      /* pressing a dot (even a finished one) restarts that color from here */
-      if(ep && !(own&&own!==ep)){ active=ep; paths[ep]=[[r,c]]; freshRC=[r,c]; sfx('tap'); draw(); return; }
-      /* pressing the loose end of an unfinished path continues it */
-      if(own && !doneColor(own)){ const p=paths[own], l=p[p.length-1]; if(l[0]===r&&l[1]===c){ active=own; draw(); return; } }
-    }
-    if(ep && (!active || active!==ep) && !doneColor(ep)){
-      if(tr==='move' && active) { /* dragged into another color's dot */ return; }
-      if(own && own!==ep){ bad('That square belongs to another path',quiet); return; }
-      active=ep; if(!own){ paths[ep]=[[r,c]]; freshRC=[r,c]; } sfx('tap'); draw(); return;
-    }
-    if(ep && active===ep && paths[ep].length<=1 && !tr){ active=null; paths[ep]=[]; draw(); return; }
-    if(!active){ if(own && !tr){ paths[own]=[]; draw(); } return; }
+  function canEnter(r,c){
+    if(r<0||r>=N||c<0||c>=N||blkSet.has(r+','+c)) return false;
+    const ep=endpointAt(r,c), own=cellOwner(r,c);
+    return !own&&(!ep||ep===active);
+  }
+  function stepOne(r,c,quiet){
+    if(!active||doneColor(active)) return false;
     const p=paths[active];
+    if(!p.length) return false;
     const last=p[p.length-1];
-    if(own===active && p.length>1 && r===p[p.length-2][0] && c===p[p.length-2][1]){ p.pop(); draw(); return; }
-    /* dragging back onto an earlier part of the same path trims it there */
-    if(own===active && tr==='move'){ const k=p.findIndex(x=>x[0]===r&&x[1]===c); if(k>=0&&k<p.length-1){ p.length=k+1; draw(); } return; }
-    if(!last){ return; }
-    const adj=Math.abs(last[0]-r)+Math.abs(last[1]-c)===1;
-    if(!adj){ bad('Step one square at a time',quiet); return; }
-    if(own && !(ep===active)){ bad('Paths can’t cross',quiet); return; }
-    if(ep && ep!==active){ bad('Wrong endpoint',quiet); return; }
-    if(doneColor(active)) return;
+    if(Math.abs(last[0]-r)+Math.abs(last[1]-c)!==1){ bad('Step one square at a time',quiet); return false; }
+    const ep=endpointAt(r,c), own=cellOwner(r,c);
+    if(own&&!(ep===active)){ bad('Paths can’t cross',quiet); return false; }
+    if(ep&&ep!==active){ bad('Wrong endpoint',quiet); return false; }
     p.push([r,c]); freshRC=[r,c]; tone(300+p.length*35,.06);
-    if(ep===active && doneColor(active)){ active=null; afterLink(); return; }
-    draw();
+    if(ep===active&&doneColor(active)){ active=null; afterLink(); return true; }
+    patchGrid();
+    return true;
+  }
+  function startTrace(r,c){
+    traceSnap=clonePaths();
+    traceDoneCol=null;
+    traceClearSingle=null;
+    const ep=endpointAt(r,c), own=cellOwner(r,c);
+    /* pressing ANY cell of an existing path (finished or not) truncates to that cell to resume tracing */
+    if(own){
+      const wasDone=doneColor(own);
+      if(wasDone) traceDoneCol=own;
+      const p=paths[own], idx=p.findIndex(x=>x[0]===r&&x[1]===c);
+      if(!wasDone&&p.length===1&&active===own&&idx===0) traceClearSingle=own;
+      if(wasDone&&ep===own){
+        paths[own]=[[r,c]];
+      } else {
+        p.length=idx+1;
+      }
+      active=own; freshRC=[r,c]; sfx('tap'); patchGrid(); return;
+    }
+    /* pressing an unowned endpoint: finish active path if adjacent, else start from this dot */
+    if(ep){
+      if(active===ep&&paths[ep].length>0){
+        const last=paths[ep][paths[ep].length-1];
+        if(Math.abs(last[0]-r)+Math.abs(last[1]-c)===1){ stepOne(r,c,false); return; }
+      }
+      active=ep; paths[ep]=[[r,c]]; freshRC=[r,c]; sfx('tap'); patchGrid(); return;
+    }
+    /* pressing an empty square while a path is active: allow single-step tap */
+    if(active&&paths[active].length>0&&!doneColor(active)){
+      stepOne(r,c,false);
+      return;
+    }
+    traceSnap=null;
+  }
+  function moveTrace(r,c){
+    if(!active||doneColor(active)) return;
+    const p=paths[active];
+    if(!p.length) return;
+    /* dragging back onto an earlier cell of the same path trims it there */
+    const backIdx=p.findIndex(x=>x[0]===r&&x[1]===c);
+    if(backIdx>=0){
+      if(backIdx<p.length-1){ p.length=backIdx+1; patchGrid(); }
+      return;
+    }
+    const last=p[p.length-1];
+    const dr=r-last[0], dc=c-last[1], dist=Math.abs(dr)+Math.abs(dc);
+    if(dist===1){ stepOne(r,c,true); return; }
+    /* 1-corner swipe interpolation for fast straight or diagonal swipes */
+    if(dist===2&&canEnter(r,c)){
+      const mids=(dr===0||dc===0)
+        ?[[last[0]+dr/2,last[1]+dc/2]]
+        :[[last[0]+dr,last[1]],[last[0],last[1]+dc]];
+      const mid=mids.find(([mr,mc])=>canEnter(mr,mc)&&!same([mr,mc],[r,c]));
+      if(mid&&stepOne(mid[0],mid[1],true)){
+        if(active&&!doneColor(active)) stepOne(r,c,true);
+      }
+    }
+  }
+  function endTrace(moved){
+    lastTraceAt=Date.now();
+    if(busy){ traceSnap=null; traceDoneCol=null; traceClearSingle=null; return; }
+    if(!moved&&traceDoneCol){
+      paths[traceDoneCol]=[]; active=null;
+      if(traceSnap&&!pathsEqual(traceSnap,paths)) hist.push(traceSnap);
+      sfx('tap'); patchGrid();
+    } else if(!moved&&traceClearSingle){
+      paths[traceClearSingle]=[]; active=null;
+      if(traceSnap&&!pathsEqual(traceSnap,paths)) hist.push(traceSnap);
+      sfx('tap'); patchGrid();
+    } else if(traceSnap&&!pathsEqual(traceSnap,paths)){
+      hist.push(traceSnap);
+      patchHudAndBar();
+    }
+    traceSnap=null; traceDoneCol=null; traceClearSingle=null;
+  }
+  function undo(){
+    if(!hist.length||busy) return;
+    paths=hist.pop();
+    active=null;
+    sfx('tap');
+    patchGrid();
   }
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||busy) return;
-    if(b.dataset.r==='reset'){ start(); return; }
+    const b=e.target.closest('button'); if(!b||b.disabled||busy) return;
+    if(b.dataset.r==='undo'){ undo(); return; }
+    if(b.dataset.r==='reset'){
+      if(filled()>0){ hist.push(clonePaths()); Object.keys(paths).forEach(k=>paths[k]=[]); active=null; sfx('tap'); patchGrid(); }
+      return;
+    }
     if(!b.dataset.rc) return;
-    const [r,c]=b.dataset.rc.split(',').map(Number); act(r,c);
+    /* keyboard activation fallback (pointer taps are handled cleanly by gTrace) */
+    if(Date.now()-lastTraceAt<350) return;
+    const [r,c]=b.dataset.rc.split(',').map(Number);
+    startTrace(r,c);
+    endTrace(false);
   };
-  gTrace(el,'.gcell[data-rc]',(cell,first)=>{ if(busy) return; const [r,c]=cell.dataset.rc.split(',').map(Number); act(r,c,first?'start':'move'); });
+  gTrace(el,'.gcell[data-rc]',(cell,first)=>{
+    if(busy) return;
+    const [r,c]=cell.dataset.rc.split(',').map(Number);
+    if(first) startTrace(r,c); else moveTrace(r,c);
+  },moved=>endTrace(moved));
   /* hint: lay down the answer's route for one color, clearing anything in its way */
   const samePath=(a,b)=>a.length===b.length&&(a.every((x,i)=>same(x,b[i]))||a.every((x,i)=>same(x,b[b.length-1-i])));
   gHint(()=>{
@@ -111,14 +327,15 @@ IMPL.path=function(el){
     const col=keys.find(c=>!doneColor(c)&&!samePath(paths[c],L.sol[c]))||keys.find(c=>!samePath(paths[c],L.sol[c]));
     if(!col) return null;
     return ()=>{
+      hist.push(clonePaths());
       const route=L.sol[col].map(x=>x.slice());
       keys.forEach(c=>{ if(c===col) return; const p=paths[c], k=p.findIndex(x=>route.some(y=>same(x,y)));
         if(k>=0) paths[c]=k>1?p.slice(0,k):[]; });
       paths[col]=route; active=null;
-      afterLink();
+      afterLink(true);
       if(busy) return;
       hintShow(el,'Here’s the '+col+' route');
-      route.forEach(x=>{ const c=el.querySelector('.gcell[data-rc="'+x[0]+','+x[1]+'"]'); if(c) c.classList.add('hintglow'); });
+      route.forEach(x=>{ const c=cellEls[x[0]*N+x[1]]; if(c) c.classList.add('hintglow'); });
     };
   });
   start();
