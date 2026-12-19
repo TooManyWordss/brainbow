@@ -18,11 +18,11 @@ const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" 
 /* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
 /* the board's game order: the up-next puzzle is lifted out into the featured tile, the rest flow through SHAPES */
 const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','beat',
-  'sure','echo','rotate','odd','catch','trail','pipes','globe','chain','stack','spill'];
+  'sure','echo','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
 /* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
-   sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | wide + box
-   (19 tiles for 20 games; adding or removing a game means rebalancing this list) */
-const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','wide','box'].map(k=>'b-'+k);
+   sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | wide + box | box + wide | box x3
+   (24 tiles for 25 games; adding or removing a game means rebalancing this list) */
+const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','wide','box','box','wide','box','box','box'].map(k=>'b-'+k);
 /* a played puzzle's tile turns this slate grey (its wordmark cutouts follow, since they paint with --c) */
 const SOLVED_GREY='#3A3650';
 
@@ -127,21 +127,45 @@ function gameTile(g, size, done, idx){
 /* ---------- the Today board is a rainbow: one curved band per game, nested like the arcs of a real rainbow ----------
    Two games per colour (its two shades), red outside to violet inside; past 14 games the colours start again at red. Every band is the same shape and size and the stack simply
    scrolls when it is taller than the screen; on phones the bands run edge to edge. A played puzzle's band goes slate grey. */
-/* the rainbow board shows 14 games: seven colours, two games each */
+/* the rainbow board shows 14 games a day: seven colours, two games each */
 const BOARD_MAX=14;
+/* Which games are on the board rotates daily, the same for everyone on a date. Every kind of smart that has a puzzle gets at
+   least one (the daily bonus needs them all); the other places go to the kinds with the most games waiting. */
+const BOARD_SEATS=(()=>{
+  const kinds=PLAYABLE.map(k=>({ids:GAMES.filter(g=>g.intel===k).map(g=>g.id),q:1}));
+  for(let left=Math.min(BOARD_MAX,GAMES.length)-kinds.length;left>0;left--)
+    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>a.q/a.ids.length-b.q/b.ids.length)[0].q++;
+  return kinds;
+})();
+function boardShuffle(a,seed){ a=a.slice(); let s=seed|0; for(let i=a.length-1;i>0;i--){ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; const j=((t^t>>>14)>>>0)%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+/* the games on a date's board, in LOBBY order (a deleted game is skipped, a new one joins at the end) */
+function dayBoard(date){
+  const day=Math.round(Date.parse(date+'T00:00:00Z')/864e5), done=dayDone(date), on=new Set();
+  BOARD_SEATS.forEach(({ids,q},k)=>{
+    /* deal q games a day from a shuffled deck; the round ends when every game has come up equally often, then reshuffle */
+    const n=ids.length; let g=n, r=q; while(r) [g,r]=[r,g%r];
+    const len=n/g, round=Math.floor(day/len), deck=boardShuffle(ids,round*31+k*7919), at=(day-round*len)*q;
+    const today=Array.from({length:q},(_,i)=>deck[(at+i)%n]);
+    /* a game already played that day keeps its place, so past days still show what was solved */
+    const extra=ids.filter(id=>done[id]!=null&&!today.includes(id));
+    for(let i=today.length-1;i>=0&&extra.length;i--) if(done[today[i]]==null) today[i]=extra.pop();
+    today.concat(extra).forEach(id=>on.add(id));
+  });
+  return LOBBY.concat(GAMES.map(g=>g.id).filter(id=>!LOBBY.includes(id))).filter(id=>on.has(id)).map(id=>GAMES.find(g=>g.id===id));
+}
 const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8637','#13652A',
   '#1A73D8','#1257A8','#4A4FD6','#3238A6','#7A42D8','#5A2DA8'];
 /* band geometry in a 360-wide box: the top edge peaks at y=0 and meets the sides at y=RB_S; each band is RB_T thick */
 const RB_W=360, RB_S=60, RB_T=92, RB_H=RB_S+RB_T;
 const RB_PATH='M0 '+RB_S+'Q'+(RB_W/2)+' '+(-RB_S)+' '+RB_W+' '+RB_S+'V'+RB_H+'Q'+(RB_W/2)+' '+(RB_T-RB_S)+' 0 '+RB_H+'Z';
-/* the day's board: BOARD_MAX games in LOBBY order (a deleted game is skipped, a new one joins at the end) */
-function boardGames(){
-  const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
-  return order.slice(0,BOARD_MAX).map(id=>GAMES.find(x=>x.id===id));
+/* each game on the day's board takes its band's colour as its own colour (g.c), so the game screen, its logo, how-to sheet
+   and progress bar all match the band you tapped: two games per colour, red outside to violet inside. The board rotates
+   daily, so this runs for the date being shown; games off the board go back to their own colour, kept in g.c0. */
+function paintBoard(board){
+  GAMES.forEach(g=>{ if(g.c0==null) g.c0=g.c; g.c=g.c0; });
+  board.forEach((g,i)=>{ g.c=RAINBOW[i%RAINBOW.length]; });
 }
-/* each board game takes its band's colour as its own colour (g.c), so the game screen, its logo, how-to sheet and the
-   progress bar all match the band you tapped. The original colour stays in g.c0. */
-boardGames().forEach((g,i)=>{ if(g.c0==null) g.c0=g.c; g.c=RAINBOW[(Math.floor(i/2)%7)*2+i%2]; });
+try{ paintBoard(dayBoard(todayStr())); }catch(e){}
 
 function rainbowHTML(list, done){
   const N=list.length;
@@ -162,7 +186,8 @@ function vDaily(){
   freshToday();
   const today=todayStr();
   const done=dayDone(playDate);
-  const board=boardGames();
+  const board=dayBoard(playDate);
+  paintBoard(board);
   const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);

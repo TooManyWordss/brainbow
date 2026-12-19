@@ -272,7 +272,7 @@ function wireProfile(){
 
 /* today's solved puzzles on the board (stars were removed from the game) */
 function todayStatsHTML(){
-  const list=typeof boardGames==='function'?boardGames():GAMES, done=dayDone(todayStr()), n=list.filter(g=>done[g.id]!=null).length;
+  const list=dayBoard(todayStr()), done=dayDone(todayStr()), n=list.filter(g=>done[g.id]!=null).length;
   return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:1fr">'+
     '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+list.length+'</small></b><span>Solved today</span></div>'+
   '</div></div>';

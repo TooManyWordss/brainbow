@@ -51,7 +51,7 @@ function biHTML(){
       '<div class="bi-hero">'+
         '<h1 class="bi-word" aria-label="brainbow"><span aria-hidden="true">'+word+'</span></h1>'+
         biDots('bi-dots-hero')+
-        '<p class="bi-tag"><b>'+GAMES.length+' daily puzzles.</b> <span>8 ways to be smart.</span></p>'+
+        '<p class="bi-tag"><b>'+BOARD_MAX+' daily puzzles.</b> <span>8 ways to be smart.</span></p>'+
         '<div class="bi-cue" aria-hidden="true">Scroll<i></i></div>'+
       '</div>'+
       '<p class="bi-arcline">Every colour is a different kind of smart.</p>'+
@@ -64,7 +64,7 @@ function biHTML(){
     '</div></section>'+
     '<section class="bi-games">'+
       '<h2 class="bi-h2">A puzzle for each</h2>'+
-      '<p class="bi-lead">'+GAMES.length+' short puzzles, each aimed at one of the eight. A fresh set every day.</p>'+
+      '<p class="bi-lead">'+GAMES.length+' kinds of puzzle, each aimed at one of the eight. A fresh mix of '+BOARD_MAX+' every day.</p>'+
       groups+
       '<div class="bi-diff"><h3 class="bi-h3">Five levels, rolled daily</h3>'+
         '<p class="bi-lead">Each puzzle gets a new difficulty every day. Harder days pay more gold.</p>'+
@@ -87,7 +87,7 @@ function biHTML(){
     '<section class="bi-end">'+
       biDots('bi-dots-end')+
       '<h2 class="bi-h2">Ready when you are</h2>'+
-      '<p class="bi-lead">'+GAMES.length+' colourful puzzles every day, in any order. Solve them to light up your full rainbow.</p>'+
+      '<p class="bi-lead">'+BOARD_MAX+' colourful puzzles every day, in any order. Solve them to light up your full rainbow.</p>'+
       '<button class="btn primary bi-go" data-act="introgo">Start today’s puzzles</button>'+
       '<p class="bi-note">Replay this intro any time from Profile.</p>'+
     '</section>'+

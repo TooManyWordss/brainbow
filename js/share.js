@@ -66,7 +66,7 @@ function buildPuzzleShareText(R,g,dateStr){
 function buildDailyShareText(dateStr){
   const d=dateStr||(typeof playDate!=='undefined'&&playDate)||(typeof todayStr==='function'?todayStr():'');
   const done=typeof dayDone==='function'?dayDone(d):((typeof S!=='undefined'&&S&&S.days&&S.days[d])||{});
-  const list=(typeof GAMES!=='undefined'&&Array.isArray(GAMES))?GAMES:[];
+  const list=typeof dayBoard==='function'?dayBoard(d):[];
   const solvedCount=list.filter(x=>done[x.id]!=null).length;
   const spec=shareSpectrumBar(d);
   const streak=(typeof S!=='undefined'&&S&&S.streakN!=null)?S.streakN:0;

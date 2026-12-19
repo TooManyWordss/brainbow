@@ -48,6 +48,8 @@ const rnd=n=>Math.floor(rand()*n);
 const pick=a=>a[rnd(a.length)];
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 /* pick a per-difficulty value: byDiff([easy,medium,hard,super,omega]) */
+/* whole days since 1970 for the puzzle date: games with a stored set of puzzles step through it one a day */
+const dayNo=()=>Math.round(Date.parse(playDate+'T00:00:00Z')/864e5);
 const byDiff=arr=>arr[diffLv()];
 const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -227,7 +229,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden) gResume(); });
 /* Opening a puzzle shows its intro screen first (How to play / Play puzzle); "Play puzzle" starts the clock. */
 function openGame(id){
-  if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
+  if(id==='?'){ const b=dayBoard(playDate); id=b[Math.floor(Math.random()*b.length)].id; }
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime(); curDiff=dayDiff(playDate,id);

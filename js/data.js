@@ -43,7 +43,12 @@ const GAMES = [
   {id:'pipes',    c:'#2F6B8A', name:'Pipe Up',        tag:'Turn the pipes',   intel:'spatial', w:{logical:.2}},
   {id:'globe',    c:'#1F6F4A', name:'Globe Drop',     tag:'Pin the city',     intel:'naturalistic', w:{spatial:.3}},
   {id:'stack',    c:'#4A4FC4', name:'Sum Stack',      tag:'Number pyramid',   intel:'logical'},
-  {id:'spill',    c:'#A43A9A', name:'Color Spill',    tag:'Flood the board',  intel:'spatial', w:{logical:.3}}
+  {id:'spill',    c:'#A43A9A', name:'Color Spill',    tag:'Flood the board',  intel:'spatial', w:{logical:.3}},
+  {id:'safari',   c:'#0D7A5F', name:'Slide Safari',   tag:'Slide the picture', intel:'spatial', w:{naturalistic:.2}},
+  {id:'slip',     c:'#7A4A33', name:'Slip Out',       tag:'Clear the way',     intel:'logical', w:{spatial:.4}},
+  {id:'plots',    c:'#3F7A1C', name:'Plot It',        tag:'Divide the field',  intel:'logical', w:{spatial:.3}},
+  {id:'catnap',   c:'#7B459F', name:'Cat Naps',       tag:'Seat every cat',    intel:'logical', w:{spatial:.2}},
+  {id:'loop',     c:'#2A4E9B', name:'Letter Loop',    tag:'Swipe the words',   intel:'linguistic', w:{spatial:.1}}
 ];
 /* the types that have a puzzle right now: the daily spectrum is complete once each of these is trained */
 const PLAYABLE=SPECTRUM.filter(k=>GAMES.some(g=>g.intel===k));
