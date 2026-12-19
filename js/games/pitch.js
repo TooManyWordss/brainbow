@@ -7,33 +7,121 @@ IMPL.pitch=function(el){
   const rounds=Array.from({length:CFG.r},()=>{ const notes=[]; let base=rnd(10);
     notes.push(base); while(notes.length<CFG.n){ const g=CFG.gap[0]+rnd(CFG.gap[1]-CFG.gap[0]+1); const n=base+(rnd(2)?g:-g); if(notes.includes(n)||n<-6||n>20) continue; notes.push(n); base=n; }
     return {notes}; });
-  let ri=0,total=0,busy=false,order=[],played=false,wrong=0;
+  const ses=gSession;
+  let ri=0,total=0,locking=false,replaying=false,order=[],played=false,playTok=0;
   const per=100/CFG.r, L='ABCD';
-  function play(){ const N=rounds[ri].notes; busy=true; N.forEach((s,i)=>gLater(()=>{ tone(hz(s),.45); const b=el.querySelector('[data-n="'+i+'"]'); if(b){ b.classList.add('lit'); gLater(()=>b.classList.remove('lit'),380); } },i*650));
-    gLater(()=>{ busy=false; played=true; draw(); },N.length*650); }
+
+  function cancelPlay(){
+    playTok++;
+    replaying=false;
+    el.querySelectorAll('.note.lit').forEach(b=>b.classList.remove('lit'));
+  }
+
+  function play(isReplay){
+    const N=rounds[ri].notes;
+    const tok=++playTok;
+    replaying=true;
+    if(!isReplay) played=false;
+    draw();
+    N.forEach((s,i)=>gLater(()=>{
+      if(tok!==playTok) return;
+      tone(hz(s),.45);
+      const b=el.querySelector('[data-n="'+i+'"]');
+      if(b){
+        b.classList.add('lit');
+        gLater(()=>{ if(tok===playTok&&b.isConnected) b.classList.remove('lit'); },380);
+      }
+    },i*650));
+    gLater(()=>{
+      if(tok!==playTok) return;
+      replaying=false;
+      played=true;
+      draw();
+    },N.length*650);
+  }
+
   function draw(msg,kind){
     const N=rounds[ri].notes;
+    pips(ri,rounds.length);
+    const canAct=!locking&&played;
     el.innerHTML='<div class="gwrap">'+
       (CFG.n>2?'<div class="gcue">Low → High</div>':'')+
-      '<div class="notes">'+N.map((_,i)=>'<button class="tac note'+(order.includes(i)?' picked':'')+'" data-n="'+i+'"'+(CFG.n===2||order.includes(i)||!played?' disabled':'')+'>'+L[i]+(order.includes(i)?'<small>'+(order.indexOf(i)+1)+'</small>':'')+'</button>').join('')+'</div>'+
-      (CFG.n===2?'<div class="optrow"><button class="tac opt" data-a="up"'+(played?'':' disabled')+'>⬆ Higher</button><button class="tac opt" data-a="down"'+(played?'':' disabled')+'>⬇ Lower</button></div>':'')+
-      gMsg(msg,kind)+gBar([['again','Again',busy]],CFG.n>2?[['undo','Undo',busy||!order.length]]:[])+'</div>';
+      '<div class="notes">'+N.map((_,i)=>{
+        const picked=order.includes(i);
+        return '<button class="tac note'+(picked?' picked':'')+'" data-n="'+i+'"'+(CFG.n===2||!canAct?' disabled':'')+(picked?' aria-pressed="true"':'')+'>'+L[i]+(picked?'<small>'+(order.indexOf(i)+1)+'</small>':'')+'</button>';
+      }).join('')+'</div>'+
+      (CFG.n===2?'<div class="optrow"><button class="tac opt" data-a="up"'+(canAct?'':' disabled')+'>⬆ Higher</button><button class="tac opt" data-a="down"'+(canAct?'':' disabled')+'>⬇ Lower</button></div>':'')+
+      gMsg(msg,kind)+gBar([['again','Again',locking||replaying]],CFG.n>2?[['undo','Undo',locking||!order.length]]:[])+'</div>';
   }
+
   function finish(ok){
-    const pts=ok?Math.max(per*.3,per-wrong*per*.4):0; total+=pts; busy=true; sfx(ok?'good':'bad');
+    cancelPlay();
+    if(ok) total+=per;
+    locking=true; sfx(ok?'good':'bad');
     const N=rounds[ri].notes, right=N.map((s,i)=>i).sort((a,b)=>N[a]-N[b]).map(i=>L[i]).join(' → ');
     draw(ok?'Spot on!':(CFG.n===2?'It went '+(N[1]>N[0]?'higher':'lower'):'Low to high: '+right),ok?'ok':'bad');
-    gLater(()=>{ ri++; order=[]; wrong=0; played=false; busy=false; if(ri<rounds.length){ draw(); gLater(play,400); } else showResult(Math.round(total)); },1500);
+    gLater(()=>{
+      ri++; order=[]; played=false; locking=false;
+      if(ri<rounds.length){ draw(); gLater(()=>play(false),250); }
+      else {
+        document.removeEventListener('keydown',onKey);
+        showResult(Math.round(total));
+      }
+    },ok?850:1300);
   }
-  el.onclick=e=>{ const b=e.target.closest('button'); if(!b||busy) return; const N=rounds[ri].notes;
-    if(b.dataset.r==='again'){ play(); draw(); return; }
-    if(b.dataset.r==='undo'){ order.pop(); draw(); return; }
-    if(b.dataset.a){ finish((b.dataset.a==='up')===(N[1]>N[0])); return; }
-    if(b.dataset.n!=null){ const i=+b.dataset.n; tone(hz(N[i]),.35); order.push(i);
-      if(order.length===N.length){ const ok=order.every((k,j)=>j===0||N[k]>N[order[j-1]]); finish(ok); } else draw(); } };
-  gHint(()=>{ if(busy||!played) return null; const N=rounds[ri].notes;
-    if(CFG.n===2) return ()=>{ hintShow(el,'The second note went '+(N[1]>N[0]?'up':'down'),'[data-a="'+(N[1]>N[0]?'up':'down')+'"]'); };
+
+  function tapNote(i){
+    if(locking||!played||CFG.n===2) return;
+    cancelPlay();
+    const N=rounds[ri].notes;
+    const pos=order.indexOf(i);
+    if(pos!==-1){
+      order.splice(pos,1);
+      sfx('tap');
+      draw();
+      return;
+    }
+    tone(hz(N[i]),.35);
+    order.push(i);
+    if(order.length===N.length){
+      const ok=order.every((k,j)=>j===0||N[k]>N[order[j-1]]);
+      finish(ok);
+    } else draw();
+  }
+
+  el.onclick=e=>{
+    const b=e.target.closest('button'); if(!b||b.disabled||locking) return;
+    const N=rounds[ri].notes;
+    if(b.dataset.r==='again'){ play(true); return; }
+    if(b.dataset.r==='undo'){ if(order.length){ cancelPlay(); order.pop(); draw(); } return; }
+    if(b.dataset.a){ if(played) finish((b.dataset.a==='up')===(N[1]>N[0])); return; }
+    if(b.dataset.n!=null){ tapNote(+b.dataset.n); }
+  };
+
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||locking||e.repeat) return;
+    const k=e.key, kl=k.toLowerCase();
+    if(kl==='r'&&played&&!replaying){ e.preventDefault(); play(true); return; }
+    if(!played) return;
+    const N=rounds[ri].notes;
+    if(CFG.n===2){
+      if(k==='ArrowUp'||kl==='w'){ e.preventDefault(); finish(N[1]>N[0]); return; }
+      if(k==='ArrowDown'||kl==='s'){ e.preventDefault(); finish(!(N[1]>N[0])); return; }
+    } else {
+      if(k==='Backspace'&&order.length){ e.preventDefault(); cancelPlay(); order.pop(); draw(); return; }
+      let idx=-1;
+      if(k>='1'&&k<=String(CFG.n)) idx=+k-1;
+      else if(kl>='a'&&kl<='d'){ const p=kl.charCodeAt(0)-97; if(p<CFG.n) idx=p; }
+      if(idx>=0){ e.preventDefault(); tapNote(idx); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
+
+  gHint(()=>{ if(locking||!played) return null; const N=rounds[ri].notes;
+    if(CFG.n===2) return ()=>{ cancelPlay(); hintShow(el,'The second note went '+(N[1]>N[0]?'up':'down'),'[data-a="'+(N[1]>N[0]?'up':'down')+'"]'); };
     const low=N.map((s,i)=>i).filter(i=>!order.includes(i)).sort((a,b)=>N[a]-N[b])[0];
-    return ()=>{ hintShow(el,'The lowest note left is '+L[low],'.note[data-n="'+low+'"]'); }; });
-  draw(); gLater(play,500);
+    return ()=>{ cancelPlay(); hintShow(el,'The lowest note left is '+L[low],'.note[data-n="'+low+'"]'); }; });
+
+  draw(); gLater(()=>play(false),350);
 };

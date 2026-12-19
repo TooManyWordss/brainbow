@@ -37,7 +37,6 @@ const GAMES = [
   {id:'pairs',    c:'#3653D9', name:'Word Pairs',     tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
   {id:'sequence', c:'#1764B8', name:'Number Run',     tag:'What comes next',  intel:'logical'},
   {id:'kind',     c:'#D12E68', name:'Kind Words',     tag:'Say the right thing',intel:'interpersonal', w:{intrapersonal:.3,linguistic:.2}},
-  {id:'gift',     c:'#A435C2', name:'Gift Guess',     tag:'Know your friends',intel:'interpersonal', w:{logical:.3}},
   {id:'sure',     c:'#5B37C4', name:'Sure Thing',     tag:'Quick brain quiz', intel:'intrapersonal', w:{logical:.3}},
   {id:'breath',   c:'#0B8278', name:'Steady Breath',  tag:'Calm your rhythm', intel:'intrapersonal', w:{kinaesthetic:.2}},
   {id:'holdback', c:'#C42525', name:'Hold Back',      tag:'Stop and think',   intel:'intrapersonal', w:{kinaesthetic:.3}},

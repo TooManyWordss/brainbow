@@ -12,6 +12,10 @@ IMPL.forge=function(el){
     {N:6,k:4,s:['Corner','3-bar','T piece','L piece','Square']},{N:6,k:5,s:['Corner','T piece','L piece','S piece','Square','3-bar']},
     {N:7,k:6,s:['T piece','L piece','S piece','Square','4-bar','Corner']}]);
   const N=CFG.N;
+  function rotCells(cells,r){ let c=cells.map(x=>[x[0],x[1]]);
+    for(let k=0;k<r;k++){ c=c.map(x=>[x[1],-x[0]]); const mr=Math.min(...c.map(x=>x[0])), mc=Math.min(...c.map(x=>x[1])); c=c.map(x=>[x[0]-mr,x[1]-mc]); }
+    if(!r){ const mr=Math.min(...c.map(x=>x[0])), mc=Math.min(...c.map(x=>x[1])); c=c.map(x=>[x[0]-mr,x[1]-mc]); }
+    return c.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); }
   /* grow a connected silhouette out of k random pieces; hand the pieces over in a random rotation */
   function makeLevel(){
     for(let tries=0;tries<500;tries++){
@@ -25,19 +29,36 @@ IMPL.forge=function(el){
         if(!done) break; }
       if(pieces.length===CFG.k) return {guides:[...used].map(k=>k.split(',').map(Number)),pieces};
     }
+    const barName=CFG.s.includes('2-bar')?'2-bar':CFG.s.includes('3-bar')?'3-bar':'4-bar';
+    const base=SHAPES[barName], h=Math.max(...base.map(x=>x[0]))+1;
+    const r0=Math.floor((N-h)/2), c0=Math.floor((N-CFG.k)/2);
+    const guides=[], pieces=[];
+    for(let i=0;i<CFG.k;i++){
+      base.forEach(x=>guides.push([x[0]+r0,x[1]+c0+i]));
+      pieces.push({name:barName,cells:rotCells(base,i%2)});
+    }
+    return {guides,pieces};
   }
-  function rotCells(cells,r){ let c=cells.map(x=>[x[0],x[1]]);
-    for(let k=0;k<r;k++){ c=c.map(x=>[x[1],-x[0]]); const mr=Math.min(...c.map(x=>x[0])), mc=Math.min(...c.map(x=>x[1])); c=c.map(x=>[x[0]-mr,x[1]-mc]); }
-    if(!r){ const mr=Math.min(...c.map(x=>x[0])), mc=Math.min(...c.map(x=>x[1])); c=c.map(x=>[x[0]-mr,x[1]-mc]); }
-    return c.sort((a,b)=>a[0]-b[0]||a[1]-b[1]); }
   const levels=[makeLevel(),makeLevel()];
-  let li=0,placed,pi=0,rot,miss,total=0,freshP=-1,busy=false,shakeG=false,dragging=false,dragLi=-1;
+  let li=0,placed,pi=0,rot,hist=[],miss,total=0,freshP=-1,busy=false,shakeG=false,dragging=false,dragLi=-1,dragCells=[];
   /* the block you "hold" a piece by from the tray: its top row's leftmost block */
   const anchorOf=cs=>cs[0];
-  function start(){ placed=levels[li].pieces.map(()=>null); pi=0; rot=levels[li].pieces.map(()=>0); miss=0; busy=false; draw(); }
+  function uniqueRots(p){
+    const cs=levels[li].pieces[p].cells, seen=new Set();
+    for(let r=0;r<4;r++) seen.add(rotCells(cs,r).map(x=>x[0]+','+x[1]).join(' '));
+    return seen.size;
+  }
+  function pushHist(){
+    hist.push({placed:placed.map(x=>x?x.map(c=>c.slice()):null),rot:rot.slice(),pi});
+  }
+  function start(){ placed=levels[li].pieces.map(()=>null); pi=0; rot=levels[li].pieces.map(()=>0); hist=[]; miss=0; busy=false; draw(); }
   function occ(){ const m={}; placed.forEach((p,idx)=>{ if(p) p.forEach(c=>m[c[0]+','+c[1]]=idx); }); return m; }
   function draw(msg,kind){
     const L=levels[li], o=occ();
+    clearPre();
+    pips(li,levels.length);
+    const anyPlaced=placed.some(Boolean);
+    const canRot=!placed[pi]&&uniqueRots(pi)>1;
     const mini=p=>{ const cs=rotCells(L.pieces[p].cells,rot[p]);
       const mr=Math.max(...cs.map(c=>c[0]))+1, mc=Math.max(...cs.map(c=>c[1]))+1;
       let s='<span style="display:inline-grid;grid-template-columns:repeat('+mc+',9px);gap:2px;color:'+PCOL[p]+'">';
@@ -45,14 +66,14 @@ IMPL.forge=function(el){
         s+='<span style="width:9px;height:9px;border-radius:2px;background:'+(on?'currentColor':'transparent')+'"></span>'; }
       return s+'</span>'; };
     el.innerHTML='<div class="gwrap">'+
-      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', drag onto the board')+'">'+mini(idx)+'</button>').join('')+
+      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed, tap to lift':pi===idx?', selected, tap again to rotate':', select or drag onto board')+'">'+mini(idx)+'</button>').join('')+
       '</div>'+
       '<div class="grid5'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr)">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         const g=L.guides.some(x=>x[0]===r&&x[1]===c); const f=o[r+','+c];
         if(f!=null){ const k=placed[f].findIndex(x=>x[0]===r&&x[1]===c);
           return '<button class="gcell fill drg'+(f===freshP?' a-pop':'')+'" data-rc="'+r+','+c+'" style="--pc:'+PCOL[f]+';animation-delay:'+(k*45)+'ms" aria-label="Placed piece, tap to lift"></button>'; }
         return '<button class="gcell'+(g?' guide':'')+'" data-rc="'+r+','+c+'" aria-label="'+(g?'Target cell':'Empty cell')+'"></button>'; }).join('')+'</div>'+
-      gMsg(msg,kind)+gBar([['clear','Clear']],[['rot','↻ Rotate']])+'</div>';
+      gMsg(msg,kind)+gBar([['undo','Undo',!hist.length||busy],['clear','Clear',!anyPlaced||busy]],[['rot','↻ Rotate',!canRot||busy]])+'</div>';
     freshP=-1; shakeG=false;
   }
   function checkWin(){ const o=occ(); return levels[li].guides.every(g=>o[g[0]+','+g[1]]!=null); }
@@ -90,6 +111,7 @@ IMPL.forge=function(el){
     const L=levels[li], list=fits(p,fr,fc,grab);
     if(!list.length){ pi=p; miss++; shakeG=true; sfx('bad'); draw('Doesn’t fit there','bad'); return; }
     const {c,ok}=choose(p,list), turned=c.r!==rot[p];
+    pushHist();
     placed[p]=c.cells; rot[p]=c.r; freshP=p; tone(392+p*130,.08); /* rot follows, so the tray mini shows the turned shape */
     const nxt=placed.findIndex(x=>!x); pi=nxt>=0?nxt:p;
     if(checkWin()){
@@ -102,14 +124,28 @@ IMPL.forge=function(el){
     else if(turned) draw('Turned the '+L.pieces[p].name+' to fit','ok');
     else draw();
   }
-  function lift(p){ placed[p]=null; pi=p; sfx('tap'); draw(); }
+  function lift(p){ if(!placed[p]) return; pushHist(); placed[p]=null; pi=p; sfx('tap'); draw(); }
+  function undo(){ const h=hist.pop(); if(!h) return; placed=h.placed; rot=h.rot; pi=h.pi; sfx('tap'); draw(); }
+  function rotateCur(){
+    if(placed[pi]||uniqueRots(pi)<=1) return;
+    rot[pi]=(rot[pi]+1)%4; sfx('tap'); draw();
+  }
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||busy||dragging) return;
+    const b=e.target.closest('button'); if(!b||b.disabled||busy||dragging) return;
     const L=levels[li];
-    if(b.dataset.p!=null){ const p=+b.dataset.p;
-      pi=p; sfx('tap'); draw(); return; }
-    if(b.dataset.r==='rot'){ if(placed[pi]){ draw('Lift the '+L.pieces[pi].name+' off the board to rotate it'); return; } rot[pi]=(rot[pi]+1)%4; draw(); return; }
-    if(b.dataset.r==='clear'){ placed=L.pieces.map(()=>null); pi=0; draw(); return; }
+    if(b.dataset.p!=null){
+      const p=+b.dataset.p;
+      if(placed[p]){ lift(p); return; }
+      if(pi===p){
+        if(uniqueRots(p)>1){ rot[p]=(rot[p]+1)%4; sfx('tap'); draw(); }
+        else sfx('tap');
+        return;
+      }
+      pi=p; sfx('tap'); draw(); return;
+    }
+    if(b.dataset.r==='undo'){ undo(); return; }
+    if(b.dataset.r==='rot'){ rotateCur(); return; }
+    if(b.dataset.r==='clear'){ if(placed.some(Boolean)){ pushHist(); placed=L.pieces.map(()=>null); pi=0; sfx('tap'); draw(); } return; }
     if(b.dataset.rc){
       const [r,c]=b.dataset.rc.split(',').map(Number); const at=occ()[r+','+c];
       if(at!=null){ lift(at); return; }
@@ -144,18 +180,45 @@ IMPL.forge=function(el){
      the spots it picks from change (near(), shared with choose) */
   let preKey='', preEls=[];
   function clearPre(){ preEls.forEach(n=>{ n.classList.remove('fpre'); if(!n.classList.contains('fill')) n.style.removeProperty('--pc'); }); preEls=[]; preKey=''; }
+  function showPre(p,fr,fc,grab){
+    const list=fits(p,fr,fc,grab); if(!list.length) return clearPre();
+    const key=p+'|'+near(list).map(c=>c.cells.join(' ')).join('/');
+    if(key===preKey&&preEls.every(n=>n.isConnected)) return; /* a redraw wipes the classes: then paint again */
+    const {c}=choose(p,list); clearPre(); preKey=key;
+    c.cells.forEach(q=>{ const n=el.querySelector('.gcell[data-rc="'+q[0]+','+q[1]+'"]'); if(!n) return;
+      n.classList.add('fpre'); n.style.setProperty('--pc',PCOL[p]); preEls.push(n); });
+  }
   function preview(d,x,y){
     if(busy||li!==dragLi) return clearPre(); /* the round changed under a held drag */
     const at=ptToRC(x,y), h=at&&held(d); if(!h) return clearPre();
-    const list=fits(h.p,at[0],at[1],h.grab); if(!list.length) return clearPre();
-    const key=h.p+'|'+near(list).map(c=>c.cells.join(' ')).join('/');
-    if(key===preKey&&preEls.every(n=>n.isConnected)) return; /* a redraw wipes the classes: then paint again */
-    const {c}=choose(h.p,list); clearPre(); preKey=key;
-    c.cells.forEach(q=>{ const n=el.querySelector('.gcell[data-rc="'+q[0]+','+q[1]+'"]'); if(!n) return;
-      n.classList.add('fpre'); n.style.setProperty('--pc',PCOL[h.p]); preEls.push(n); });
+    showPre(h.p,at[0],at[1],h.grab);
   }
-  gDrag(el,{src:'.drg',drop:'.gcell',hover:false,onMove:preview,onEnd:()=>{ dragging=false; clearPre(); },
-    ghost:(s,d,x,y)=>{ /* a full-size copy of the piece, held by the grabbed block */
+  /* desktop hover preview for selected unplaced piece */
+  el.onpointermove=e=>{
+    if(e.pointerType==='touch'||dragging||busy||gPaused) return;
+    if(placed[pi]) return clearPre();
+    const cell=e.target.closest('.gcell');
+    if(!cell||!el.contains(cell)||cell.classList.contains('fill')) return clearPre();
+    const [r,c]=cell.dataset.rc.split(',').map(Number);
+    showPre(pi,r,c,anchorOf(rotCells(levels[li].pieces[pi].cells,rot[pi])));
+  };
+  el.onpointerleave=()=>{ if(!dragging) clearPre(); };
+  gDrag(el,{src:'.drg',drop:'.gcell',hover:false,touchLift:38,
+    onStart:d=>{
+      dragCells=[];
+      if(d.rc){
+        const p=occ()[d.rc];
+        if(p!=null&&placed[p]){
+          placed[p].forEach(([r,c])=>{
+            const n=el.querySelector('.gcell[data-rc="'+r+','+c+'"]');
+            if(n){ n.classList.add('dragsrc'); dragCells.push(n); }
+          });
+        }
+      }
+    },
+    onMove:preview,
+    onEnd:()=>{ dragging=false; dragCells.forEach(n=>n.classList.remove('dragsrc')); dragCells=[]; clearPre(); },
+    ghost:(s,d,x,y,lift)=>{ /* a full-size copy of the piece, held by the grabbed block */
       dragging=true; dragLi=li;
       const {p,grab}=grabOf(d), cell=el.querySelector('.gcell'), g=gridGeo();
       /* cell size and gap from the live board, not a fixed 6px: offsetWidth and the CSS gap are layout px, the step is
@@ -168,13 +231,34 @@ IMPL.forge=function(el){
       n.style.cssText='grid-template-columns:repeat('+C+','+size+'px);grid-auto-rows:'+size+'px;gap:'+Math.max(0,sy-size)+'px '+Math.max(0,sx-size)+'px;--pc:'+PCOL[p];
       for(let r=0;r<R;r++) for(let c=0;c<C;c++){ const i=document.createElement('i');
         if(!cs.some(q=>q[0]===r&&q[1]===c)) i.style.visibility='hidden'; n.appendChild(i); }
-      return {node:n,ox:grab[1]*sx+size/2,oy:grab[0]*sy+size/2}; },
+      return {node:n,ox:grab[1]*sx+size/2,oy:grab[0]*sy+size/2+(lift||0)}; },
     /* the release point, not the cell under it: a drop on a gap or just past the edge still lands. Well off the
        board lifts a placed piece and does nothing for a tray piece (never a miss) */
     onDrop:(d,t,x,y)=>{ if(busy||li!==dragLi) return; const h=held(d); if(!h) return;
       const at=ptToRC(x,y);
       if(!at){ if(placed[h.p]) lift(h.p); return; }
       place(h.p,at[0],at[1],h.grab); }});
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||busy||dragging||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key==='r'||e.key==='R'||(e.key===' '&&!(e.target&&e.target.closest&&e.target.closest('.abtn:not([data-r="rot"])')))){
+      e.preventDefault(); rotateCur(); return;
+    }
+    if(/^[1-6]$/.test(e.key)){
+      const idx=+e.key-1;
+      if(idx<levels[li].pieces.length){
+        e.preventDefault();
+        if(placed[idx]) lift(idx);
+        else { pi=idx; sfx('tap'); draw(); }
+      }
+      return;
+    }
+    if(e.key==='Backspace'||e.key==='z'||e.key==='Z'){
+      if(hist.length){ e.preventDefault(); undo(); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
   /* full solution (piece -> rotation + cells) holding the pieces in `keep` (an array like placed, or null) fixed.
      null = no solution; 'unknown' = gave up after `budget` steps */
   function solve(keep,budget=Infinity){ /* exact cover: always fill the first uncovered target cell */
@@ -207,6 +291,7 @@ IMPL.forge=function(el){
     const p=s.findIndex((x,i)=>!same(placed[i],x.cells)); if(p<0) return null;
     const L=levels[li];
     return ()=>{ /* lift pieces in the way, set the right rotation, light up the target cells */
+      pushHist();
       placed=placed.map((x,i)=>x&&i!==p&&x.some(q=>s[p].cells.some(y=>y[0]===q[0]&&y[1]===q[1]))?null:x);
       placed[p]=null; rot[p]=s[p].r; pi=p; draw();
       hintShow(el,'The '+L.pieces[p].name+' goes on the glowing cells (already rotated for you)','.piece[data-p="'+p+'"]');

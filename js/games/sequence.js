@@ -1,5 +1,5 @@
 'use strict';
-/* Number Run — work out the rule and drag the next number into the gap */
+/* Number Run — work out the rule and tap the next number in the sequence */
 IMPL.sequence=function(el){
   /* rule makers: each returns {seq (shown terms + the answer last), rule (said by the hint)} */
   const R=(a,b)=>a+rnd(b-a+1);
@@ -23,24 +23,58 @@ IMPL.sequence=function(el){
     const opts=new Set([ans]); const near=[ans+1,ans-1,ans+2,ans-2,ans+m.seq[1]-m.seq[0],ans*2,Math.round(ans*1.5),ans+10,ans-10].filter(x=>x>=0&&x!==ans);
     for(const x of shuffle(near)){ if(opts.size>=CFG.o) break; opts.add(x); }
     return {show:m.seq.slice(0,-1),ans,rule:m.rule,opts:shuffle([...opts])}; });
-  let ri=0,wrong=0,total=0,busy=false,picked=null,hinted=false;
+  let ri=0,wrong=0,total=0,busy=false,picked=null,hinted=false,tried=new Set();
   const per=100/CFG.r;
+  function setMsg(msg,kind){
+    const m=el.querySelector('.gmsg'); if(!m) return;
+    m.className='gmsg'+(kind?' '+kind:'');
+    m.innerHTML=msg?'<span class="a-fade">'+esc(msg)+'</span>':'';
+  }
   function draw(msg,kind){
+    pips(ri,rounds.length);
     const Q=rounds[ri];
     el.innerHTML='<div class="gwrap">'+
-      '<div class="seqrow">'+Q.show.map(n=>'<span class="sq num">'+n+'</span>').join('<i>,</i>')+'<i>,</i><span class="sq gap dropzone num" data-zone="gap">'+(picked!=null?picked:'?')+'</span></div>'+
-      '<div class="optrow seqopts" style="grid-template-columns:repeat('+Math.min(5,Q.opts.length)+',1fr)">'+Q.opts.map(o=>'<button class="tac opt drg num" data-o="'+o+'">'+o+'</button>').join('')+'</div>'+
+      '<div class="seqrow">'+Q.show.map(n=>'<span class="sq num">'+n+'</span>').join('')+'<span class="sq gap num'+(picked!=null?' good a-pop':'')+'">'+(picked!=null?picked:'?')+'</span></div>'+
+      '<div class="optrow seqopts">'+Q.opts.map(o=>{
+        const isAns=picked!=null&&o===Q.ans, isBad=tried.has(o);
+        return '<button class="tac opt num'+(isAns?' good a-pop':isBad?' bad':'')+'" data-o="'+o+'"'+(isBad||(busy&&!isAns)?' disabled':'')+'>'+o+'</button>';
+      }).join('')+'</div>'+
       gMsg(msg,kind)+'</div>';
   }
   function answer(v){
     if(busy) return; const Q=rounds[ri]; v=+v;
-    if(v===Q.ans){ busy=true; picked=v; const pts=Math.max(per*.25,per-wrong*per*.35-(hinted?per*.3:0)); total+=pts; draw('Yes — '+Q.rule,'ok');
-      gLater(()=>stageClear('✓ '+v,'+'+Math.round(pts)+' pts',()=>{ ri++; wrong=0; picked=null; hinted=false; busy=false; if(ri<rounds.length) draw(); else showResult(Math.round(total)); }),900);
-    } else { wrong++; sfx('bad'); draw(v+' doesn’t fit the rule','bad'); }
+    if(tried.has(v)) return;
+    if(v===Q.ans){
+      busy=true; picked=v;
+      const pts=Math.max(per*.25,per-wrong*per*.35-(hinted?per*.3:0)); total+=pts;
+      sfx('good');
+      const gap=el.querySelector('.sq.gap');
+      if(gap){ gap.textContent=v; gap.classList.add('good','a-pop'); }
+      el.querySelectorAll('.seqopts [data-o]').forEach(b=>{
+        if(+b.dataset.o===v) b.classList.add('good','a-pop');
+        else b.disabled=true;
+      });
+      setMsg('Yes — '+Q.rule,'ok');
+      gLater(()=>stageClear('✓ '+v,'+'+Math.round(pts)+' pts',()=>{ ri++; wrong=0; picked=null; hinted=false; busy=false; tried=new Set(); if(ri<rounds.length) draw(); else showResult(Math.round(total)); }),420);
+    } else {
+      wrong++; tried.add(v); sfx('bad');
+      const b=el.querySelector('.seqopts [data-o="'+v+'"]');
+      if(b){ b.disabled=true; b.classList.add('bad','shake'); }
+      setMsg(v+' doesn’t fit the rule','bad');
+    }
   }
-  el.onclick=e=>{ const b=e.target.closest('[data-o]'); if(b) answer(b.dataset.o); };
-  gDrag(el,{src:'.seqopts [data-o]',drop:'[data-zone="gap"]',onDrop:(d,t)=>{ if(t) answer(d.o); }});
+  el.onclick=e=>{ const b=e.target.closest('[data-o]'); if(b&&!b.disabled) answer(b.dataset.o); };
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key>='1'&&e.key<='5'){
+      const idx=+e.key-1, Q=rounds[ri];
+      if(idx<Q.opts.length){ e.preventDefault(); answer(Q.opts[idx]); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
   gHint(()=>{ if(busy) return null; const Q=rounds[ri]; if(hinted) return 'The rule: '+Q.rule;
-    return ()=>{ hinted=true; draw(); hintShow(el,'The rule: '+Q.rule); }; });
+    return ()=>{ hinted=true; hintShow(el,'The rule: '+Q.rule); }; });
   draw();
 };

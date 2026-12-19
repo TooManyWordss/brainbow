@@ -7,6 +7,7 @@ import { createAuthRoutes } from './modules/auth.js';
 import { createBillingRoutes } from './modules/billing.js';
 import { createBootstrapRoutes } from './modules/bootstrap.js';
 import { createConfigRoutes } from './modules/config.js';
+import { createDictionaryRoutes } from './modules/dictionary.js';
 import { createLeaderboardRoutes } from './modules/leaderboard.js';
 import { createLegalRoutes } from './modules/legal.js';
 import { createSyncRoutes } from './modules/sync.js';
@@ -183,6 +184,7 @@ export function createApp(): Hono {
   // Tiered rate limiters
   app.use('/v1/auth/*', createRateLimiter({ scope: 'auth', windowMs: 60_000, max: 60 }));
   app.use('/v1/admin/*', createRateLimiter({ scope: 'admin', windowMs: 60_000, max: 60 }));
+  app.use('/v1/dictionary/check', createRateLimiter({ scope: 'dictionary', windowMs: 60_000, max: 60 }));
   app.use('/v1/*', createRateLimiter({ scope: 'api', windowMs: 60_000, max: 300 }));
 
   app.get('/health', async (c) => {
@@ -208,6 +210,7 @@ export function createApp(): Hono {
   app.route('/', createLeaderboardRoutes());
   app.route('/', createBillingRoutes());
   app.route('/', createConfigRoutes());
+  app.route('/', createDictionaryRoutes());
   app.route('/', createAdminRoutes());
   app.route('/', createLegalRoutes());
 

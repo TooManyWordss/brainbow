@@ -63,7 +63,7 @@
 .hlegend i{width:13px;height:13px;border-radius:4px;background:var(--hb)}
 .hlegend span:first-child{margin-right:3px}.hlegend span:last-child{margin-left:3px}
 
-/* --- interactive 23-segment rainbow bar: soft rainbow preview at rest, full blazing colour when solved --- */
+/* --- interactive 22-segment rainbow bar: soft rainbow preview at rest, full blazing colour when solved --- */
 .lspec{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin:0 0 var(--s4);padding:3px 0}
 .lspec .lseg{position:relative;height:7px;border-radius:999px;background:color-mix(in srgb,var(--c) 26%,var(--inset));
   transition:background-color var(--d-3) var(--ease),transform var(--d-2) var(--ease),box-shadow var(--d-3) var(--ease)}
@@ -123,7 +123,7 @@
 .hero-rand:focus-visible{outline:2.5px solid #fff;outline-offset:3px}
 @media (hover:hover){.hero-rand:hover{background:rgba(0,0,0,.32)}.hero-rand:hover svg{transform:rotate(90deg)}}
 
-/* full rainbow celebration hero when all 23 are solved */
+/* full rainbow celebration hero when all 22 are solved */
 .hero.hero-full{background:linear-gradient(135deg,#D93B30 0%,#E8711A 20%,#268634 44%,#0A79A8 64%,#6F45DC 84%,#C82E72 100%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 5px 0 rgba(29,25,54,.36),var(--shadow-lift);text-align:center}
 .hero-full .hero-stars{position:relative;z-index:3;display:flex;justify-content:center;gap:8px;margin:2px 0 8px}

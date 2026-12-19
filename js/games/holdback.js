@@ -11,30 +11,102 @@ IMPL.holdback=function(el){
     both:{txt:()=>'Tap <b class="cw g">green circles</b>',make:go=>{ if(go) return {go,c:'g',s:'c'}; return rnd(2)?{go,c:'r',s:'c'}:{go,c:'g',s:'s'}; }}
   };
   const rule=RULES[CFG.rule];
+  const colorMark=CFG.rule==='basic'||CFG.rule==='flip';
   const trials=Array.from({length:CFG.n},(_,i)=>rule.make(rand()>CFG.stop,i,CFG.n));
-  let ti=-1,hits=0,miss=0,fa=0,cr=0,tapped=false,running=false,flipShown=false;
+  const ses=gSession;
+  let ti=-1,hits=0,miss=0,fa=0,cr=0,tapped=false,running=false,flipShown=false,trialTok=0;
+
   function draw(state,note){
     const T=trials[ti];
+    const done=Math.max(0,Math.min(CFG.n,state==='gap'&&ti>=0?ti+1:Math.max(0,ti)));
+    const pct=(done/CFG.n*100).toFixed(1);
+    let inner='';
+    if(state==='idle') inner='<span class="btn primary">Start</span>';
+    else if(state==='sign'){
+      const mk=colorMark?'<span class="sign-mk" aria-hidden="true">'+(T.c==='g'?'✓':'✕')+'</span>':'';
+      inner='<span class="sign '+T.c+' '+T.s+' a-pop">'+mk+'</span>';
+    } else if(state==='flip') inner='<span class="hbready a-pop">Rule flip!</span>';
+    else if(note) inner='<span class="hbready">'+esc(note)+'</span>';
+    else inner='<span class="dotc" aria-hidden="true"></span>';
+
     el.innerHTML='<div class="gwrap">'+
-      '<div class="gcue">'+rule.txt(flipShown)+'</div>'+
-      '<button class="hbpad'+(state==='sign'?' live':'')+'" id="hbpad" aria-label="Tap pad">'+
-        (state==='idle'?'<span class="btn primary">Start</span>':state==='sign'?'<span class="sign '+T.c+' '+T.s+' a-pop"></span>':'<span class="dotc">'+(note||'')+'</span>')+'</button>'+
-      gMsg(state==='flip'?'Rule flip!':'',state==='flip'?'bad':'')+'</div>';
+      '<div class="ghud">'+
+        '<span class="gpill num" id="hbcnt">'+done+' / '+CFG.n+'</span>'+
+        '<span class="gpill num'+(hits?' good':'')+'" id="hbhits">Hits '+hits+'</span>'+
+      '</div>'+
+      '<div class="prog"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="gcue'+(state==='flip'?' a-pop':'')+'">'+rule.txt(flipShown)+'</div>'+
+      '<button class="hbpad'+(state==='sign'?' live':'')+'" id="hbpad" aria-label="Tap pad">'+inner+'</button>'+
+      (state==='flip'?'<div class="gmsg bad" role="status"><span class="a-pop">Rule flip!</span></div>':gMsg(''))+
+    '</div>';
   }
+
+  function scheduleGap(){
+    draw('gap');
+    const tok=++trialTok;
+    gLater(()=>{ if(tok===trialTok) next(); },280+rnd(250));
+  }
+
   function next(){
     ti++; tapped=false;
-    if(ti>=CFG.n){ running=false; const sc=Math.round((hits+cr)/CFG.n*100-fa*2);
-      showResult(Math.max(0,Math.min(100,sc)),hits+' quick taps · held back '+cr+' of '+(cr+fa)+' times'); return; }
-    if(CFG.rule==='flip'&&!flipShown&&ti>=CFG.n/2){ flipShown=true; ti--; draw('flip'); tone(300,.2); gLater(next,1600); return; }
+    if(ti>=CFG.n){
+      running=false;
+      document.removeEventListener('keydown',onKey);
+      const sc=Math.round((hits+cr)/CFG.n*100-fa*2);
+      showResult(Math.max(0,Math.min(100,sc)),hits+' quick taps · held back '+cr+' of '+(cr+fa)+' times');
+      return;
+    }
+    if(CFG.rule==='flip'&&!flipShown&&ti>=CFG.n/2){
+      flipShown=true; ti--;
+      draw('flip'); tone(300,.2);
+      const tok=++trialTok;
+      gLater(()=>{ if(tok===trialTok) next(); },1600);
+      return;
+    }
     draw('sign');
-    const i=ti; gLater(()=>{ if(ti!==i) return; const T=trials[i];
-      if(!tapped){ if(T.go){ miss++; } else { cr++; } }
-      draw('gap'); gLater(next,280+rnd(250)); },CFG.ms);
+    const tok=++trialTok, i=ti;
+    gLater(()=>{
+      if(tok!==trialTok||ti!==i) return;
+      const T=trials[i];
+      if(!tapped){ if(T.go) miss++; else cr++; }
+      scheduleGap();
+    },CFG.ms);
   }
-  el.onpointerdown=e=>{ if(!e.target.closest('#hbpad')) return; e.preventDefault();
-    if(!running){ running=true; draw('gap','Get ready…'); gLater(next,900); return; }
-    if(ti<0||ti>=CFG.n||tapped) return; const T=trials[ti]; if(!T||!$('#hbpad.live')) return;
-    tapped=true; if(T.go){ hits++; tone(760,.05); $('#hbpad').classList.add('ok'); } else { fa++; sfx('bad'); $('#hbpad').classList.add('no'); } };
+
+  function tap(){
+    if(gPaused) return;
+    if(!running){
+      running=true;
+      draw('gap','Get ready…');
+      const tok=++trialTok;
+      gLater(()=>{ if(tok===trialTok) next(); },800);
+      return;
+    }
+    if(ti<0||ti>=CFG.n||tapped) return;
+    const pad=$('#hbpad'); if(!pad||!pad.classList.contains('live')) return;
+    const T=trials[ti]; if(!T) return;
+    tapped=true;
+    const tok=++trialTok;
+    if(T.go){ hits++; tone(760,.05); pad.classList.add('ok'); }
+    else { fa++; sfx('bad'); pad.classList.add('no'); }
+    const h=$('#hbhits'); if(h){ h.textContent='Hits '+hits; h.classList.toggle('good',hits>0); }
+    gLater(()=>{ if(tok===trialTok) scheduleGap(); },200);
+  }
+
+  el.onpointerdown=e=>{
+    if(e.button>0||gPaused) return;
+    if(!e.target.closest('#hbpad')) return;
+    e.preventDefault();
+    tap();
+  };
+
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||e.repeat) return;
+    if(e.key===' '||e.key==='Enter'){ e.preventDefault(); tap(); }
+  }
+  document.addEventListener('keydown',onKey);
+
   gHint(()=>'Wait a split second before tapping so you don’t hit a STOP sign');
   draw('idle');
 };
