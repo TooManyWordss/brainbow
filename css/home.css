@@ -323,3 +323,14 @@
   .lt:active,.hday:not(:disabled):active,.fpill:active,.daystars:active{transform:none}
   @media (hover:hover){.lt:hover,.lt:hover .lgic,.hero:hover .hero-ic,.quizrow:hover .quizrow-ar{transform:none}}
 }
+
+/* --- flat & basic: solid colours only, no gradients, no shine, no glow --- */
+.hero,.lt{background:var(--c)!important;box-shadow:none!important;transform:none}
+.hero.hero-full{background:#6F45DC!important;box-shadow:none!important}
+.hero::before,.hero::after,.lt::before,.lt::after{display:none!important;content:none!important}
+.lt:active,.lt:hover,.lt.solved,.lt.solved:hover,.lt.solved:active{box-shadow:none!important;transform:none!important;filter:none!important}
+.lt.solved{box-shadow:inset 0 0 0 3px #fff!important}
+.hero-ic,.hero-play,.hero-rand,.fpill,.fpill.on,.fpill:active,.hero-play:active,.hero-rand:active{box-shadow:none!important;text-shadow:none!important}
+.hero *,.lt *{text-shadow:none!important}
+.wm-svg,.lt .lgic,.daystars svg,.ltstars .gstar,.ltstars .gstar.on,.hero-full svg,.quizrow-ic svg{filter:none!important;box-shadow:none!important;animation:none!important}
+.lspec .lseg.on{box-shadow:none!important}
