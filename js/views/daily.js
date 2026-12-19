@@ -114,36 +114,24 @@ function heroHTML(next, n, totalStars){
       '</div>'+
     '</section>';
   }
-  const dv=dayDiff(playDate,next.id);
   return '<section class="hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
-    '<span class="hero-wm" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
-    '<div class="hero-kicker"><span class="hero-tag">Up next</span><span class="hero-cat">'+esc(next.tag)+'</span></div>'+
-    '<div class="hero-main">'+
-      '<span class="hero-ic" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
-      '<div class="hero-tx">'+
-        '<h2 class="hero-name">'+esc(next.name)+'</h2>'+
-        '<p class="hero-sub"><span class="hdiff">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span></p>'+
-      '</div>'+
-    '</div>'+
+    '<div class="hero-kicker"><span class="hero-tag">Up next</span></div>'+
+    '<div class="hero-mark" aria-hidden="true">'+wordmarkSVG(next.id,next.name)+'</div>'+
     '<div class="hero-acts">'+
-      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+', '+esc(DIFFS[dv].n)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
+      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
       '<button class="btn sm hero-rand" data-act="open" data-g="?" aria-label="Play a random puzzle">'+DAY_ICONS.die+'Surprise</button>'+
     '</div>'+
   '</section>';
 }
 
 function gameTile(g, size, done, idx){
-  const sc=done[g.id], dv=dayDiff(playDate,g.id), solved=sc!=null, st=starsFor(sc);
-  const label=(solved?'Solved ':'Play ')+g.name+', '+DIFFS[dv].n+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
-  const logoCls=size==='w'?'wlogo':size==='t3'?'md stack':'sm stack';
+  const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
+  const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
   /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
   const sd=((idx||0)*0.28).toFixed(2)+'s';
   return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+g.c+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
-    '<span class="lt-wm" aria-hidden="true">'+glyphSVG(g.id)+'</span>'+
-    '<span class="ltd">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span>'+
     (solved?tileStarsHTML(st,sc):'')+
-    logoHTML(g,logoCls)+
-    (size!=='t2'?'<span class="lttag">'+esc(g.tag)+'</span>':'')+
+    '<span class="lt-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
   '</button>';
 }
 
