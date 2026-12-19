@@ -48,6 +48,44 @@ function mapRow(r: RawLbRow, rank: number | null): LeaderboardRow {
   };
 }
 
+interface CachedRows {
+  rows: LeaderboardRow[];
+  expiresAt: number;
+}
+
+const topListCache = new Map<string, CachedRows>();
+
+function getLeaderboardCacheTtlMs(): number {
+  if (process.env.LEADERBOARD_CACHE_TTL_MS != null) {
+    const n = Number(process.env.LEADERBOARD_CACHE_TTL_MS);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return process.env.NODE_ENV === 'production' ? 15_000 : 0;
+}
+
+async function cachedTopRows(
+  cacheKey: string,
+  loader: () => Promise<LeaderboardRow[]>,
+): Promise<LeaderboardRow[]> {
+  const ttl = getLeaderboardCacheTtlMs();
+  if (ttl <= 0) return loader();
+
+  const now = Date.now();
+  const hit = topListCache.get(cacheKey);
+  if (hit && hit.expiresAt > now) {
+    return hit.rows;
+  }
+
+  const rows = await loader();
+  topListCache.set(cacheKey, { rows, expiresAt: now + ttl });
+  if (topListCache.size > 200) {
+    for (const [k, v] of topListCache) {
+      if (v.expiresAt <= now) topListCache.delete(k);
+    }
+  }
+  return rows;
+}
+
 export function createLeaderboardRoutes(): Hono {
   const app = new Hono();
 
@@ -68,18 +106,19 @@ export function createLeaderboardRoutes(): Hono {
     const callerId = c.get('userId');
 
     if (scopeParam === 'global') {
-      const topRes = await pool.query<RawLbRow>(
-        `SELECT user_id, display_name, country_flag, avatar_json,
-                total_points::text, mind_score, total_solved, streak_current,
-                is_plus, plus_expires_at
-         FROM profiles
-         WHERE total_solved > 0
-         ORDER BY total_points DESC, mind_score DESC, user_id ASC
-         LIMIT $1`,
-        [limit],
-      );
-
-      const rows = topRes.rows.map((r, idx) => mapRow(r, idx + 1));
+      const rows = await cachedTopRows(`global:${limit}`, async () => {
+        const topRes = await pool.query<RawLbRow>(
+          `SELECT user_id, display_name, country_flag, avatar_json,
+                  total_points::text, mind_score, total_solved, streak_current,
+                  is_plus, plus_expires_at
+           FROM profiles
+           WHERE total_solved > 0
+           ORDER BY total_points DESC, mind_score DESC, user_id ASC
+           LIMIT $1`,
+          [limit],
+        );
+        return topRes.rows.map((r, idx) => mapRow(r, idx + 1));
+      });
       let me: LeaderboardRow | null = null;
 
       if (callerId) {
@@ -138,18 +177,19 @@ export function createLeaderboardRoutes(): Hono {
         country = '🌐';
       }
 
-      const topRes = await pool.query<RawLbRow>(
-        `SELECT user_id, display_name, country_flag, avatar_json,
-                total_points::text, mind_score, total_solved, streak_current,
-                is_plus, plus_expires_at
-         FROM profiles
-         WHERE total_solved > 0 AND country_flag = $1
-         ORDER BY total_points DESC, mind_score DESC, user_id ASC
-         LIMIT $2`,
-        [country, limit],
-      );
-
-      const rows = topRes.rows.map((r, idx) => mapRow(r, idx + 1));
+      const rows = await cachedTopRows(`country:${country}:${limit}`, async () => {
+        const topRes = await pool.query<RawLbRow>(
+          `SELECT user_id, display_name, country_flag, avatar_json,
+                  total_points::text, mind_score, total_solved, streak_current,
+                  is_plus, plus_expires_at
+           FROM profiles
+           WHERE total_solved > 0 AND country_flag = $1
+           ORDER BY total_points DESC, mind_score DESC, user_id ASC
+           LIMIT $2`,
+          [country, limit],
+        );
+        return topRes.rows.map((r, idx) => mapRow(r, idx + 1));
+      });
       let me: LeaderboardRow | null = null;
 
       if (meProf) {
@@ -176,31 +216,32 @@ export function createLeaderboardRoutes(): Hono {
     }
 
     // Weekly scope: last 7 days aggregated from puzzle_runs
-    const weeklyTopRes = await pool.query<RawLbRow>(
-      `WITH weekly_scores AS (
-         SELECT pr.user_id,
-                COALESCE(SUM(pr.points_awarded), 0)::bigint AS weekly_points,
-                COUNT(*) FILTER (WHERE pr.is_first_daily_solve)::int AS weekly_solved
-         FROM puzzle_runs pr
-         WHERE pr.created_at >= now() - INTERVAL '7 days'
-         GROUP BY pr.user_id
-         HAVING COALESCE(SUM(pr.points_awarded), 0) > 0
-       )
-       SELECT ROW_NUMBER() OVER (
-                ORDER BY ws.weekly_points DESC, p.mind_score DESC, ws.user_id ASC
-              )::int AS rank,
-              p.user_id, p.display_name, p.country_flag, p.avatar_json,
-              ws.weekly_points::text AS total_points, p.mind_score,
-              ws.weekly_solved AS total_solved, p.streak_current,
-              p.is_plus, p.plus_expires_at
-       FROM weekly_scores ws
-       JOIN profiles p ON p.user_id = ws.user_id
-       ORDER BY rank ASC
-       LIMIT $1`,
-      [limit],
-    );
-
-    const rows = weeklyTopRes.rows.map((r) => mapRow(r, r.rank ?? null));
+    const rows = await cachedTopRows(`weekly:${limit}`, async () => {
+      const weeklyTopRes = await pool.query<RawLbRow>(
+        `WITH weekly_scores AS (
+           SELECT pr.user_id,
+                  COALESCE(SUM(pr.points_awarded), 0)::bigint AS weekly_points,
+                  COUNT(*) FILTER (WHERE pr.is_first_daily_solve)::int AS weekly_solved
+           FROM puzzle_runs pr
+           WHERE pr.created_at >= now() - INTERVAL '7 days'
+           GROUP BY pr.user_id
+           HAVING COALESCE(SUM(pr.points_awarded), 0) > 0
+         )
+         SELECT ROW_NUMBER() OVER (
+                  ORDER BY ws.weekly_points DESC, p.mind_score DESC, ws.user_id ASC
+                )::int AS rank,
+                p.user_id, p.display_name, p.country_flag, p.avatar_json,
+                ws.weekly_points::text AS total_points, p.mind_score,
+                ws.weekly_solved AS total_solved, p.streak_current,
+                p.is_plus, p.plus_expires_at
+         FROM weekly_scores ws
+         JOIN profiles p ON p.user_id = ws.user_id
+         ORDER BY rank ASC
+         LIMIT $1`,
+        [limit],
+      );
+      return weeklyTopRes.rows.map((r) => mapRow(r, r.rank ?? null));
+    });
     let me: LeaderboardRow | null = null;
 
     if (callerId) {

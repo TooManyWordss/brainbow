@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: brainbow-api
+    runtime: docker
+    region: singapore
+    plan: starter
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: PORT
+        value: "3001"
+      - key: APPLE_CLIENT_IDS
+        value: com.brainbow.app
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: REVENUECAT_WEBHOOK_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      - key: CORS_ORIGINS
+        value: capacitor://localhost,http://localhost,https://localhost
+      - key: SIGNUP_WEBHOOK_URL
+        sync: false

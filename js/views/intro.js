@@ -205,6 +205,8 @@ function closeIntro(go){
   const b=bi; b.closing=true;
   S.prefs.seenIntro=true; save();
   document.removeEventListener('keydown',biKey,true);
+  const needAuth=!S.prefs.seenAuth && !(typeof REST_CLOUD!=='undefined'&&REST_CLOUD.getToken()) && typeof openAuth==='function';
+  b.needAuth=needAuth;
   /* the dots on screen right now (end of story, the wheel, or the hero) are the ones that fly home */
   const onScreen=d=>{ const r=d.getBoundingClientRect(), st=getComputedStyle(d);
     return r.width>0&&r.bottom>0&&r.top<innerHeight&&st.visibility!=='hidden'&&Number(st.opacity)>.5; };
@@ -215,7 +217,7 @@ function closeIntro(go){
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
   if(go){ goDate(todayStr()); window.scrollTo(0,0); } else window.scrollTo(0,b.y);
   /* the first time, the lobby was built under the story: let it build in now, as the story hands off */
-  if(go||b.first) MOTION.enter(cur,true);
+  if(!needAuth && (go||b.first)) MOTION.enter(cur,true);
   if(!matchMedia('(prefers-reduced-motion: no-preference)').matches){ biFinish(b); return; }
   const hd=$$('#dot8 i'), hr=hd.length&&hd[0].getBoundingClientRect();
   if(flight&&hr&&hr.bottom>0){
@@ -229,6 +231,7 @@ function biFinish(b){
   b.mm.revert(); b.el.remove();
   if(bi===b) bi=null;
   MOTION.refresh();
+  if(b.needAuth && typeof openAuth==='function'){ openAuth({mode:'signup',afterIntro:true}); return; }
   if(b.prev&&b.prev.isConnected&&b.prev.focus) b.prev.focus({preventScroll:true});
 }
 onAct({intro:()=>openIntro(), introskip:()=>closeIntro(false), introgo:()=>closeIntro(true)});

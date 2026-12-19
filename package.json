@@ -8,7 +8,10 @@
     "mobile:sync": "node scripts/build-mobile.mjs && npx cap sync",
     "mobile:ios": "npx cap open ios",
     "mobile:android": "npx cap open android",
-    "dev:web": "npx serve -l 8000"
+    "dev:web": "node scripts/dev.mjs --no-api",
+    "dev": "node scripts/dev.mjs",
+    "dev:lan": "node scripts/dev.mjs --lan",
+    "dev:check": "node scripts/dev.mjs --check"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

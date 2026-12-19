@@ -12,10 +12,10 @@ body{
 }
 /* crisp 3px rainbow ribbon along the very top edge — unmistakably Brainbow */
 body::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:35;background:var(--spectrum);pointer-events:none}
-body::after{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:36;pointer-events:none;
-  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.78) 50%,transparent 100%) no-repeat -55% 0/32% 100%;
-  animation:ribbonGlint 6s cubic-bezier(.35,.05,.25,1) 1.2s infinite}
-@keyframes ribbonGlint{0%,52%{background-position:-55% 0}94%,100%{background-position:155% 0}}
+body::after{content:'';position:fixed;top:0;left:0;width:32%;height:3px;z-index:36;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.78) 50%,transparent 100%);transform:translateX(-110%)}
+.shine body::after{animation:ribbonGlint 1.4s cubic-bezier(.35,.05,.25,1) 1}
+@keyframes ribbonGlint{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
 
 html.sheetlock,html.sheetlock body{overflow:hidden}
 [hidden]{display:none!important}
@@ -70,7 +70,7 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
 .hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
 .hstat .hplus svg{width:11px;height:11px;color:currentColor}
 .hstat svg{width:17px;height:17px;color:var(--sun)}
-.hstat.streak svg{animation:sunPulse 3.6s ease-in-out infinite}
+.shine .hstat.streak svg{animation:sunPulse 1.6s ease-in-out 1}
 @keyframes sunPulse{0%,100%{scale:1;filter:drop-shadow(0 0 0 transparent)}50%{scale:1.09;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--sun) 68%,transparent))}}
 
 @media (max-width:340px){.hbtn{display:none}}

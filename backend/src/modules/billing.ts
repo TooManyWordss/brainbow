@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { withTransaction } from '../db/pool.js';
+import { pool, withTransaction } from '../db/pool.js';
 import {
   GOLD_PACK_SKUS,
   PLUS_SKUS,
@@ -9,6 +9,7 @@ import {
   type PlusSku,
 } from '../shared/catalog.js';
 import { notifyOpsEvent } from '../shared/notify.js';
+import { requireAuth } from './auth.js';
 import { ensureMonthlyPlusFreezeRefill } from './bootstrap.js';
 
 const UUID_RE =
@@ -19,17 +20,18 @@ const revenueCatEventSchema = z.object({
   event: z.object({
     type: z.string().min(1),
     id: z.string().min(1).optional(),
-    app_user_id: z.string().min(1),
-    product_id: z.string().min(1),
+    app_user_id: z.string().optional(),
+    product_id: z.string().optional(),
     transaction_id: z.string().min(1).optional(),
     original_transaction_id: z.string().min(1).optional(),
     store: z.string().optional(),
     expiration_at_ms: z.number().nullable().optional(),
+    cancel_reason: z.string().nullable().optional(),
   }),
 });
 
 function verifyWebhookSecret(authHeader: string | undefined): boolean {
-  const expectedSecret = process.env.REVENUECAT_WEBHOOK_SECRET;
+  const expectedSecret = process.env.REVENUECAT_WEBHOOK_SECRET?.trim();
   if (!expectedSecret) return false;
   if (!authHeader) return false;
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
@@ -50,8 +52,56 @@ function normalizeStore(raw?: string): 'apple' | 'google' | 'stripe' | 'promo' {
   return 'promo';
 }
 
+function isRefundCancelReason(reason?: string | null): boolean {
+  const r = (reason ?? '').toUpperCase();
+  return r === 'CUSTOMER_SUPPORT' || r === 'DEVELOPER_INITIATED';
+}
+
 export function createBillingRoutes(): Hono {
   const app = new Hono();
+
+  // Lightweight authoritative entitlement refresh called immediately after StoreKit/Play checkout
+  app.get('/v1/me/entitlements', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const [rowRes, invRes] = await Promise.all([
+      pool.query<{
+        coin_balance: number;
+        streak_freezes: number;
+        is_plus: boolean;
+        plus_plan: 'monthly' | 'annual' | null;
+        plus_expires_at: Date | null;
+      }>(
+        `SELECT u.coin_balance, u.streak_freezes, p.is_plus, p.plus_plan, p.plus_expires_at
+         FROM users u
+         JOIN profiles p ON p.user_id = u.id
+         WHERE u.id = $1 AND u.deleted_at IS NULL`,
+        [userId],
+      ),
+      pool.query<{ item_key: string }>(
+        `SELECT item_key FROM user_inventory WHERE user_id = $1 ORDER BY item_key ASC`,
+        [userId],
+      ),
+    ]);
+
+    const row = rowRes.rows[0];
+    if (!row) {
+      return c.json({ error: 'not_found', message: 'User not found' }, 404);
+    }
+
+    const effectivePlus = Boolean(
+      row.is_plus && (!row.plus_expires_at || row.plus_expires_at.getTime() > Date.now()),
+    );
+
+    return c.json({
+      userId,
+      coins: row.coin_balance,
+      isPlus: effectivePlus,
+      plusPlan: effectivePlus ? row.plus_plan : null,
+      plusExpiresAt: row.plus_expires_at ? row.plus_expires_at.toISOString() : null,
+      streakFreezes: row.streak_freezes,
+      owned: invRes.rows.map((r) => r.item_key),
+    });
+  });
 
   app.post('/v1/webhooks/revenuecat', async (c) => {
     if (!verifyWebhookSecret(c.req.header('Authorization'))) {
@@ -75,11 +125,20 @@ export function createBillingRoutes(): Hono {
 
     const ev = parsed.data.event;
     const eventType = ev.type.toUpperCase();
-    const userId = ev.app_user_id;
-    const productId = ev.product_id;
 
-    if (!UUID_RE.test(userId)) {
+    // RevenueCat dashboard "Send Test Event" ping
+    if (eventType === 'TEST') {
+      return c.json({ ok: true, test: true });
+    }
+
+    const userId = ev.app_user_id?.trim() ?? '';
+    const productId = ev.product_id?.trim() ?? '';
+
+    if (!userId || !UUID_RE.test(userId)) {
       return c.json({ error: 'invalid_user_id', message: 'app_user_id must be a valid UUID' }, 400);
+    }
+    if (!productId) {
+      return c.json({ error: 'validation_error', message: 'product_id is required' }, 400);
     }
 
     const store = normalizeStore(ev.store);
@@ -104,6 +163,67 @@ export function createBillingRoutes(): Hono {
 
       if (isGoldPack) {
         const pack = GOLD_PACK_SKUS[productId as GoldPackSku];
+
+        // Consumable refund / revocation handling
+        const isConsumableRefund =
+          eventType === 'REFUND' ||
+          eventType === 'REVOKE' ||
+          (eventType === 'CANCELLATION' && isRefundCancelReason(ev.cancel_reason));
+
+        if (isConsumableRefund) {
+          const refundTxId = `refund:${storeTxId}`;
+          const existingRefund = await client.query<{ id: string }>(
+            `SELECT id FROM iap_transactions WHERE store_tx_id = $1`,
+            [refundTxId],
+          );
+          if (existingRefund.rowCount && existingRefund.rowCount > 0) {
+            return { duplicate: true as const, goldRefunded: 0, balanceAfter: user.coin_balance };
+          }
+
+          await client.query(
+            `INSERT INTO iap_transactions (
+               user_id, store, store_tx_id, product_id, tx_type, status, raw_payload
+             ) VALUES ($1, $2, $3, $4, 'consumable', 'refunded', $5::jsonb)
+             ON CONFLICT (store_tx_id) DO NOTHING`,
+            [userId, store, refundTxId, productId, JSON.stringify(rawBody)],
+          );
+
+          // Mark original transaction refunded if it exists
+          await client.query(
+            `UPDATE iap_transactions
+             SET status = 'refunded', updated_at = now()
+             WHERE store_tx_id = $1 AND user_id = $2`,
+            [storeTxId, userId],
+          );
+
+          const deduct = Math.min(user.coin_balance, pack.gold);
+          const newBalance = user.coin_balance - deduct;
+          if (deduct > 0) {
+            await client.query(
+              `UPDATE users SET coin_balance = $1, updated_at = now() WHERE id = $2`,
+              [newBalance, userId],
+            );
+            await client.query(
+              `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+               VALUES ($1, $2, $3, 'refund', $4, $5::jsonb)
+               ON CONFLICT (user_id, reason, ref_id) DO NOTHING`,
+              [
+                userId,
+                -deduct,
+                newBalance,
+                refundTxId,
+                JSON.stringify({ productId, store, originalTxId: storeTxId }),
+              ],
+            );
+          }
+
+          return {
+            duplicate: false as const,
+            refunded: true as const,
+            goldRefunded: deduct,
+            balanceAfter: newBalance,
+          };
+        }
 
         if (
           eventType !== 'NON_RENEWING_PURCHASE' &&
@@ -156,7 +276,7 @@ export function createBillingRoutes(): Hono {
       let expiresAt: Date | null =
         typeof ev.expiration_at_ms === 'number' ? new Date(ev.expiration_at_ms) : null;
 
-      let txStatus: 'active' | 'cancelled' | 'expired' | 'billing_issue';
+      let txStatus: 'active' | 'cancelled' | 'expired' | 'refunded' | 'billing_issue';
       let isPlusActive: boolean;
 
       switch (eventType) {
@@ -173,8 +293,21 @@ export function createBillingRoutes(): Hono {
           break;
         }
         case 'CANCELLATION': {
-          txStatus = 'cancelled';
-          isPlusActive = expiresAt ? expiresAt.getTime() > now.getTime() : false;
+          if (isRefundCancelReason(ev.cancel_reason)) {
+            txStatus = 'refunded';
+            expiresAt = now;
+            isPlusActive = false;
+          } else {
+            txStatus = 'cancelled';
+            isPlusActive = expiresAt ? expiresAt.getTime() > now.getTime() : false;
+          }
+          break;
+        }
+        case 'REFUND':
+        case 'REVOKE': {
+          txStatus = 'refunded';
+          expiresAt = now;
+          isPlusActive = false;
           break;
         }
         case 'EXPIRATION': {
@@ -192,7 +325,6 @@ export function createBillingRoutes(): Hono {
           return { ignored: true as const, reason: `unhandled_subscription_event:${eventType}` };
       }
 
-      // Check if exact same tx + status was already recorded
       const existingTx = await client.query<{ status: string; expires_at: Date | null }>(
         `SELECT status, expires_at FROM iap_transactions WHERE store_tx_id = $1`,
         [storeTxId],
@@ -235,6 +367,7 @@ export function createBillingRoutes(): Hono {
         duplicate: false as const,
         isPlus: isPlusActive,
         plan: plusDef.plan,
+        status: txStatus,
         expiresAt: expiresAt?.toISOString() ?? null,
       };
     });

@@ -123,11 +123,15 @@ Calm tile: `color-mix(in srgb, var(--c) var(--tint), var(--card))`, border `colo
 - Signature events: solve → results board lights the new segment; back on Today the solved tile blooms from tint to hue
   (radial clip-path, 520ms), its prism segment pops, the header prism dot lights. Gold +n counts up; streak +1 pops the sun.
 - Empty / offline states always carry the player's avatar or the prism, a sentence of what is happening, and one next action.
-- No idle motion on purpose. Pages are still until the player acts; motion answers input or marks progress. A looping
-  background would compete with the puzzles and drain batteries. The only ambient movement is inside games that need it.
-- Performance budget: CSS + fonts preload in the head; three.js (avatars) is the largest script and loads before views
-  render, so throttled mobile LCP is about 9s. Next step if it matters: lazy-load `three.min.js` + `avatar3d.js` on first
-  avatar use (AV3D already degrades to flat avatars when `ok` is false).
+- Idle shine is a wave, never a loop. `SHINE` (js/motion.js) adds `html.shine` for ~2s every 6.5s; CSS hangs every
+  ambient effect on it (`.shine .lt.inview::after`, hero, ribbon, sun, Ranks #1, Mind CTA) with `iteration-count:1`.
+  Only on-screen tiles (`.inview`, IntersectionObserver) take part. No wave while hidden, in a game, sheet, intro or
+  auth, or under reduced motion. Do not add `infinite` animations to always-visible UI: 30 of them kept a mid phone's
+  main thread ~90% busy at rest (measured, 4x CPU throttle); the wave brings it to ~20% average, ~1% between waves.
+- Animate only transform and opacity in ambient effects. No animated `filter`, `background-position` or
+  `backdrop-filter` under moving content: each repaints every frame.
+- ScrollTrigger's endless `_rafBugFix` rAF loop is dropped outside Firefox (top of js/motion.js).
+- Performance budget: CSS + fonts preload in the head; three.js loads lazily (js/avatar-loader.js).
 
 ## 4b. States (every screen)
 | State | Treatment |

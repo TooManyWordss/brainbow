@@ -30,6 +30,8 @@ export interface BootstrapProfile {
 
 export interface BootstrapState {
   userId: string;
+  authProvider: 'anonymous' | 'apple' | 'google' | 'email';
+  email: string | null;
   profile: BootstrapProfile;
   coins: number;
   owned: {
@@ -105,6 +107,8 @@ export async function buildBootstrapState(
 ): Promise<BootstrapState | null> {
   const userProfileRes = await db.query<{
     id: string;
+    auth_provider: 'anonymous' | 'apple' | 'google' | 'email';
+    email: string | null;
     timezone: string;
     coin_balance: number;
     streak_freezes: number;
@@ -122,7 +126,7 @@ export async function buildBootstrapState(
     plus_plan: 'monthly' | 'annual' | null;
     plus_expires_at: Date | null;
   }>(
-    `SELECT u.id, u.timezone, u.coin_balance,
+    `SELECT u.id, u.auth_provider, u.email, u.timezone, u.coin_balance,
             u.streak_freezes, u.streak_freeze_refill_month,
             p.display_name, p.country_flag, p.avatar_json,
             p.mind_score, p.total_points::text, p.total_solved,
@@ -295,6 +299,8 @@ export async function buildBootstrapState(
 
   return {
     userId: row.id,
+    authProvider: row.auth_provider,
+    email: row.email,
     profile: {
       displayName: row.display_name,
       countryFlag: row.country_flag,
