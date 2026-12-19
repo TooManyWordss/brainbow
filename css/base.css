@@ -10,12 +10,6 @@ body{
   padding-right:max(var(--s4),env(safe-area-inset-right,0px));
   padding-block:0 calc(104px + env(safe-area-inset-bottom,0px));
 }
-/* crisp 3px rainbow ribbon along the very top edge — unmistakably Brainbow */
-body::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;z-index:35;background:var(--spectrum);pointer-events:none}
-body::after{content:'';position:fixed;top:0;left:0;width:32%;height:3px;z-index:36;pointer-events:none;
-  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.78) 50%,transparent 100%);transform:translateX(-110%)}
-.shine body::after{animation:ribbonGlint 1.4s cubic-bezier(.35,.05,.25,1) 1}
-@keyframes ribbonGlint{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
 
 html.sheetlock,html.sheetlock body{overflow:hidden}
 [hidden]{display:none!important}
@@ -102,8 +96,7 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
   .btn.ghost:not(:disabled):hover{background:var(--inset)}
 }
 @media (prefers-reduced-motion:reduce){
-  body::after,.hstat.streak svg{animation:none}
-  body::after{display:none}
+  .hstat.streak svg{animation:none}
   .brand,.brand:hover,.brand:active,button.hstat,button.hstat:active,button.hstat.streak:active,.btn,.btn:not(.ghost):not(:disabled):active{transition:none;transform:none}
 }
 
@@ -185,7 +178,7 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 @media (min-width:1024px){
   body{padding-left:calc(112px + var(--s8));padding-right:var(--s8);padding-bottom:var(--s10)}
   #app{max-width:860px}
-  nav.bottom{top:3px;right:auto;width:112px;border-top:0;border-right:1px solid var(--line);padding:calc(var(--s6) + 56px) var(--s3) var(--s6);display:flex}
+  nav.bottom{top:0;right:auto;width:112px;border-top:0;border-right:1px solid var(--line);padding:calc(var(--s6) + 56px) var(--s3) var(--s6);display:flex}
   .navbar{flex-direction:column;justify-content:flex-start;gap:var(--s2);width:100%;max-width:none}
   .navbtn{flex:none;padding:10px 4px}
   .navind{top:0}
