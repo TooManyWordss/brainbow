@@ -44,13 +44,16 @@ IMPL.pairs=function(el){
   /* pairs per round, word lists for each round, extra decoy words on the right */
   const CFG=byDiff([{n:3,r:[['same',SAME1],['opp',OPP1]],x:0},{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:4,r:[['same',SAME2],['opp',OPP1]],x:1},
     {n:5,r:[['same',SAME2],['opp',OPP2]],x:1},{n:6,r:[['same',SAME2],['opp',OPP2],['same',SAME2]],x:2}]);
-  const rounds=CFG.r.map(([kind,L])=>{ const ps=shuffle(L).slice(0,CFG.n+CFG.x);
+  /* a word used in one round never comes back in a later round of the same puzzle (Omega reuses a list) */
+  const usedW=new Set();
+  const rounds=CFG.r.map(([kind,L])=>{ const ps=shuffle(L.filter(p=>!usedW.has(p[0])&&!usedW.has(p[1]))).slice(0,CFG.n+CFG.x); ps.forEach(p=>{ usedW.add(p[0]); usedW.add(p[1]); });
     const used=ps.slice(0,CFG.n), dec=ps.slice(CFG.n).map(p=>p[1]);
     return {kind,left:used.map(p=>p[0]),ans:Object.fromEntries(used.map(p=>[p[0],p[1]])),right:shuffle(used.map(p=>p[1]).concat(dec))}; });
-  let ri=0,done={},wrong=0,total=0,busy=false;
+  let ri=0,done={},wrong=0,total=0,busy=false,sel=null;
   const per=100/rounds.length;
   function start(){ done={}; wrong=0; busy=false; draw(); }
   function draw(msg,kind){
+    sel=null; /* a redraw drops the highlight, so drop the selection with it (a hidden selection caused false misses) */
     const R=rounds[ri], placed=Object.values(done);
     el.innerHTML='<div class="gwrap">'+
       '<div class="gcue">'+(R.kind==='same'?'Same':'Opposite')+'</div>'+
@@ -58,7 +61,6 @@ IMPL.pairs=function(el){
       '<div class="pcol">'+R.right.map(w=>'<button class="tac pright'+(placed.includes(w)?' gone':' drg')+'" data-r="'+w+'"'+(placed.includes(w)?' disabled':'')+'>'+w+'</button>').join('')+'</div></div>'+
       gMsg(msg,kind)+'</div>';
   }
-  let sel=null;
   function tryPair(l,r){
     const R=rounds[ri]; if(busy||done[l]) return;
     if(R.ans[l]===r){ done[l]=r; sfx('good');
