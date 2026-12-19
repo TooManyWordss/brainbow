@@ -66,8 +66,10 @@ IMPL.anagram=function(el){
   gHint(()=>{
     if(busy||checking) return null; const R=rounds[ri];
     const target=R.w, i=slots.findIndex((t,k)=>t==null||R.tiles[t].c!==target[k]); if(i<0) return null;
-    return ()=>{ if(slots[i]!=null) slots[i]=null;
-      const t=R.tiles.findIndex((x,k)=>x.c===target[i]&&!used(k)); if(t<0) return;
+    /* lift every letter that isn't already right, then place the needed one: the target's letters are all among the
+       tiles, so a free tile with that letter always exists and a paid hint always does something */
+    return ()=>{ slots=slots.map((t,k)=>t!=null&&R.tiles[t].c===target[k]?t:null);
+      const t=R.tiles.findIndex((x,k)=>x.c===target[i]&&!used(k)); if(t<0){ draw(); return; }
       hints++; slots[i]=t; draw(); hintShow(el,'Letter '+(i+1)+' is '+target[i],'.lslot[data-slot="'+i+'"]');
       if(!slots.includes(null)) gLater(check,600); };
   });
