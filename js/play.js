@@ -83,7 +83,7 @@ function openHintAsk(){
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
-/* results: the headline, then one large panel (points · time · gold and the intelligence / Mind score gains), Continue and Play again */
+/* results: the headline, then one large panel (points · time · gold), Continue and Play again */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
   const g=curGame, st=R.score>=90?3:R.score>=60?2:1;
@@ -108,10 +108,7 @@ function drawResult(R){
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+(R.prevAvg!=null?'Avg '+fmtT(R.prevAvg):'First solve')+'</small></div>'+
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
       '</div>'+
-      '<div class="rgain">'+Object.keys(R.gains||{}).map(k=>{ const G=R.gains[k];
-          return '<div class="lbl"><span>'+esc(INTEL[k].n)+(G.add>0?'<span class="plus num">+'+G.add+'</span>':'')+'</span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
-            '<div class="bar"><i style="width:'+G.before+'%" data-to="'+G.after+'"></i>'+(G.after>G.before?'<span class="was" style="width:'+G.before+'%"></span>':'')+'</div>'; }).join('')+
-        '<div class="rnote">Mind score <b class="num">'+S.iq+'</b>'+(R.usedStreakFreeze?'<div style="margin-top:4px;font-weight:700;color:#fff">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+'</div></div>'+
+      (R.usedStreakFreeze?'<div class="rnote rfreeze">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '</div>'+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
@@ -120,7 +117,6 @@ function drawResult(R){
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
-  gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
   if(st>=2||R.justCompletedSpectrum) burst(st===3||R.justCompletedSpectrum?60:34);
   if(reducedMotion()){
     sfx('win');
