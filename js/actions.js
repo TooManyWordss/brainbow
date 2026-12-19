@@ -3,7 +3,7 @@
 onAct({
   nav:d=>setView(d.v),
   open:d=>openGame(d.g),
-  replay:d=>{ openGame(d.g); startPlay(); },
+  replay:d=>openGame(d.g),
   play:()=>startPlay(),
   howto:()=>openHowTo(),
   pause:()=>gPause(true),
@@ -72,5 +72,5 @@ document.addEventListener('keydown',e=>{
     return;
   }
   e.preventDefault();
-  if(gStage!=='play') closeGame(); else if(gPaused) gResume(); else gPause(true);
+  closeGame();
 });

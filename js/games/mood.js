@@ -69,14 +69,13 @@ IMPL.mood=function(el){
   let ri=0,total=0,picked=null,busy=false,enter=true,tok=0;
   function draw(){
     const R=rounds[ri]; const right=picked===R.a;
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,5)+'<span class="gstat num">'+total+' pts</span></div>'+
-      '<div class="ghint">Read the moment. Drag the face this person most likely feels onto it.'+(CFG.sec?' You have '+CFG.sec+' seconds.':'')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
       (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked?';animation-play-state:paused':'')+'"></i></div>':'')+
       '<div class="card scene dropzone'+(enter?' a-slide':'')+'" data-zone="scene">'+R.s+'</div>'+
       '<div class="emorow" style="grid-template-columns:repeat('+Math.min(4,R.o.length)+',1fr)">'+R.o.map(o=>{ let cls='';
         if(picked){ if(o===R.a) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
         return '<button class="tac emo'+(picked?'':' drg')+cls+'" data-o="'+o+'" aria-label="Feeling '+FEEL[o]+'">'+o+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(right?'Read it right · +20':(picked==='⏱'?'Out of time — ':'')+'Most would feel '+FEEL[R.a]+' '+R.a):'',picked?(right?'ok':'bad'):'')+gBar()+'</div>';
+      gMsg(picked?(right?'':((picked==='⏱'?'Out of time · ':'')+FEEL[R.a]+' '+R.a)):'',picked?(right?'ok':'bad'):'')+'</div>';
     enter=false;
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) pick('⏱'); },CFG.sec*1000); }

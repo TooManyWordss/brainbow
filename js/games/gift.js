@@ -60,20 +60,19 @@ IMPL.gift=function(el){
   function start(){ given={}; wrong=0; busy=false; sel=null; draw(); }
   function draw(msg,kind){
     const R=rounds[ri], out=Object.values(given);
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Object.keys(given).length+'/'+R.friends.length+' · '+wrong+' wrong</span></div>'+
-      '<div class="ghint">Drag each gift to the friend who’d love it most.'+(CFG.x?' Not every gift fits someone.':'')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
       '<div class="friends">'+R.friends.map(f=>'<div class="friend card'+(given[f.n]?' ok':'')+'" data-f="'+f.n+'"><div class="fav">'+f.n[0]+'</div><div><b>'+f.n+'</b><div class="muted small">'+esc(f.clue)+'</div></div>'+
         (given[f.n]?'<span class="fgift a-pop">'+given[f.n]+'</span>':'<span class="fgift empty">🎁</span>')+'</div>').join('')+'</div>'+
       '<div class="gifts">'+R.gifts.map((g,i)=>'<button class="tac giftb'+(out.includes(g[0])?' gone':' drg')+(sel===i?' sel':'')+'" data-g="'+i+'"'+(out.includes(g[0])?' disabled':'')+'><span class="em">'+g[0]+'</span><span>'+g[1]+'</span></button>').join('')+'</div>'+
-      gMsg(msg,kind)+gBar()+'</div>';
+      gMsg(msg,kind)+'</div>';
   }
   function give(gi,fn){
     const R=rounds[ri], f=R.friends.find(x=>x.n===fn), g=R.gifts[gi]; if(busy||!f||!g||given[fn]) return;
     if(f.gift[0]===g[0]){ given[fn]=g[0]; sfx('good');
       if(Object.keys(given).length===R.friends.length){ busy=true; const pts=Math.max(per*.3,per-wrong*per*.15); total+=pts; draw('Everyone’s happy!','ok');
         gLater(()=>stageClear('🎁 Perfect gifts','+'+Math.round(pts)+' pts',()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),400); return; }
-      draw(fn+' loves it!','ok');
-    } else { wrong++; sfx('bad'); draw(fn+' wouldn’t be thrilled with the '+g[1].toLowerCase(),'bad'); }
+      draw();
+    } else { wrong++; sfx('bad'); draw('Not for '+fn,'bad'); }
   }
   el.onclick=e=>{ if(busy) return; const g=e.target.closest('.giftb'), f=e.target.closest('.friend');
     if(g&&!g.disabled){ sel=+g.dataset.g; sfx('tap'); draw(); return; }

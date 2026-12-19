@@ -29,37 +29,29 @@
   background:radial-gradient(circle at 50% 0%,rgba(255,255,255,.18),transparent 62%),var(--c)}
 #gameovl :focus-visible{outline-color:#fff}
 
-/* --- square buttons on the colour (back, close, pause, help) --- */
-.pbtn{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:var(--r-md);background:rgba(0,0,0,.16);color:#fff;flex:none;
+/* --- square buttons on the colour (back, close, pause, hint, help) --- */
+.pbtn{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:var(--r-md);background:rgba(0,0,0,.14);color:#fff;flex:none;
   transition:transform var(--d-1) var(--press),background-color var(--d-2)}
-.pbtn:active{transform:scale(.92);background:rgba(0,0,0,.26)}
-@media (hover:hover){.pbtn:hover{background:rgba(0,0,0,.22)}}
-.pbtn svg{width:22px;height:22px}
+.pbtn:active{transform:scale(.92);background:rgba(0,0,0,.24)}
+@media (hover:hover){.pbtn:hover{background:rgba(0,0,0,.2)}}
+.pbtn svg{width:20px;height:20px}
 
-/* --- play bar: pause · clock + round · help --- */
-.playbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;margin-bottom:14px}
-.pclock{display:flex;flex-direction:column;align-items:center;color:#fff;line-height:1.1;min-width:0}
-.pclock b{font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.025em;font-variation-settings:'opsz' 48}
-.pclock span{font-size:12.5px;font-weight:650;color:#fff;margin-top:1px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.pclock span:empty{display:none}
-.ovl .gstatus{justify-content:center;flex-wrap:wrap}
-.ovl .gstatus:empty{display:none}
+/* --- full-height minimalist play stage: subtle top bar + vertically centered game --- */
+#gameovl .inner{min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
+#gbody{flex:1;display:flex;flex-direction:column}
+#gbody>.gwrap{width:100%;max-width:440px;margin:auto;padding:6px 0 18px}
 
-/* --- action bar under the board: game buttons either side of the hint --- */
-.abar{display:flex;justify-content:center;gap:8px;margin-top:2px}
-.abtn{flex:1 1 0;min-width:0;height:44px;border-radius:var(--r-md);background:rgba(0,0,0,.2);color:#fff;font-family:var(--f-display);font-weight:800;font-size:15px;
-  letter-spacing:-.015em;box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press);
+/* --- minimalist play bar: Exit on the left, Hint on the right (when available) --- */
+.playbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+
+/* --- action bar under the board: only functional game buttons when needed --- */
+.abar{display:flex;justify-content:center;gap:8px;margin-top:4px}
+.abtn{flex:1 1 0;min-width:0;max-width:190px;height:42px;border-radius:var(--r-md);background:rgba(0,0,0,.16);color:#fff;font-family:var(--f-display);font-weight:700;font-size:14.5px;
+  letter-spacing:-.01em;box-shadow:0 2px 0 rgba(0,0,0,.18);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),background-color var(--d-2);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.abtn:not(:disabled):active{transform:translateY(3px);box-shadow:0 0 0 rgba(0,0,0,.22)}
-.abtn:disabled{opacity:.4;cursor:default}
-.abtn.hint{background:#fff;color:var(--c);box-shadow:0 3px 0 var(--lipc)}
-.abtn.hint:not(:disabled):active{box-shadow:0 0 0 var(--lipc)}
-.abtn.hint:only-child{flex:0 1 190px}
-.abtn .hcost{display:inline-flex;align-items:center;gap:3px;font-family:var(--f-body);font-size:12.5px;font-weight:700;color:var(--mut);letter-spacing:0}
-:root[data-theme="dark"] .abtn .hcost{color:#5D5A6E}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .abtn .hcost{color:#5D5A6E}}
-.abtn .hcost .coinic{width:11px;height:11px}
+.abtn:not(:disabled):active{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,.18)}
+@media (hover:hover){.abtn:not(:disabled):hover{background:rgba(0,0,0,.22)}}
+.abtn:disabled{opacity:.38;cursor:default}
 
 /* --- paused: everything on the board holds still; with the pause screen the board is hidden --- */
 .ovl.paused #gbody *,.ovl.paused #gbody *::before,.ovl.paused #gbody *::after{animation-play-state:paused!important}

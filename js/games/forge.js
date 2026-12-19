@@ -38,17 +38,14 @@ IMPL.forge=function(el){
   function occ(){ const m={}; placed.forEach((p,idx)=>{ if(p) p.forEach(c=>m[c[0]+','+c[1]]=idx); }); return m; }
   function draw(msg,kind){
     const L=levels[li], o=occ();
-    const covered=L.guides.filter(g=>o[g[0]+','+g[1]]!=null).length;
     const mini=p=>{ const cs=rotCells(L.pieces[p].cells,rot[p]);
       const mr=Math.max(...cs.map(c=>c[0]))+1, mc=Math.max(...cs.map(c=>c[1]))+1;
       let s='<span style="display:inline-grid;grid-template-columns:repeat('+mc+',9px);gap:2px;color:'+PCOL[p]+'">';
       for(let r=0;r<mr;r++)for(let c=0;c<mc;c++){ const on=cs.some(x=>x[0]===r&&x[1]===c);
         s+='<span style="width:9px;height:9px;border-radius:2px;background:'+(on?'currentColor':'transparent')+'"></span>'; }
       return s+'</span>'; };
-    if(!msg){ msg=placed.every(Boolean)?'Drag a placed piece to move it, or off the board to lift it':'Drag the '+L.pieces[pi].name+' onto the board'; kind=''; }
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat num">'+covered+'/'+L.guides.length+' covered · '+miss+(miss===1?' miss':' misses')+'</span></div>'+
-      '<div class="ghint">Cover every dashed cell exactly. Drag a piece onto the board and it turns to fit. Use Rotate to turn it yourself.</div>'+
-      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', drag onto the board')+'">'+mini(idx)+p.name+(placed[idx]?' ✓':'')+'</button>').join('')+
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="pieces">'+L.pieces.map((p,idx)=>'<button class="tac piece'+(placed[idx]?' placed':' drg')+(pi===idx?' sel':'')+'" data-p="'+idx+'" aria-label="'+p.name+(placed[idx]?', placed':', drag onto the board')+'">'+mini(idx)+'</button>').join('')+
       '</div>'+
       '<div class="grid5'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr)">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         const g=L.guides.some(x=>x[0]===r&&x[1]===c); const f=o[r+','+c];
