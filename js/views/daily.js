@@ -145,7 +145,9 @@ function vDaily(){
   const dateLabel=fmtDay(playDate, showYear?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
 
   /* the up-next puzzle leads the bento as the big featured tile; with everything solved the first game takes that slot */
-  const rest=LOBBY.map(id=>GAMES.find(x=>x.id===id)).filter(g=>g&&(!next||g.id!==next.id));
+  /* LOBBY sets the order; a game missing from GAMES (deleted) is skipped, a game missing from LOBBY (new) joins at the end */
+  const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
+  const rest=order.map(id=>GAMES.find(x=>x.id===id)).filter(g=>!next||g.id!==next.id);
   const shapes=next?SHAPES:['b-feat'].concat(SHAPES);
   const boardHTML='<div class="lobby">'+(next?heroHTML(next,n,totalStars):'')+
     rest.map((g,idx)=>gameTile(g,shapes[idx%shapes.length],done,idx)).join('')+'</div>';

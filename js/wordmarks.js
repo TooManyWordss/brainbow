@@ -318,14 +318,7 @@ const WORDMARKS = {
     '<rect x="168.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">R</text>' +
     '<path d="M66 40v12a5 5 0 0 0 10 0V40M106 40v6a4 4 0 0 0 8 0v-6" fill="#fff"/>' +
     '<text x="110" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">SPILL</text>' +
-    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>',
-
-  /* Fallback for Gift Guess if ever re-enabled */
-  gift:
-    '<path d="M110 34c-12-16-28-14-26-4s16 8 26 4c10 4 24 6 26-4s-14-12-26 4z" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>' +
-    '<rect x="44" y="34" width="132" height="40" rx="10" fill="#fff"/>' +
-    '<text x="110" y="65" text-anchor="middle" fill="var(--c)" class="wmt" font-size="32" letter-spacing="3">GIFT</text>' +
-    '<text x="110" y="106" text-anchor="middle" fill="#fff" class="wmt" font-size="26" letter-spacing="3">GUESS</text>'
+    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
 };
 
 function wordmarkSVG(id, fallbackName){
