@@ -47,6 +47,7 @@ window.addEventListener('hashchange',()=>{ const h=location.hash.replace('#','')
 function renderView(isNav){
   MOTION.leave();
   const el=$('#view');
+  document.body.dataset.view=cur; /* header stats show on Profile only (css/base.css) */
   if(cur==='daily') el.innerHTML=vDaily();
   else if(cur==='live') el.innerHTML=vLive();
   else el.innerHTML=vProfile();

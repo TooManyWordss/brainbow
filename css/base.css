@@ -186,3 +186,6 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 }
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hbulbi{width:1.05em;height:1.05em;vertical-align:-.15em;margin-right:.35em}
+
+/* streak, gold and help sit in the header on Profile only; Today and Ranks keep a clean brand bar */
+body:not([data-view="profile"]) header.top .hright{display:none}
