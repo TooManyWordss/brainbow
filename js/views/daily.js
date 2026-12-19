@@ -1,5 +1,5 @@
 'use strict';
-/* --- today (daily): vibrant rainbow mosaic of all 23 games, looping white shine & gleaming gold stars --- */
+/* --- today (daily): vibrant rainbow mosaic of all 22 games, looping white shine & gleaming gold stars --- */
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 const starsFor=sc=>sc==null?0:(sc>=90?3:sc>=60?2:1);
 
@@ -10,7 +10,6 @@ const DAY_ICONS={
   star:'<svg class="star-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.2c.45 0 .85.24 1.05.64l2.45 4.96 5.48.8c.9.13 1.26 1.24.6 1.88l-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38l-4.96 2.58c-.8.42-1.75-.26-1.6-1.16l.94-5.46-3.96-3.86c-.66-.64-.3-1.75.6-1.88l5.48-.8 2.45-4.96c.2-.4.6-.64 1.05-.64z"/><path class="star-sh" d="M12 12.6l5.62-2.96-3.96 3.86.94 5.46c.15.9-.79 1.58-1.6 1.16L12 18.38V12.6z" fill="#D97700" opacity=".38"/><path class="star-hi" d="M12 3.3l-2.1 4.28-4.72.69 3.4 3.31L12 10.6l.95-5.75L12 3.3z" fill="#FFFDE0" opacity=".78"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
   die:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>',
-  quiz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18"/></svg>',
   share:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>'
 };
 
@@ -21,41 +20,23 @@ const LOBBY=[
   ['ripple','w'],
   ['link','t2'],['anagram','t3'],['forge','t3'],['pairs','t2'],
   ['tumble','w'],
-  ['sequence','t2'],['path','t3'],['kind','t3'],['gift','t2'],
-  ['locks','t2'],['echo','t2'],['sure','t2'],['breath','t2'],
+  ['sequence','t2'],['path','t3'],['kind','t3'],['locks','t2'],
+  ['beat','w'],
+  ['sure','t2'],['breath','t2'],
   ['holdback','w'],
-  ['pitch','t2'],['beat','t3'],['rotate','t3'],['odd','t2'],
+  ['pitch','t2'],['echo','t3'],['rotate','t3'],['odd','t2'],
   ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2']
 ];
 
 let calMonth=null;
 let calOpen=false;
-let dayFilter='all';
-let filterPop=false;
 
 onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
-  dayfilter:d=>{
-    const next=d.k||'all';
-    if(next===dayFilter) return;
-    const bar=$('#view .fbar'), sl=bar?bar.scrollLeft:0;
-    dayFilter=next; filterPop=true; sfx('tap'); renderView();
-    const nbar=$('#view .fbar');
-    if(nbar){
-      nbar.scrollLeft=sl;
-      const active=nbar.querySelector('.fpill.on');
-      if(active){
-        const l=active.offsetLeft-nbar.offsetLeft, r=l+active.offsetWidth;
-        if(l<nbar.scrollLeft+12) nbar.scrollLeft=Math.max(0,l-12);
-        else if(r>nbar.scrollLeft+nbar.clientWidth-12) nbar.scrollLeft=r-nbar.clientWidth+12;
-      }
-    }
-  },
   starinfo:()=>{
     const done=dayDone(playDate), st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
-    const spec=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
     sfx('star1');
-    toast(st+' of '+(GAMES.length*3)+' gold stars · '+spec+'/8 intelligences trained');
+    toast(st+' of '+(GAMES.length*3)+' gold stars earned');
   }
 });
 
@@ -124,61 +105,32 @@ function heroHTML(next, n, totalStars){
         '<span class="hero-cat num">'+n+' / '+GAMES.length+' · '+totalStars+' stars</span></div>'+
       '<div class="hero-stars" aria-hidden="true">'+DAY_ICONS.star+DAY_ICONS.star+DAY_ICONS.star+'</div>'+
       '<h2 class="hero-name">All '+GAMES.length+' puzzles solved!</h2>'+
-      '<p class="hero-sub">Every intelligence trained and '+totalStars+' gold stars collected. See how your Mind map grew.</p>'+
+      '<p class="hero-sub">All '+GAMES.length+' daily puzzles cleared and '+totalStars+' gold stars collected.</p>'+
       '<div class="hero-acts">'+
-        '<button class="btn hero-mind" data-act="nav" data-v="mind">See your Mind map</button>'+
+        '<button class="btn hero-mind" data-act="nav" data-v="live">See rankings</button>'+
         '<button class="btn sm hero-rand" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share</button>'+
       '</div>'+
     '</section>';
   }
-  const I=INTEL[next.intel], dv=dayDiff(playDate,next.id);
-  const spec=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
-  const kickerTag=spec<8?'Up next · '+esc(I.n)+' ('+spec+'/8)':'Spectrum 8/8 · '+esc(I.n);
   return '<section class="hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
-    '<span class="hero-wm" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
-    '<div class="hero-kicker"><span class="hero-tag">'+kickerTag+'</span><span class="hero-cat">'+esc(next.tag)+'</span></div>'+
-    '<div class="hero-main">'+
-      '<span class="hero-ic" aria-hidden="true">'+glyphSVG(next.id)+'</span>'+
-      '<div class="hero-tx">'+
-        '<h2 class="hero-name">'+esc(next.name)+'</h2>'+
-        '<p class="hero-sub">Trains your '+esc(I.n.toLowerCase())+' side <span class="hdiff">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span></p>'+
-      '</div>'+
-    '</div>'+
+    '<div class="hero-kicker"><span class="hero-tag">Up next</span></div>'+
+    '<div class="hero-mark" aria-hidden="true">'+wordmarkSVG(next.id,next.name)+'</div>'+
     '<div class="hero-acts">'+
-      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+', '+esc(DIFFS[dv].n)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
+      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
       '<button class="btn sm hero-rand" data-act="open" data-g="?" aria-label="Play a random puzzle">'+DAY_ICONS.die+'Surprise</button>'+
     '</div>'+
   '</section>';
 }
 
 function gameTile(g, size, done, idx){
-  const sc=done[g.id], dv=dayDiff(playDate,g.id), solved=sc!=null, st=starsFor(sc);
-  const I=INTEL[g.intel];
-  const label=(solved?'Solved ':'Play ')+g.name+', '+I.n+', '+DIFFS[dv].n+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
-  const logoCls=size==='w'?'wlogo':size==='t3'?'md stack':'sm stack';
+  const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
+  const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
   /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
   const sd=((idx||0)*0.28).toFixed(2)+'s';
   return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+g.c+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
-    '<span class="lt-wm" aria-hidden="true">'+glyphSVG(g.id)+'</span>'+
-    '<span class="ltd">'+diffBars(dv)+esc(DIFFS[dv].n)+'</span>'+
     (solved?tileStarsHTML(st,sc):'')+
-    logoHTML(g,logoCls)+
-    (size!=='t2'?'<span class="lttag">'+esc(g.tag)+'</span>':'')+
+    '<span class="lt-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
   '</button>';
-}
-
-function filterBarHTML(groups, done, n){
-  const allOn=dayFilter==='all';
-  return '<div class="fbar" role="tablist" aria-label="Filter puzzles by intelligence">'+
-    '<button role="tab" aria-selected="'+allOn+'" class="fpill fpill-all'+(allOn?' on':'')+'" data-act="dayfilter" data-k="all">'+
-      '<span class="frain" aria-hidden="true"></span>All <b class="num">'+n+'/'+GAMES.length+'</b></button>'+
-    groups.map(({k,I,list})=>{
-      const on=dayFilter===k, solvedN=list.filter(g=>done[g.id]!=null).length;
-      return '<button role="tab" aria-selected="'+on+'" class="fpill'+(on?' on':'')+'" style="--fc:'+I.c+'" data-act="dayfilter" data-k="'+k+'">'+
-        '<i class="idot" style="background:'+I.c+'" aria-hidden="true"></i>'+esc(I.n)+
-        (solvedN?' <b class="num">'+solvedN+'/'+list.length+'</b>':'')+'</button>';
-    }).join('')+
-  '</div>';
 }
 
 function vDaily(){
@@ -194,22 +146,12 @@ function vDaily(){
   const showYear=playDate.slice(0,4)!==today.slice(0,4);
   const dateLabel=fmtDay(playDate, showYear?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
 
-  let boardHTML='';
-  if(dayFilter==='all'){
-    boardHTML='<div class="lobby">'+LOBBY.map(([id,sz],idx)=>{
-      const g=GAMES.find(x=>x.id===id);
-      return g?gameTile(g,sz,done,idx):'';
-    }).join('')+'</div>';
-  } else {
-    const grp=groups.find(b=>b.k===dayFilter)||groups[0];
-    const szs=grp.list.length===2?['t2','t2']:['w','t2','t2'];
-    boardHTML='<div class="band-head" style="--ic:'+grp.I.c+'"><div class="band-title"><i class="idot" style="background:'+grp.I.c+'" aria-hidden="true"></i>'+
-      '<h2 class="band-name">'+esc(grp.I.n)+'</h2><span class="band-sub">'+esc(grp.I.s)+'</span></div>'+
-      '<button class="btn sm ghost" data-act="dayfilter" data-k="all">Show all '+GAMES.length+'</button></div>'+
-      '<div class="lobby lobby-filt'+(grp.list.length===2?' lobby-filt-2':'')+'">'+grp.list.map((g,i)=>gameTile(g,szs[i]||'t2',done,i)).join('')+'</div>';
-  }
+  const boardHTML='<div class="lobby">'+LOBBY.map(([id,sz],idx)=>{
+    const g=GAMES.find(x=>x.id===id);
+    return g?gameTile(g,sz,done,idx):'';
+  }).join('')+'</div>';
 
-  /* interactive 23-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
+  /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
   const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
     const tip=g.name+(solved?' · '+'★'.repeat(st)+' '+sc:' · '+DIFFS[dayDiff(playDate,g.id)].n);
@@ -229,15 +171,9 @@ function vDaily(){
     (calOpen?calendarHTML():'')+
     specBar+
     heroHTML(next, n, totalStars)+
-    filterBarHTML(groups, done, n)+
     boardHTML+
-    '<button class="quizrow" data-act="quiz">'+
-      '<span class="quizrow-ic" aria-hidden="true">'+DAY_ICONS.quiz+'</span>'+
-      '<span class="quizrow-tx">Rate yourself on the eight intelligences</span>'+
-      '<span class="quizrow-ar" aria-hidden="true">'+DAY_ICONS.right+'</span>'+
-    '</button>'+
-    (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' spectrum</button></div>':'')+
-    '<p class="dayfoot muted small">Train all 8 intelligences to complete your Daily Spectrum, or solve all '+GAMES.length+' for a Full Rainbow.</p>';
+    (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
+    '<p class="dayfoot muted small">Solve all '+GAMES.length+' daily puzzles for a Full Rainbow.</p>';
 }
 
 function goDate(d){
