@@ -52,11 +52,11 @@ IMPL.pairs=function(el){
   function start(){ done={}; wrong=0; busy=false; draw(); }
   function draw(msg,kind){
     const R=rounds[ri], placed=Object.values(done);
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,rounds.length)+'<span class="gstat num">'+Object.keys(done).length+'/'+R.left.length+' · '+wrong+' wrong</span></div>'+
-      '<div class="ghint">Match words that mean <b>'+(R.kind==='same'?'the same':'the opposite')+'</b>. Drag each word on the right onto its partner, or tap it and then its partner'+(CFG.x?'. Some words have no partner.':'.')+'</div>'+
-      '<div class="pcols"><div class="pcol">'+R.left.map(w=>'<div class="pleft'+(done[w]?' ok':'')+'" data-w="'+w+'"'+(done[w]?' aria-label="'+w+', matched with '+done[w]+'"':' role="button" tabindex="0" aria-label="'+w+': put the selected word here"')+'><b>'+w+'</b>'+(done[w]?'<span class="pmatch a-pop">'+done[w]+'</span>':'<span class="pdrop">drop here</span>')+'</div>').join('')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="gcue">'+(R.kind==='same'?'Same':'Opposite')+'</div>'+
+      '<div class="pcols"><div class="pcol">'+R.left.map(w=>'<div class="pleft'+(done[w]?' ok':'')+'" data-w="'+w+'"'+(done[w]?' aria-label="'+w+', matched with '+done[w]+'"':' role="button" tabindex="0" aria-label="'+w+': put the selected word here"')+'><b>'+w+'</b>'+(done[w]?'<span class="pmatch a-pop">'+done[w]+'</span>':'')+'</div>').join('')+'</div>'+
       '<div class="pcol">'+R.right.map(w=>'<button class="tac pright'+(placed.includes(w)?' gone':' drg')+'" data-r="'+w+'"'+(placed.includes(w)?' disabled':'')+'>'+w+'</button>').join('')+'</div></div>'+
-      gMsg(msg,kind)+gBar()+'</div>';
+      gMsg(msg,kind)+'</div>';
   }
   let sel=null;
   function tryPair(l,r){
@@ -64,8 +64,8 @@ IMPL.pairs=function(el){
     if(R.ans[l]===r){ done[l]=r; sfx('good');
       if(Object.keys(done).length===R.left.length){ busy=true; const pts=Math.max(per*.3,per-wrong*per*.12); total+=pts; draw('All matched!','ok');
         gLater(()=>stageClear('Matched!','+'+Math.round(pts)+' pts',()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),350); return; }
-      draw(l+' & '+r,'ok');
-    } else { wrong++; sfx('bad'); draw(r+' doesn’t '+(R.kind==='same'?'mean the same as':'mean the opposite of')+' '+l,'bad'); }
+      draw();
+    } else { wrong++; sfx('bad'); draw('Not a match','bad'); }
   }
   el.onclick=e=>{ if(busy) return;
     const r=e.target.closest('.pright'), l=e.target.closest('.pleft');

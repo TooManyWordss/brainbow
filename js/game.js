@@ -20,7 +20,6 @@ function gLater(fn,ms){ const t={fn,s:gSession,rem:ms||0,due:0,h:null}; gTimers.
 function newSession(){ cancelGesture(); gSession++; gTimers.forEach(t=>clearTimeout(t.h)); gTimers.clear(); }
 function tickClock(){
   const c=$('#gclock'); if(c) c.textContent=fmtT(gElapsed());
-  const r=$('#ground'); if(r&&curGame) r.textContent=curGame.name+(gRound?' · Round '+gRound[0]+' of '+gRound[1]:'');
 }
 function startClock(){ clearInterval(gClockI); tickClock(); gClockI=setInterval(tickClock,250); }
 function stopClock(){ clearInterval(gClockI); gClockI=null; }
@@ -55,13 +54,12 @@ const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-mot
 /* shared puzzle UI pieces */
 /* the round now shows in the play bar ("Round 2 of 3") instead of on the board */
 function pips(cur,n){ gRound=[Math.min(cur+1,n),n]; tickClock(); return ''; }
-/* the bar under each board: the game's own buttons either side of the hint button.
-   left/right: [[data-r, label, disabled], ...] */
+/* the bar under each board: only the game's own action buttons (Hint lives in the top bar) */
 function gBar(left,right){
+  const list=[].concat(left||[],right||[]);
+  if(!list.length) return '';
   const b=x=>'<button class="abtn" data-r="'+x[0]+'"'+(x[2]?' disabled':'')+'>'+x[1]+'</button>';
-  return '<div class="abar">'+(left||[]).map(b).join('')+
-    '<button class="abtn hint" data-act="hint" aria-label="Hint, costs '+HINT_COST+' gold">Hint <span class="hcost"><span class="coinic"></span>'+HINT_COST+'</span></button>'+
-    (right||[]).map(b).join('')+'</div>'; }
+  return '<div class="abar">'+list.map(b).join('')+'</div>'; }
 function gMsg(msg,kind){ return '<div class="gmsg'+(kind?' '+kind:'')+'" role="status">'+(msg?'<span class="a-fade">'+msg+'</span>':'')+'</div>'; }
 function burst(n){
   const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
@@ -175,7 +173,7 @@ function resetBody(body){ ['onclick','onpointerdown','onpointerup','onpointercan
    when no hint applies right now (nothing is charged then). */
 const HINT_COST=5;
 let hintFn=null, pendingHint=null;
-function gHint(fn){ hintFn=fn; }
+function gHint(fn){ hintFn=fn; const b=$('#phint'); if(b) b.hidden=!fn; }
 /* asking for a hint pauses the clock and asks first; the gold is only taken on "Use hint" */
 function useHint(){
   if(!hintFn||!curGame||gStage!=='play'||gPaused) return;
@@ -204,20 +202,18 @@ function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const 
   if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s); save();
     if(typeof queueSyncEvent==='function') queueSyncEvent('time_logged',{playDate:d,seconds:Math.round(s)}); } }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(true); });
-/* Opening a puzzle shows its title screen first; "Play puzzle" starts the clock. */
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden) gResume(); });
+/* Opening a puzzle jumps straight into minimalist play — no extra title/info screen in the way. */
 function openGame(id){
   if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime(); curDiff=dayDiff(playDate,id);
-  gStage='intro'; gPaused=false; gRound=null;
+  gPaused=false; gRound=null;
   const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
   ov.hidden=false; ov.setAttribute('aria-label',g.name); document.body.style.overflow='hidden';
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=true; }); /* keyboard and screen readers stay inside the puzzle */
-  $('#playbar').hidden=true; gHint(null);
-  resetBody($('#gbody'));
-  drawIntro(); ov.scrollTop=0;
+  startPlay();
 }
 function startPlay(){
   const g=curGame; if(!g) return;
@@ -230,7 +226,7 @@ function startPlay(){
   gHint(null);
   IMPL[g.id](body);
   startClock(); $('#gameovl').scrollTop=0;
-  $('#playbar .pbtn').focus({preventScroll:true}); /* the Play button that had focus is gone */
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();

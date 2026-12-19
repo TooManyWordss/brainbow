@@ -6,11 +6,11 @@ IMPL.catch=function(el){
   const GOOD=['⭐','🍎','🎈','💎','🦋','🍩'];
   let hits=0,miss=0,boom=0,spawned=0,running=false,started=false,id=0,tEnd=0;
   function draw(){
-    el.innerHTML='<div class="gwrap"><div class="gstatus"><span class="gstat num" id="ctime">'+CFG.sec+'s</span><span class="gstat num" id="cscore">0 caught</span></div>'+
-      '<div class="ghint">Tap each target before it disappears.'+(CFG.bomb?' Leave the 💣 bombs alone!':'')+'</div>'+
-      '<div class="catcharea" id="carea"><button class="btn catchgo" id="cgo">Start</button></div>'+gMsg('','')+gBar()+'</div>';
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="prog"><i id="cprog" style="width:100%"></i></div>'+
+      '<div class="catcharea" id="carea"><button class="btn catchgo" id="cgo">Start</button></div></div>';
   }
-  function stat(){ const s=$('#cscore'); if(s) s.textContent=hits+' caught'+(miss?' · '+miss+' missed':'')+(boom?' · '+boom+' 💣':''); }
+  function stat(){}
   function spawn(){
     if(!running) return; const A=$('#carea'); if(!A) return;
     const W=A.clientWidth-CFG.sz, H=A.clientHeight-CFG.sz, bomb=rand()<CFG.bomb, k=++id;
@@ -20,8 +20,8 @@ IMPL.catch=function(el){
     gLater(()=>{ if(b.isConnected&&!b.dataset.done){ b.dataset.done=1; if(!bomb){ miss++; stat(); } b.classList.add('gone'); gLater(()=>b.remove(),200); } },CFG.life);
     if(gNow()+CFG.gap<tEnd) gLater(spawn,CFG.gap*(.75+rand()*.5));
   }
-  function tick(){ if(!running) return; const left=Math.max(0,Math.ceil((tEnd-gNow())/1000)), t=$('#ctime'); if(t) t.textContent=left+'s';
-    if(left<=0){ end(); return; } gLater(tick,250); }
+  function tick(){ if(!running) return; const rem=Math.max(0,tEnd-gNow()), p=$('#cprog'); if(p) p.style.width=(rem/(CFG.sec*1000)*100).toFixed(1)+'%';
+    if(rem<=0){ end(); return; } gLater(tick,100); }
   function end(){ running=false; const A=$('#carea'); if(A) A.querySelectorAll('.ctgt').forEach(b=>b.remove());
     const sc=Math.max(0,Math.min(100,Math.round(100*hits/Math.max(1,spawned)-boom*10)));
     showResult(sc,hits+' of '+spawned+' caught'+(boom?' · '+boom+' bomb'+(boom>1?'s':'')+' tapped':'')); }
@@ -30,6 +30,5 @@ IMPL.catch=function(el){
     const b=e.target.closest('.ctgt'); if(!b||!running||b.dataset.done) return; e.preventDefault(); b.dataset.done=1;
     if(b.dataset.bomb==='1'){ boom++; sfx('bad'); b.classList.add('boom'); } else { hits++; tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit'); }
     stat(); gLater(()=>b.remove(),180); };
-  gHint(()=>CFG.bomb?'Watch the middle of the field so you see pops on every side — and skip anything with a fuse':'Keep your eyes on the middle so you notice pops on every side');
   draw();
 };

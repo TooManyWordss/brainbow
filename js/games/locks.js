@@ -36,17 +36,14 @@ IMPL.locks=function(el){
   function draw(msg,kind){
     const L=levels[li];
     const oks=L.clues.map(cl=>cl[1](v));
-    const nOk=oks.filter(Boolean).length;
-    if(!msg){ msg=nOk===L.clues.length?'Every clue fits — check the lock!':'Adjust the digits until every clue lights up'; kind=nOk===L.clues.length?'ok':''; }
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,3)+'<span class="gstat num">'+nOk+'/'+L.clues.length+' clues · '+wrong+' wrong</span></div>'+
-      '<div class="ghint">Drag digits onto '+NM.slice(0,-1).join(', ')+' and '+NM[NM.length-1]+' (or use − / +) so every clue is true.</div>'+
+    el.innerHTML='<div class="gwrap">'+
       L.clues.map((cl,i)=>{ const now=cl[2](v);
-        return '<div class="clue'+(oks[i]?' ok':'')+'"><span>'+cl[0]+'</span><span class="now num">'+(oks[i]?'<span class="'+(prevOk[i]?'':'a-pop')+'">✓</span> ':'')+'now '+now+'</span></div>'; }).join('')+
+        return '<div class="clue'+(oks[i]?' ok':'')+'"><span>'+cl[0]+'</span><span class="now num">'+(oks[i]?'<span class="'+(prevOk[i]?'':'a-pop')+'">✓</span>':now)+'</span></div>'; }).join('')+
       '<div class="digits">'+[0,1,2,3,4,5,6,7,8,9].map(d=>'<button class="tac drg" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
-      '<div class="steppers'+(CFG.n>3?' n4':'')+(shakeS?' shake':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>'<div class="stepper" data-slot="'+i+'"><div class="eyebrow">Digit '+n+'</div><div class="val num"><span class="'+(roll&&roll.i===i?(roll.d>0?'a-up':'a-down'):'')+'">'+v[i]+'</span></div>'+
+      '<div class="steppers'+(CFG.n>3?' n4':'')+(shakeS?' shake':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>'<div class="stepper" data-slot="'+i+'"><div class="eyebrow">'+n+'</div><div class="val num"><span class="'+(roll&&roll.i===i?(roll.d>0?'a-up':'a-down'):'')+'">'+v[i]+'</span></div>'+
         '<div class="pm"><button class="tac" data-s="'+i+',-1" aria-label="Decrease '+n+'">−</button><button class="tac" data-s="'+i+',1" aria-label="Increase '+n+'">+</button></div></div>').join('')+'</div>'+
       gMsg(msg,kind)+
-      '<button class="btn primary" data-r="check">Check the lock</button>'+gBar()+'</div>';
+      '<button class="btn primary" data-r="check">Check</button></div>';
     prevOk=oks; roll=null; shakeS=false;
   }
   function setDigit(i,nv){ if(nv!==v[i]){ roll={i,d:nv>v[i]?1:-1}; v[i]=nv; tone(330+nv*30,.05); } draw(); }

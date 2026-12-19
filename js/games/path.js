@@ -42,12 +42,8 @@ IMPL.path=function(el){
   const cellsTotal=()=>N*N-levels[li].blocks.length;
   const filled=()=>Object.keys(paths).reduce((n,k)=>n+paths[k].length,0);
   function draw(msg,kind){
-    const L=levels[li], keys=Object.keys(L.pairs);
-    const done=keys.filter(doneColor).length, pct=Math.round(filled()/cellsTotal()*100);
-    if(!msg){ msg=active?'Keep dragging to the matching dot':'Drag from a colored dot to its partner'; kind=''; }
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(li,2)+'<span class="gstat">'+keys.map(k=>'<span class="idot" style="background:'+COLS[k]+';opacity:'+(doneColor(k)?1:.3)+'"></span>').join('')+'<span class="num">'+done+'/'+keys.length+'</span></span>'+
-      '<span class="gstat num" title="Board filled">'+pct+'% filled</span></div>'+
-      '<div class="ghint">Connect each pair of matching dots <b>and fill every square</b>. Paths can’t cross. Drag back over a path to undo it.</div>'+
+    const L=levels[li];
+    el.innerHTML='<div class="gwrap">'+
       '<div class="grid5 trace'+(shakeG?' shake':'')+'" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>7?4:N>5?5:6)+'px">'+Array.from({length:N*N},(_,n)=>{ const r=Math.floor(n/N),c=n%N;
         if(L.blocks.some(x=>x[0]===r&&x[1]===c)) return '<span class="gcell blk"></span>';
         const ep=endpointAt(r,c), own=cellOwner(r,c);
@@ -62,10 +58,10 @@ IMPL.path=function(el){
   /* after a pair links up: win only when every pair is linked AND the board is full */
   function afterLink(){
     const L=levels[li];
-    if(!Object.keys(L.pairs).every(doneColor)){ sfx('good'); draw('Pair connected','ok'); return; }
+    if(!Object.keys(L.pairs).every(doneColor)){ sfx('good'); draw(); return; }
     const empty=cellsTotal()-filled();
-    if(empty>0){ sfx('bad'); draw('Every pair is linked, but '+empty+' square'+(empty>1?'s are':' is')+' still empty — reroute a path to fill '+(empty>1?'them':'it'),'bad'); return; }
-    busy=true; draw('Board filled — all pairs connected!','ok');
+    if(empty>0){ sfx('bad'); draw(empty+' empty square'+(empty>1?'s':'')+' left','bad'); return; }
+    busy=true; draw();
     gLater(()=>stageClear('Board filled!','+50 pts',()=>{ total+=50; li++;
       if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
   }

@@ -145,12 +145,12 @@ IMPL.sort=function(el){
   function start(){ placed={}; wrong=0; busy=false; sel=null; draw(); }
   function draw(msg,kind){
     const R=rounds[ri];
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Object.keys(placed).length+'/'+R.items.length+' · '+wrong+' wrong</span></div>'+
-      '<div class="ghint"><b>'+esc(R.t)+'</b> Drag each one into its group (or tap it, then tap a group).</div>'+
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="gcue">'+esc(R.t)+'</div>'+
       '<div class="bins" style="grid-template-columns:repeat('+R.bins.length+',1fr)">'+R.bins.map((b,i)=>'<div class="bin dropzone" data-b="'+i+'"><div class="bhead"><span class="em">'+b.e+'</span>'+esc(b.n)+'</div><div class="bitems">'+
         R.items.map((it,k)=>placed[k]===i?'<span class="bit a-pop" title="'+esc(it.n)+'">'+it.e+'</span>':'').join('')+'</div></div>').join('')+'</div>'+
       '<div class="sortitems">'+R.items.map((it,k)=>placed[k]!=null?'':'<button class="tac sitem2 drg'+(sel===k?' sel':'')+'" data-k="'+k+'"><span class="em">'+it.e+'</span><span>'+esc(it.n)+'</span></button>').join('')+'</div>'+
-      gMsg(msg,kind)+gBar()+'</div>';
+      gMsg(msg,kind)+'</div>';
   }
   function drop(k,b){
     const R=rounds[ri]; if(busy||placed[k]!=null) return; const it=R.items[k];

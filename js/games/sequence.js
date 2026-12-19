@@ -24,11 +24,10 @@ IMPL.sequence=function(el){
   const per=100/CFG.r;
   function draw(msg,kind){
     const Q=rounds[ri];
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Math.round(total)+' pts</span></div>'+
-      '<div class="ghint">Find the rule, then drag the next number into the gap (or tap it).</div>'+
+    el.innerHTML='<div class="gwrap">'+
       '<div class="seqrow">'+Q.show.map(n=>'<span class="sq num">'+n+'</span>').join('<i>,</i>')+'<i>,</i><span class="sq gap dropzone num" data-zone="gap">'+(picked!=null?picked:'?')+'</span></div>'+
       '<div class="optrow seqopts" style="grid-template-columns:repeat('+Math.min(5,Q.opts.length)+',1fr)">'+Q.opts.map(o=>'<button class="tac opt drg num" data-o="'+o+'">'+o+'</button>').join('')+'</div>'+
-      gMsg(msg,kind)+gBar()+'</div>';
+      gMsg(msg,kind)+'</div>';
   }
   function answer(v){
     if(busy) return; const Q=rounds[ri]; v=+v;

@@ -39,10 +39,8 @@ IMPL.tumble=function(el){
   function alive(){ return tiles.filter(t=>!t.used); }
   function draw(msg,kind){
     const R=rounds[ri];
-    if(!msg){ msg=selB>=0?'How should '+tiles[selA].v+' and '+tiles[selB].v+' fuse? Pick an operation'
-      :selA<0?'Drag a number onto another to fuse them':op===null?'Now pick an operation':'Pick (or drop onto) a second number'; kind=''; }
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,3)+'<span class="gstat num">'+fusions+(fusions===1?' fusion':' fusions')+' · par '+R.par+'</span></div>'+
-      '<div class="target'+(hit?' hit':'')+'"><span class="eyebrow" style="color:inherit">Make this number</span><b class="num">'+R.t+'</b></div>'+
+    el.innerHTML='<div class="gwrap">'+
+      '<div class="target'+(hit?' hit':'')+'"><b class="num">'+R.t+'</b></div>'+
       '<div class="tilerow">'+tiles.map((t,i)=>t.used?'':'<button class="tac ntile drg'+(i===selA||i===selB?' sel':'')+(i===fresh?' a-pop':'')+(hit&&t.v===R.t?' good':'')+'" data-i="'+i+'">'+t.v+'</button>').join('')+'</div>'+
       '<div class="oprow">'+OPS.map(o=>'<button data-o="'+o+'" class="tac'+(op===o?' sel':'')+'" '+(selA<0?'disabled':'')+' aria-label="'+OPN[o]+'">'+o+'</button>').join('')+'</div>'+
       '<div class="eqs">'+eqs.map((q,i)=>'<span class="'+(i===eqs.length-1&&fresh>=0?'a-fade':'')+'">'+q+'</span>').join('')+'</div>'+

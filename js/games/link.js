@@ -77,9 +77,8 @@ IMPL.link=function(el){
   function card(c){ return (EMO?'<span class="em">'+c[0]+'</span>':'')+'<span class="lw">'+c[1]+'</span>'; }
   function draw(msg,kind){
     const R=rounds[ri];
-    let h='<div class="gwrap"><div class="gstatus">'+pips(ri,NR)+'<span class="gstat num">'+(total+roundPts)+' pts</span></div>';
+    let h='<div class="gwrap">';
     if(stage===1){
-      h+='<div class="ghint">Three of these share one hidden answer. Drag them into the tray — '+(ND>1?ND+' are decoys':'one is a decoy')+'.</div>';
       if(locked){
         h+='<div class="cards4">'+R.cards.map((c,i)=>{ const s=sel.includes(i);
           const cls=c[2]?(s?' good':' sel'):(s?' bad shake':' decoy');
@@ -88,21 +87,20 @@ IMPL.link=function(el){
         h+='<div class="cards4'+(enter?' a-slide':'')+'" data-zone="pool">'+R.cards.map((c,i)=>sel.includes(i)
             ?'<div class="slot" aria-hidden="true"></div>'
             :'<button class="tac lcard drg" data-i="'+i+'" aria-label="'+c[1]+', add to tray">'+card(c)+'</button>').join('')+'</div>'+
-          '<div class="dropzone" data-zone="tray"><div class="eyebrow">The linked three</div><div class="cards4 three">'+
+          '<div class="dropzone" data-zone="tray"><div class="cards4 three">'+
             [0,1,2].map(k=>{ const i=sel[k]; return i==null?'<div class="slot"></div>'
               :'<button class="tac lcard sel drg" data-i="'+i+'" aria-label="'+R.cards[i][1]+', remove from tray">'+card(R.cards[i])+'</button>'; }).join('')+
           '</div></div>'+
-          gMsg(msg||(sel.length+' of 3 in the tray'),kind)+
+          gMsg(msg,kind)+
           '<button class="btn primary" data-r="lockcards" '+(sel.length===3?'':'disabled')+'>Lock in</button>';
       }
     } else {
-      h+='<div class="ghint">What connects them? Drag the answer onto the three.</div>'+
-        '<div class="dropzone" data-zone="ans"><div class="cards4 three a-fade">'+R.cards.filter(c=>c[2]).map(c=>'<div class="tac lcard sel">'+card(c)+'</div>').join('')+'</div></div>'+
+      h+='<div class="dropzone" data-zone="ans"><div class="cards4 three a-fade">'+R.cards.filter(c=>c[2]).map(c=>'<div class="tac lcard sel">'+card(c)+'</div>').join('')+'</div></div>'+
         '<div class="optrow">'+R.opts.map(o=>{ let cls='';
           if(picked){ if(o===R.ans) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
           return '<button class="tac opt'+(picked?'':' drg')+cls+'" data-o="'+o+'">'+o+'</button>'; }).join('')+'</div>'+gMsg(msg,kind);
     }
-    el.innerHTML=h+gBar()+'</div>'; enter=false;
+    el.innerHTML=h+'</div>'; enter=false;
   }
   function toggle(i,want){
     const has=sel.includes(i); if(want==null) want=!has;

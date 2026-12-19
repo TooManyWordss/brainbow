@@ -9,18 +9,16 @@ IMPL.echo=function(el){
   const RN=CFG.r, score=r=>Math.round(r/RN*100);
   let seq=[],round=0,inputPos=0,phase='idle';
   function draw(note,kind){
-    const lbl=phase==='watch'?'Listen…':phase==='input'?'Your turn':phase==='idle'?'Ready':'';
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(Math.min(round,RN),RN)+'<span class="gstat">'+lbl+'</span></div>'+
-      '<div class="ghint">Watch and listen, then tap the pads in the same order. Each round adds a note.</div>'+
+    el.innerHTML='<div class="gwrap">'+
       '<div class="pads" style="'+(CFG.p===6?'grid-template-columns:repeat(3,1fr);max-width:330px':CFG.p===3?'grid-template-columns:repeat(3,1fr);max-width:330px':'')+'">'+colors.map((c,i)=>'<button class="pad" data-i="'+i+'" style="--pc:'+c+'" aria-label="Pad '+names[i]+'" '+(phase!=='input'?'disabled':'')+'></button>').join('')+'</div>'+
       '<div class="seqdots" aria-hidden="true">'+seq.map(()=>'<i></i>').join('')+'</div>'+
-      (phase==='idle'?'<button class="btn primary" data-r="start">Start</button>':gMsg(note,kind))+gBar()+'</div>';
+      (phase==='idle'?'<button class="btn primary" data-r="start">Start</button>':gMsg(note,kind))+'</div>';
   }
   function lit(i,on){ const p=el.querySelector('.pad[data-i="'+i+'"]'); if(p) p.classList.toggle('lit',on); }
   function play(){
-    phase='watch'; inputPos=0; draw('Round '+(round+1)); let k=0;
+    phase='watch'; inputPos=0; draw(); let k=0;
     const step=()=>{ if(k>0) lit(seq[k-1],false);
-      if(k>=seq.length){ phase='input'; draw('Repeat the '+seq.length+' notes'); return; }
+      if(k>=seq.length){ phase='input'; draw(); return; }
       lit(seq[k],true); tone(FQ[seq[k]],0.26); k++; gLater(step,CFG.ms); };
     gLater(step,550);
   }
@@ -33,7 +31,7 @@ IMPL.echo=function(el){
         inputPos++; const d=el.querySelectorAll('.seqdots i')[inputPos-1]; if(d) d.classList.add('done');
         if(inputPos>=seq.length){ round++; phase='between';
           if(round>=RN){ gLater(()=>showResult(100,'Perfect pitch memory'),400); return; }
-          gLater(()=>{ draw('Nice! One more note…','ok'); gLater(()=>{ seq.push(rnd(CFG.p)); play(); },750); },300);
+          gLater(()=>{ seq.push(rnd(CFG.p)); play(); },550);
         }
       } else {
         phase='over'; b.classList.add('shake'); sfx('bad');

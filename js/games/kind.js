@@ -63,13 +63,12 @@ IMPL.kind=function(el){
   const per=100/CFG.r;
   function draw(){
     const Q=rounds[ri];
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Math.round(total)+' pts</span></div>'+
-      '<div class="ghint">Your friend says something. Drag the kindest, most caring reply onto their message.'+(CFG.sec?' '+CFG.sec+' seconds each.':'')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
       (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked?';animation-play-state:paused':'')+'"></i></div>':'')+
       '<div class="card scene dropzone bubble" data-zone="said">'+esc(Q.s)+'</div>'+
       '<div class="replies">'+Q.o.map((o,i)=>{ let c=''; if(picked){ if(o===Q.b) c=' good'; else if(o===picked) c=' bad'; }
         return '<button class="tac reply'+(picked?'':' drg')+c+'" data-i="'+i+'">'+esc(o)+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(picked===Q.b?'Kind and caring · '+Q.why:(picked==='⏱'?'Out of time. ':'')+'A kinder reply: '+Q.why):'',picked?(picked===Q.b?'ok':'bad'):'')+gBar()+'</div>';
+      gMsg(picked?(picked===Q.b?Q.why:(picked==='⏱'?'Out of time · ':'')+Q.why):'',picked?(picked===Q.b?'ok':'bad'):'')+'</div>';
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose('⏱'); },CFG.sec*1000); }
   function choose(o){

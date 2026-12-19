@@ -28,13 +28,12 @@ IMPL.rotate=function(el){
     for(let y=0;y<S;y++) for(let x=0;x<S;x++) s+='<i class="'+(set.has(x+','+y)?'on':'')+'"></i>'; return s+'</span>'; }
   function draw(){
     const Q=rounds[ri];
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Math.round(total)+' pts</span></div>'+
-      '<div class="ghint">Which piece is this shape <b>turned</b>? The others are flipped like a mirror image.'+(CFG.sec?' '+CFG.sec+' seconds each.':'')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
       (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked!=null?';animation-play-state:paused':'')+'"></i></div>':'')+
       '<div class="card shpbase">'+shapeHTML(Q.base,'big')+'</div>'+
       '<div class="shpopts" style="grid-template-columns:repeat('+Math.min(Q.opts.length,5)+',1fr)">'+Q.opts.map((o,i)=>{ let c=''; if(picked!=null){ if(o.ok) c=' good'; else if(i===picked) c=' bad'; }
         return '<button class="tac shpopt'+c+'" data-i="'+i+'" aria-label="Choice '+(i+1)+'">'+shapeHTML(o.cs)+'</button>'; }).join('')+'</div>'+
-      gMsg(picked!=null?(picked>=0&&Q.opts[picked].ok?'Yes — that’s the same piece, turned':picked===-1?'Out of time':'That one is flipped, not turned'):'',picked!=null?(picked>=0&&Q.opts[picked].ok?'ok':'bad'):'')+gBar()+'</div>';
+      gMsg(picked===-1?'Out of time':'',picked===-1?'bad':'')+'</div>';
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose(-1); },CFG.sec*1000); }
   function choose(i){ if(busy) return; busy=true; tok++; picked=i; const ok=i>=0&&rounds[ri].opts[i].ok;

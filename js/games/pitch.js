@@ -13,11 +13,11 @@ IMPL.pitch=function(el){
     gLater(()=>{ busy=false; played=true; draw(); },N.length*650); }
   function draw(msg,kind){
     const N=rounds[ri].notes;
-    el.innerHTML='<div class="gwrap"><div class="gstatus">'+pips(ri,CFG.r)+'<span class="gstat num">'+Math.round(total)+' pts</span></div>'+
-      '<div class="ghint">'+(CFG.n===2?'Listen to two notes. Was the second one <b>higher</b> or <b>lower</b>?':'Listen to the notes '+L.slice(0,CFG.n).split('').join(', ')+'. Tap them in order from <b>lowest to highest</b>.')+'</div>'+
+    el.innerHTML='<div class="gwrap">'+
+      (CFG.n>2?'<div class="gcue">Low → High</div>':'')+
       '<div class="notes">'+N.map((_,i)=>'<button class="tac note'+(order.includes(i)?' picked':'')+'" data-n="'+i+'"'+(CFG.n===2||order.includes(i)||!played?' disabled':'')+'>'+L[i]+(order.includes(i)?'<small>'+(order.indexOf(i)+1)+'</small>':'')+'</button>').join('')+'</div>'+
       (CFG.n===2?'<div class="optrow"><button class="tac opt" data-a="up"'+(played?'':' disabled')+'>⬆ Higher</button><button class="tac opt" data-a="down"'+(played?'':' disabled')+'>⬇ Lower</button></div>':'')+
-      gMsg(msg||(played?'':'Listening…'),kind)+gBar([['again','🔁 Again',busy]],CFG.n>2?[['undo','Undo',busy||!order.length]]:[])+'</div>';
+      gMsg(msg,kind)+gBar([['again','Again',busy]],CFG.n>2?[['undo','Undo',busy||!order.length]]:[])+'</div>';
   }
   function finish(ok){
     const pts=ok?Math.max(per*.3,per-wrong*per*.4):0; total+=pts; busy=true; sfx(ok?'good':'bad');

@@ -430,10 +430,6 @@
 
         const ov = typeof document !== 'undefined' ? document.getElementById('gameovl') : null;
         if(ov && !ov.hidden){
-          if(typeof gStage !== 'undefined' && gStage === 'play' && typeof gPaused !== 'undefined' && !gPaused && typeof gPause === 'function'){
-            gPause(true);
-            return;
-          }
           if(typeof closeGame === 'function'){
             closeGame();
             return;
