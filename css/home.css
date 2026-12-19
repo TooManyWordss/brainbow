@@ -362,7 +362,7 @@
 /* each band's box is RB_W x RB_H; the next one tucks up by the arc's rise so their curved edges meet */
 .rb{position:relative;display:block;width:100%;padding:0;border:0;background:none;color:#fff;cursor:pointer;
   pointer-events:none;-webkit-tap-highlight-color:transparent}
-.rb+.rb{margin-top:calc(var(--rbs) * -1 + 5px)} /* a 5px dark gap between bands, like the lines between a rainbow's arcs */
+.rb+.rb{margin-top:calc(var(--rbs) * -1 + 16px)} /* a 16px dark gap between bands, like the lines between a rainbow's arcs */
 .rb-arc{display:block;width:100%;height:auto;overflow:visible}
 .rb-arc path{fill:var(--c);pointer-events:visiblePainted;transition:filter var(--d-2) var(--ease)}
 .rb:active .rb-arc path{filter:brightness(.88)}
