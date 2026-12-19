@@ -49,7 +49,7 @@ const HEAD_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentC
 
 const PLUS_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.1 6.1 6.1 2.1-6.1 2.1L12 19.4l-2.1-6.1L3.8 11.2l6.1-2.1z"/></svg>';
 const ACCT_OK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-const ACCT_STAR_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.7 5.5 6.1.9-4.4 4.3 1.05 6.1L12 16.5l-5.45 2.9 1.05-6.1-4.4-4.3 6.1-.9z" stroke="var(--star-edge)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const ACCT_STAR_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 15V10.5M9.8 12.6 12 10.4l2.2 2.2"/></svg>'; /* cloud save (stars are gone) */
 function accountSectionHTML(){
   const signedIn=typeof isSignedInAccount==='function'&&isSignedInAccount();
   if(signedIn){
@@ -74,7 +74,7 @@ function accountSectionHTML(){
       '<div class="acct-top">'+
         '<span class="acct-ic star" aria-hidden="true">'+ACCT_STAR_IC+'</span>'+
         '<div class="acct-info">'+
-          '<div class="acct-title">Save your gold stars &amp; streak</div>'+
+          '<div class="acct-title">Save your progress &amp; streak</div>'+
           '<p class="acct-desc">Create a free account to back up progress and sync across devices.</p>'+
         '</div>'+
       '</div>'+
@@ -270,11 +270,10 @@ function wireProfile(){
     renderView(); toast('Name updated'); });
 }
 
-/* today's gold stars and solved puzzles, moved here from the Today screen */
+/* today's solved puzzles on the board (stars were removed from the game) */
 function todayStatsHTML(){
-  const done=dayDone(todayStr()), n=GAMES.filter(g=>done[g.id]!=null).length, st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
-  return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:repeat(2,1fr)">'+
-    '<button class="stat" data-act="starinfo" style="--sc:var(--star);background:none;border:0;color:inherit;font:inherit;cursor:pointer" aria-label="'+st+' of '+(GAMES.length*3)+' gold stars earned today"><b class="num">'+st+'<small class="muted" style="font-size:.6em"> /'+(GAMES.length*3)+'</small></b><span>Stars today</span></button>'+
-    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+GAMES.length+'</small></b><span>Solved today</span></div>'+
+  const list=typeof boardGames==='function'?boardGames():GAMES, done=dayDone(todayStr()), n=list.filter(g=>done[g.id]!=null).length;
+  return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:1fr">'+
+    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+list.length+'</small></b><span>Solved today</span></div>'+
   '</div></div>';
 }

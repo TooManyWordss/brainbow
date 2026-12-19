@@ -1,5 +1,5 @@
 'use strict';
-/* --- today (daily): vibrant rainbow mosaic of all 22 games, looping white shine & gleaming gold stars --- */
+/* --- today (daily): vibrant rainbow mosaic of all 22 games --- */
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 const starsFor=sc=>sc==null?0:(sc>=90?3:sc>=60?2:1);
 
@@ -31,11 +31,6 @@ let calOpen=false;
 
 onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
-  starinfo:()=>{
-    const done=dayDone(playDate), st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
-    sfx('star1');
-    toast(st+' of '+(GAMES.length*3)+' gold stars earned');
-  }
 });
 
 function spectrumGroups(){
@@ -91,19 +86,17 @@ function calendarHTML(){
 }
 
 function tileStarsHTML(st, sc){
-  return '<span class="ltok" aria-hidden="true"><span class="ltstars">'+
-    [0,1,2].map(i=>'<i class="gstar'+(i<st?' on':'')+'" style="--si:'+i+'">'+DAY_ICONS.star+'</i>').join('')+
-    '</span><b class="num">'+sc+'</b></span>';
+  /* no stars any more: a solved game shows only its score */
+  return '<span class="ltok" aria-hidden="true"><b class="num">'+sc+'</b></span>';
 }
 
 function heroHTML(next, n, totalStars){
   if(!next){
     return '<section class="hero hero-full" aria-label="Full rainbow complete! All '+n+' puzzles solved">'+
       '<div class="hero-kicker"><span class="hero-tag">'+(isToday()?'Full rainbow':'Archive complete')+'</span>'+
-        '<span class="hero-cat num">'+n+' / '+n+' · '+totalStars+' stars</span></div>'+
-      '<div class="hero-stars" aria-hidden="true">'+DAY_ICONS.star+DAY_ICONS.star+DAY_ICONS.star+'</div>'+
+        '<span class="hero-cat num">'+n+' / '+n+'</span></div>'+
       '<h2 class="hero-name">All '+n+' puzzles solved!</h2>'+
-      '<p class="hero-sub">All '+n+' daily puzzles cleared and '+totalStars+' gold stars collected.</p>'+
+      '<p class="hero-sub">All '+n+' daily puzzles cleared. Come back tomorrow for a new rainbow.</p>'+
       '<div class="hero-acts">'+
         '<button class="btn hero-mind" data-act="nav" data-v="live">See rankings</button>'+
         '<button class="btn sm hero-rand" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share</button>'+
@@ -122,7 +115,7 @@ function heroHTML(next, n, totalStars){
 
 function gameTile(g, size, done, idx){
   const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-  const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+  const label=(solved?'Solved ':'Play ')+g.name+(solved?', score '+sc+'. Tap to play again':'');
   /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
   const sd=((idx||0)*0.28).toFixed(2)+'s';
   return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+(solved?SOLVED_GREY:g.c)+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
@@ -155,7 +148,7 @@ function rainbowHTML(list, done){
   const bands=list.map((g,i)=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
     const col=solved?SOLVED_GREY:g.c;
-    const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+    const label=(solved?'Solved ':'Play ')+g.name+(solved?', score '+sc+'. Tap to play again':'');
     return '<button class="rb'+(solved?' solved':'')+'" style="--c:'+col+';z-index:'+(N-i)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
       '<svg class="rb-arc" viewBox="0 0 '+RB_W+' '+RB_H+'" aria-hidden="true"><path d="'+RB_PATH+'"/></svg>'+
       '<span class="rb-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
@@ -184,7 +177,7 @@ function vDaily(){
   /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
   const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const tip=g.name+(solved?' · '+'★'.repeat(st)+' '+sc:' · '+DIFFS[dayDiff(playDate,g.id)].n);
+    const tip=g.name+(solved?' · '+sc+' pts':' · '+DIFFS[dayDiff(playDate,g.id)].n);
     return '<button class="lseg'+(solved?' on':'')+'" data-act="open" data-g="'+g.id+'" data-seg="'+g.id+'" data-intel="'+g.intel+'" style="--c:'+g.c+'" title="'+esc(tip)+'" aria-label="Open '+esc(tip)+'"></button>';
   }).join('')+'</div>';
 

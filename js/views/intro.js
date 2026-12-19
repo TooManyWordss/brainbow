@@ -87,7 +87,7 @@ function biHTML(){
     '<section class="bi-end">'+
       biDots('bi-dots-end')+
       '<h2 class="bi-h2">Ready when you are</h2>'+
-      '<p class="bi-lead">'+GAMES.length+' colourful puzzles every day, in any order. Solve them to collect gleaming gold stars and light up your full rainbow.</p>'+
+      '<p class="bi-lead">'+GAMES.length+' colourful puzzles every day, in any order. Solve them to light up your full rainbow.</p>'+
       '<button class="btn primary bi-go" data-act="introgo">Start today’s puzzles</button>'+
       '<p class="bi-note">Replay this intro any time from Profile.</p>'+
     '</section>'+
