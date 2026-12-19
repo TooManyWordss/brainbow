@@ -210,7 +210,7 @@
 .lobby .lt-hero{grid-column:span 2;grid-row:span 6;margin:0;padding:16px;border-radius:24px;display:flex;flex-direction:column;justify-content:space-between}
 .lt-hero .hero-kicker{margin:0}
 .lt-hero .hero-mark{flex:1;min-height:0;padding:0}
-.lt-hero .hero-mark .wm-svg{width:100%;max-width:200px;max-height:130px}
+.lt-hero .hero-mark .wm-svg{width:100%;max-width:168px;max-height:96px}
 .lt-hero .hero-acts{margin-top:0;gap:8px}
 .lt-hero .hero-play{flex:0 1 auto;min-height:44px;padding:0 18px;border-radius:999px;gap:8px;font-size:16px}
 .lt-hero .hero-play svg{width:13px;height:13px;order:2}
@@ -220,9 +220,17 @@
 .lt-mark{position:relative;z-index:3;display:grid;place-items:center;width:100%;height:100%;transition:transform var(--d-2) var(--ease)}
 .wm-svg{display:block;width:100%;max-width:172px;height:auto;max-height:100%;overflow:visible;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
 .wm-svg .wmt{font-family:var(--f-display);font-weight:800;font-variation-settings:'opsz' 72}
-.lt.b-wide .wm-svg,.lt.b-cut .wm-svg,.lt.b-feat .wm-svg{max-width:210px;max-height:118px}
-.lt.b-pill .wm-svg{max-width:190px;max-height:68px}
-.lt.b-sq .wm-svg,.lt.b-box .wm-svg,.lt.b-tall .wm-svg,.lt.b-post .wm-svg{max-width:120px}
+/* one icon size across the bento: every wordmark caps at the same width whatever its tile's shape,
+   narrow tiles just fill their width; only the featured tile runs larger */
+.lobby .lt .wm-svg{width:100%;max-width:128px;max-height:76px}
+.lt.b-feat .wm-svg{max-width:168px;max-height:96px}
+.lt.b-sq,.lt.b-box,.lt.b-tall,.lt.b-post{padding-left:7px;padding-right:7px}
+
+/* a played puzzle goes grey (Puzzlit-style): flat slate tile, dimmed wordmark, gold stars badge kept */
+.lobby .lt.solved .lt-mark{opacity:.62}
+/* small squares make room under the stars badge */
+.lobby .lt.solved.b-sq{padding-top:30px;padding-bottom:6px}
+.lobby .lt.solved.b-sq .wm-svg{max-height:52px}
 
 /* subtle oversized game-glyph watermark in the corner */
 .lt-wm{position:absolute;right:-14px;bottom:-18px;width:96px;height:96px;color:#fff;opacity:.11;pointer-events:none;transform:rotate(10deg);
@@ -343,7 +351,7 @@
 .hero.hero-full{background:#6F45DC!important;box-shadow:none!important}
 .hero::before,.hero::after,.lt::before,.lt::after{display:none!important;content:none!important}
 .lt:active,.lt:hover,.lt.solved,.lt.solved:hover,.lt.solved:active{box-shadow:none!important;transform:none!important;filter:none!important}
-.lt.solved{box-shadow:inset 0 0 0 3px #fff!important}
+.lt.solved{box-shadow:none!important}
 .hero-ic,.hero-play,.hero-rand,.fpill,.fpill.on,.fpill:active,.hero-play:active,.hero-rand:active{box-shadow:none!important;text-shadow:none!important}
 .hero *,.lt *{text-shadow:none!important}
 .wm-svg,.lt .lgic,.daystars svg,.ltstars .gstar,.ltstars .gstar.on,.hero-full svg,.quizrow-ic svg{filter:none!important;box-shadow:none!important;animation:none!important}
