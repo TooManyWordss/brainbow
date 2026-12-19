@@ -21,10 +21,17 @@ IMPL.sure=function(el){
     {r:8,k:['big','est','pct','seq','days'],sec:12},
     {r:8,k:['big','est','pct','seq','days','mul'],sec:8}
   ]);
+  /* distinct options; numeric questions are topped up to 4 with near misses when the makers' distractors collide */
+  function options(a,w){
+    const opts=[...new Set([String(a)].concat(w.map(String)))];
+    if(typeof a==='number') for(const d of [1,-1,2,-2,10,-10,5]){ if(opts.length>=4) break; const x=a+d; if(x>=0&&!opts.includes(String(x))) opts.push(String(x)); }
+    return shuffle(opts.slice(0,4));
+  }
+  /* no question twice in one game (bounded re-roll) */
+  const seen=new Set();
   const rounds=Array.from({length:CFG.r},()=>{
-    const [q,a,w]=Q[pick(CFG.k)]();
-    const opts=[...new Set([String(a)].concat(w.map(String)))].slice(0,4);
-    return {q,a:String(a),opts:shuffle(opts)};
+    let q,a,w; for(let t=0;t<40;t++){ [q,a,w]=Q[pick(CFG.k)](); if(!seen.has(q)) break; } seen.add(q);
+    return {q,a:String(a),opts:options(a,w)};
   });
   let ri=0,picked=null,total=0,busy=false,tok=0,rightN=0;
   const per=100/CFG.r;
@@ -66,10 +73,11 @@ IMPL.sure=function(el){
   gHint(()=>{
     if(busy) return null;
     const Qn=rounds[ri];
+    if(Qn.hinted) return 'You’ve already ruled out what a hint can for this question';
     const wrong=Qn.opts.filter(o=>o!==Qn.a);
     if(wrong.length<2) return null;
     const out=wrong.slice(0,Math.max(1,wrong.length-1));
-    return ()=>{
+    return ()=>{ Qn.hinted=true;
       el.querySelectorAll('[data-o]').forEach(b=>{ if(out.includes(b.dataset.o)) b.disabled=true; });
       hintShow(el,'Ruled out '+out.length+' wrong answer'+(out.length>1?'s':''));
     };
