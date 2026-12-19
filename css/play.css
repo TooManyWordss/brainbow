@@ -371,3 +371,26 @@
 #gameovl{touch-action:manipulation;overscroll-behavior:contain}
 /* the toast is only a message: it must not swallow taps on the buttons it floats over (Next, the action bar) */
 #toast{pointer-events:none}
+
+/* results cleanup: no stars, no day's rainbow, no share. The one results panel is the screen, set large */
+.result.rbig{gap:16px}
+.result.rbig .rhero{margin-top:auto} /* with .ibtns' margin-top:auto the results sit centred in the free space */
+.result.rbig .rhead{font-size:38px}
+.result.rbig .rpanel{border-radius:24px}
+.result.rbig .rst{padding:20px 6px 18px;gap:4px}
+.result.rbig .rst span,.result.rbig .rst small{font-size:13px}
+.result.rbig .rst b{font-size:30px}
+.result.rbig .rst.pts b{font-size:40px}
+.result.rbig .rst b .coinic{width:20px;height:20px}
+.ovl .result.rbig .rgain{padding:16px 18px 18px}
+.ovl .result.rbig .rgain .lbl{font-size:15.5px}
+.ovl .result.rbig .rgain .bar{height:11px;border-radius:6px;margin:7px 0 12px}
+.result.rbig .rnote{font-size:15px}
+.result.rbig .rnote b{font-size:18px}
+@media (max-height:700px){
+  .result.rbig{gap:12px}
+  .result.rbig .rhero{margin-top:auto}
+  .result.rbig .rhead{font-size:32px}
+  .result.rbig .rst{padding:14px 4px 12px}
+  .result.rbig .rst b{font-size:25px}.result.rbig .rst.pts b{font-size:32px}
+}

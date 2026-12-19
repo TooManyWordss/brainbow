@@ -83,37 +83,23 @@ function openHintAsk(){
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
-/* results: stars, one stat bar with the intelligence gain, and the day's prism with this puzzle lighting up */
+/* results: the headline, then one large panel (points · time · gold and the intelligence / Mind score gains), Continue and Play again */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
-  const g=curGame, st=R.score>=90?3:R.score>=60?2:1, done=dayDone(playDate);
-  const idx=GAMES.indexOf(g), next=GAMES.slice(idx+1).concat(GAMES.slice(0,idx)).find(x=>done[x.id]==null);
-  const N=GAMES.length, nLit=GAMES.filter(x=>done[x.id]!=null).length, today=isToday();
-  /* finishGame sets justLit on the first solve of this puzzle that day: then its segment ignites here */
-  const fresh=typeof justLit!=='undefined'&&!!justLit&&justLit.id===g.id&&justLit.date===playDate;
+  const g=curGame, st=R.score>=90?3:R.score>=60?2:1;
   const isFirst=R.isFirstSolve!==false;
-  const specCount=typeof dailySpectrumCount==='function'?dailySpectrumCount(playDate):0;
   const head=st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
   const ptsSub=isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
     :(R.pointsDelta>0?'+'+R.pointsDelta+' rank pts':'Practice replay');
   const goldSub=R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
-  const segs=SPECTRUM.flatMap(k=>GAMES.filter(x=>x.intel===k).map((x,j)=>{
-    const c=[j?'':'gs',done[x.id]!=null?'on':'',x===g?'me'+(fresh?' lit':''):''].filter(Boolean).join(' ');
-    return '<i'+(c?' class="'+c+'"':'')+' style="--gc:'+x.c+'"></i>'; })).join('');
-  const cap=nLit===N?'<b>Full rainbow complete!</b> All '+N+' puzzles solved '+(today?'today':'that day')+'.'
-    :R.justCompletedSpectrum?'<b>Daily Spectrum complete!</b> All '+PLAYABLE.length+' intelligences trained'+(today?' today':'')+'! '+nLit+' of '+N+' solved.'
-    :fresh?'<b>'+esc(g.name)+'</b> earned '+st+' gold '+(st===1?'star':'stars')+' · '+specCount+'/'+PLAYABLE.length+' intelligences trained'
-    :R.pointsDelta>0?'<b>'+esc(g.name)+'</b> raised your daily best by +'+R.pointsDelta+' rank pts.'
-    :'Practice replay. Beat your daily best to raise your rank.';
   const body=$('#gbody'); resetBody(body); gHint(null);
-  body.innerHTML='<div class="result">'+
+  body.innerHTML='<div class="result rbig">'+
     '<div class="itop rtop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
       logoHTML(g,'sm')+
       '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
     '<div class="rhero">'+
-      '<div class="stars" role="img" aria-label="'+st+' of 3 stars">'+[0,1,2].map(i=>'<span class="'+(i<st?'on':'')+'" style="--sd:'+(0.28+i*0.16)+'s;animation-delay:'+(0.28+i*0.16)+'s">'+ICO.star+(i<st?'<i class="sp sp1" aria-hidden="true"></i><i class="sp sp2" aria-hidden="true"></i>':'')+'</span>').join('')+'</div>'+
       '<h2 class="rhead">'+head+'</h2>'+
       (R.sub?'<div class="rsub">'+esc(R.sub)+'</div>':'')+'</div>'+
     '<div class="rpanel">'+
@@ -127,19 +113,10 @@ function drawResult(R){
             '<div class="bar"><i style="width:'+G.before+'%" data-to="'+G.after+'"></i>'+(G.after>G.before?'<span class="was" style="width:'+G.before+'%"></span>':'')+'</div>'; }).join('')+
         '<div class="rnote">Mind score <b class="num">'+S.iq+'</b>'+(R.usedStreakFreeze?'<div style="margin-top:4px;font-weight:700;color:#fff">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+'</div></div>'+
     '</div>'+
-    '<div class="rprism'+(nLit===N?' full':'')+'">'+
-      '<div class="rph"><b>'+(today?'Today’s rainbow':'That day’s rainbow')+'</b><span><b class="num">'+nLit+'</b> of '+N+' solved</span></div>'+
-      '<div class="rpbar" role="img" aria-label="'+nLit+' of '+N+' puzzles lit'+(today?' today':'')+'">'+segs+'</div>'+
-      '<p class="rpcap"><span class="rpg" style="--gc:'+g.c+'" aria-hidden="true">'+glyphSVG(g.id)+'</span><span>'+cap+'</span></p>'+
-    '</div>'+
     '<div class="ibtns">'+
-      (next?'<button class="btn primary block ibig" data-act="open" data-g="'+next.id+'" aria-label="Next puzzle: '+esc(next.name)+'">'+
-              '<span class="nxg" style="--gc:'+next.c+'" aria-hidden="true">'+glyphSVG(next.id)+'</span><span class="nxn">Next: '+esc(next.name)+'</span>'+ICO.arrow+'</button>'
-           :'<button class="btn primary block ibig" data-act="closegame">All solved. Back to puzzles</button>')+
-      '<div class="rsubacts">'+
-        '<button class="btn block iline" data-act="shareresult">Share result</button>'+
-        '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+
-      '</div></div>'+
+      '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
+      '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+
+    '</div>'+
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
@@ -148,10 +125,7 @@ function drawResult(R){
   if(reducedMotion()){
     sfx('win');
   } else {
-    gLater(()=>sfx('star1'),280);
-    if(st>=2) gLater(()=>sfx('star2'),440);
-    if(st>=3) gLater(()=>sfx('star3'),600);
-    gLater(()=>sfx('win'),st*160+260);
+    gLater(()=>sfx('win'),260);
     if(R.reward>0) gLater(()=>sfx('coin'),780);
   }
 }
