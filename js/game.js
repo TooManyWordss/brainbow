@@ -229,7 +229,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden) gResume(); });
 /* Opening a puzzle shows its intro screen first (How to play / Play puzzle); "Play puzzle" starts the clock. */
 function openGame(id){
-  if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
+  if(id==='?'){ const b=dayBoard(playDate); id=b[Math.floor(Math.random()*b.length)].id; }
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime(); curDiff=dayDiff(playDate,id);

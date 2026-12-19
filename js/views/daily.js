@@ -32,9 +32,9 @@ let calOpen=false;
 onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
   starinfo:()=>{
-    const done=dayDone(playDate), st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
+    const done=dayDone(playDate), board=dayBoard(playDate), st=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
     sfx('star1');
-    toast(st+' of '+(GAMES.length*3)+' gold stars earned');
+    toast(st+' of '+(board.length*3)+' gold stars earned');
   }
 });
 
@@ -134,8 +134,32 @@ function gameTile(g, size, done, idx){
 /* ---------- the Today board is a rainbow: one curved band per game, nested like the arcs of a real rainbow ----------
    Two games per colour (its two shades), red outside to violet inside; past 14 games the colours start again at red. Every band is the same shape and size and the stack simply
    scrolls when it is taller than the screen; on phones the bands run edge to edge. A played puzzle's band goes slate grey. */
-/* the rainbow board shows 14 games: seven colours, two games each */
+/* the rainbow board shows 14 games a day: seven colours, two games each */
 const BOARD_MAX=14;
+/* Which games are on the board rotates daily, the same for everyone on a date. Every kind of smart that has a puzzle gets at
+   least one (the daily bonus needs them all); the other places go to the kinds with the most games waiting. */
+const BOARD_SEATS=(()=>{
+  const kinds=PLAYABLE.map(k=>({ids:GAMES.filter(g=>g.intel===k).map(g=>g.id),q:1}));
+  for(let left=Math.min(BOARD_MAX,GAMES.length)-kinds.length;left>0;left--)
+    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>a.q/a.ids.length-b.q/b.ids.length)[0].q++;
+  return kinds;
+})();
+function boardShuffle(a,seed){ a=a.slice(); let s=seed|0; for(let i=a.length-1;i>0;i--){ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; const j=((t^t>>>14)>>>0)%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+/* the games on a date's board, in LOBBY order (a deleted game is skipped, a new one joins at the end) */
+function dayBoard(date){
+  const day=Math.round(Date.parse(date+'T00:00:00Z')/864e5), done=dayDone(date), on=new Set();
+  BOARD_SEATS.forEach(({ids,q},k)=>{
+    /* deal q games a day from a shuffled deck; the round ends when every game has come up equally often, then reshuffle */
+    const n=ids.length; let g=n, r=q; while(r) [g,r]=[r,g%r];
+    const len=n/g, round=Math.floor(day/len), deck=boardShuffle(ids,round*31+k*7919), at=(day-round*len)*q;
+    const today=Array.from({length:q},(_,i)=>deck[(at+i)%n]);
+    /* a game already played that day keeps its place, so past days still show what was solved */
+    const extra=ids.filter(id=>done[id]!=null&&!today.includes(id));
+    for(let i=today.length-1;i>=0&&extra.length;i--) if(done[today[i]]==null) today[i]=extra.pop();
+    today.concat(extra).forEach(id=>on.add(id));
+  });
+  return LOBBY.concat(GAMES.map(g=>g.id).filter(id=>!LOBBY.includes(id))).filter(id=>on.has(id)).map(id=>GAMES.find(g=>g.id===id));
+}
 const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8637','#13652A',
   '#1A73D8','#1257A8','#4A4FD6','#3238A6','#7A42D8','#5A2DA8'];
 /* band geometry in a 360-wide box: the top edge peaks at y=0 and meets the sides at y=RB_S; each band is RB_T thick */
@@ -160,9 +184,7 @@ function vDaily(){
   freshToday();
   const today=todayStr();
   const done=dayDone(playDate);
-  /* the day's board: BOARD_MAX games in LOBBY order (a deleted game is skipped, a new one joins at the end) */
-  const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
-  const board=order.slice(0,BOARD_MAX).map(id=>GAMES.find(x=>x.id===id));
+  const board=dayBoard(playDate);
   const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);

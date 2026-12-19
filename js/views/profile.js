@@ -272,9 +272,9 @@ function wireProfile(){
 
 /* today's gold stars and solved puzzles, moved here from the Today screen */
 function todayStatsHTML(){
-  const done=dayDone(todayStr()), n=GAMES.filter(g=>done[g.id]!=null).length, st=GAMES.reduce((a,g)=>a+starsFor(done[g.id]),0);
+  const done=dayDone(todayStr()), board=dayBoard(todayStr()), n=board.filter(g=>done[g.id]!=null).length, st=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
   return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:repeat(2,1fr)">'+
-    '<button class="stat" data-act="starinfo" style="--sc:var(--star);background:none;border:0;color:inherit;font:inherit;cursor:pointer" aria-label="'+st+' of '+(GAMES.length*3)+' gold stars earned today"><b class="num">'+st+'<small class="muted" style="font-size:.6em"> /'+(GAMES.length*3)+'</small></b><span>Stars today</span></button>'+
-    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+GAMES.length+'</small></b><span>Solved today</span></div>'+
+    '<button class="stat" data-act="starinfo" style="--sc:var(--star);background:none;border:0;color:inherit;font:inherit;cursor:pointer" aria-label="'+st+' of '+(board.length*3)+' gold stars earned today"><b class="num">'+st+'<small class="muted" style="font-size:.6em"> /'+(board.length*3)+'</small></b><span>Stars today</span></button>'+
+    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+board.length+'</small></b><span>Solved today</span></div>'+
   '</div></div>';
 }
