@@ -57,7 +57,7 @@ const HOWTO={
   tumble:{goal:'Fuse the numbers with + − × ÷ until you make the target.',
     Instructions:['Drag one number onto another, then pick how to fuse them.','The result replaces both tiles. Keep going until a tile matches the target.','Division only works when it comes out whole.'],
     Hints:['A hint shows the next fusion on a shortest route to the target.'],
-    Points:['Up to 34 per round when you hit the target in par fusions.','8 fewer for each fusion over par, never below 10.'],
+    Points:['Up to 34 per round when you hit the target in par fusions.','8 fewer for each fusion over par, never below 10.','Every fusion counts, even ones you undo or restart, and each hint counts as one fusion.'],
     Tips:['Work backwards: what two numbers make the target?','Undo is free: try an idea and step back.']},
   forge:{goal:'Fit every piece onto the dashed shape so it is covered exactly.',
     Instructions:['Drag a piece onto the board. Tap a piece (or Rotate) to turn it first.','Drag a placed piece to move it, or drag it off the board to lift it.','The level is done when every dashed cell is covered.'],

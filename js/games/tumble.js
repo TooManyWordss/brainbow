@@ -35,7 +35,10 @@ IMPL.tumble=function(el){
   }
   const rounds=[makeRound(),makeRound(),makeRound()];
   let ri=0,tiles,selA=-1,selB=-1,op=null,fusions,total=0,hist,eqs,fresh=-1,busy=false,hit=false;
-  function start(){ tiles=rounds[ri].n.map(v=>({v,used:false})); selA=-1; selB=-1; op=null; fusions=0; hist=[]; eqs=[]; busy=false; hit=false; draw(); }
+  /* spent counts every fusion made this round, including ones later undone or wiped by Restart, plus one per hint:
+     that is what the par score is judged on, so Undo/Restart/hints can't buy a perfect round */
+  let spent=0;
+  function start(newRound){ if(newRound) spent=0; tiles=rounds[ri].n.map(v=>({v,used:false})); selA=-1; selB=-1; op=null; fusions=0; hist=[]; eqs=[]; busy=false; hit=false; draw(); }
   function alive(){ return tiles.filter(t=>!t.used); }
   function draw(msg,kind){
     const R=rounds[ri];
@@ -49,10 +52,10 @@ IMPL.tumble=function(el){
     fresh=-1;
   }
   function finishRound(){
-    const R=rounds[ri], pts=Math.max(10,34-8*Math.max(0,fusions-R.par));
+    const R=rounds[ri], over=Math.max(0,spent-R.par), pts=Math.max(10,34-8*over);
     hit=true; busy=true; draw('Target hit!','ok');
-    gLater(()=>stageClear(fusions<=R.par?'Right on par!':'Target hit','+'+pts+' pts',()=>{
-      total+=pts; ri++; if(ri<rounds.length) start(); else showResult(Math.min(100,total)); }),450);
+    gLater(()=>stageClear(over===0?'Right on par!':'Target hit','+'+pts+' pts',()=>{
+      total+=pts; ri++; if(ri<rounds.length) start(true); else showResult(Math.min(100,total)); }),450);
   }
   function fuse(i,j,o){
     const a=tiles[i].v, c=tiles[j].v, r=calc(a,o,c);
@@ -61,7 +64,7 @@ IMPL.tumble=function(el){
     hist.push({tiles:tiles.map(t=>({v:t.v,used:t.used})),f:fusions});
     eqs.push(a+' '+o+' '+c+' = '+r);
     tiles[i].used=true; tiles[j].used=true; tiles.push({v:r,used:false});
-    fresh=tiles.length-1; fusions++;
+    fresh=tiles.length-1; fusions++; spent++;
     if(r===rounds[ri].t){ finishRound(); return; }
     if(alive().length<2){ sfx('bad'); draw('Out of tiles — undo or restart','bad'); return; }
     sfx('tap'); draw();
@@ -101,9 +104,9 @@ IMPL.tumble=function(el){
     const s=solve(); if(!s) return 'The target can’t be reached from here — try Undo or Restart';
     if(!s.length) return null;
     const f=s[0];
-    return ()=>{ selA=-1; selB=-1; op=null; draw();
+    return ()=>{ spent++; selA=-1; selB=-1; op=null; draw();
       hintShow(el,'Try '+f.a.v+' '+f.o+' '+f.b.v+' = '+f.r+(s.length>1?' · '+(s.length-1)+' more after that':''),
         '.ntile[data-i="'+f.a.i+'"],.ntile[data-i="'+f.b.i+'"],[data-o="'+f.o+'"]'); };
   });
-  start();
+  start(true);
 };
