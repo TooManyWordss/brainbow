@@ -25,7 +25,9 @@ const LOBBY=[
   ['sure','t2'],['breath','t2'],
   ['holdback','w'],
   ['pitch','t2'],['echo','t3'],['rotate','t3'],['odd','t2'],
-  ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2']
+  ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2'],
+  ['globe','w'],
+  ['chain','t2'],['pipes','t3'],['stack','t3'],['spill','t2']
 ];
 
 let calMonth=null;

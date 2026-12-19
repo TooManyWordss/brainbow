@@ -39,7 +39,14 @@ const DEMOS={
   rotate:()=>'<div class="dm col"><span class="dtarget">⬛⬛<br>⬛</span><div class="row"><span class="dc">⬛<br>⬛⬛<i class="ring w" style="--d:.9s"></i></span><span class="dc">⬛⬛<br>&nbsp;&nbsp;⬛<i class="dim w" style="--d:1.5s"></i></span></div></div>',
   odd:()=>'<div class="dm col"><div class="row">'+[['🐕',0],['🐄',0],['🦈',1],['🐘',0]].map(([e,ok])=>'<span class="dc">'+e+(ok?'<i class="ring w" style="--d:.9s"></i>':'')+'</span>').join('')+'</div><span class="dok w" style="--d:1.5s">A shark is a fish</span></div>',
   sort:()=>'<div class="dm col"><div class="row"><span class="dchip">🌊 Water</span><span class="dchip">🌳 Land</span></div><div class="row">'+[['🐟',.4],['🦊',.9],['🦀',1.4]].map(([e,d])=>'<span class="dc w" style="--d:'+d+'s">'+e+'</span>').join('')+'</div></div>',
-  catch:()=>'<div class="dgrid" style="grid-template-columns:repeat(3,30px)">'+['','⭐','','💣','','🎈','','','🍎'].map((e,i)=>'<span class="dg">'+(e?'<i class="w" style="--d:'+(i*.2)+'s;background:none">'+e+'</i>':'')+'</span>').join('')+'</div>'
+  catch:()=>'<div class="dgrid" style="grid-template-columns:repeat(3,30px)">'+['','⭐','','💣','','🎈','','','🍎'].map((e,i)=>'<span class="dg">'+(e?'<i class="w" style="--d:'+(i*.2)+'s;background:none">'+e+'</i>':'')+'</span>').join('')+'</div>',
+  chain:()=>'<div class="dm col">'+['FIRE','ALARM','CLOCK'].map((w,i)=>'<div class="row'+(i?' w':'')+'" style="--d:'+(i*.8)+'s">'+w.split('').map(c=>dt(c,'s'+(i?' on':''))).join('')+'</div>').join('')+'<span class="dchip w" style="--d:2.2s">fire alarm · alarm clock</span></div>',
+  pipes:()=>{ const P=['┏','━','┓','┃','◉','┃','┗','━','┛'];
+    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(3,28px)">'+P.map((c,i)=>'<span class="dg num">'+(i===2?'<span class="w" style="--d:.8s">'+c+'</span>':c)+'</span>').join('')+'</div><span class="dok w" style="--d:1.5s">✓ All pipes flowing</span></div>'; },
+  globe:()=>'<div class="dm col"><span class="dscene">Where is Lima?</span><span class="dc">🌎<i class="ring w" style="--d:.8s"></i></span><span class="dok w" style="--d:1.5s">90 km away · +20</span></div>',
+  stack:()=>'<div class="dm col"><div class="row">'+dt('12','s')+'</div><div class="row">'+dt('5','s')+dt('7','s on w',.9)+'</div><div class="row">'+dt('2','s')+dt('3','s')+dt('4','s')+'</div><span class="dchip w" style="--d:1.6s">3 + 4 = 7</span></div>',
+  spill:()=>{ const C=['#E5484D','#2F7CF6','#2FA84F'], g=[0,0,1,2,0,1,1,2,2,1,0,0,1,2,2,0];
+    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,22px)">'+g.map((c,i)=>'<span class="dg" style="background:'+C[c]+'">'+([0,1,4].includes(i)?'<i class="w" style="--d:.9s;background:'+C[1]+'"></i>':'')+'</span>').join('')+'</div><span class="dchip w" style="--d:1.4s">Pick blue → the spill grows</span></div>'; }
 };
 /* goal: one line on the title screen. Sections open as little accordions. */
 const HOWTO={
@@ -152,7 +159,32 @@ const HOWTO={
     Instructions:['Tap Start. Targets pop up around the field for a short time.','Tap each one before it fades.','From medium days up, 💣 bombs appear too. Don’t tap them.'],
     Hints:['A hint gives you a tip. It’s free.'],
     Points:['Your score is the share of targets you caught. Each bomb you tap costs 10.'],
-    Tips:['Keep your eyes on the middle of the field so you notice every side.']}
+    Tips:['Keep your eyes on the middle of the field so you notice every side.']},
+  chain:{goal:'Each word joins the one before it to make a compound word or pair: FIRE → ALARM → CLOCK.',
+    Instructions:['Look at the last word on the train.','The next word starts with the letter shown. Type the rest on the keyboard.','It must go with the word before it (fire + alarm) and also with the word after it.'],
+    Hints:['A hint shows one more letter of the next word.'],
+    Points:['Each word is worth an equal share of 100. Wrong tries and hints cost a little.'],
+    Tips:['Say the last word out loud with different endings: fire…place, fire…work, fire…alarm.','Count the boxes: the length rules out a lot.']},
+  pipes:{goal:'Turn the pipe tiles so every pipe joins up with the pump in the middle.',
+    Instructions:['Tap a tile to turn it a quarter turn.','Tiles that are joined to the pump light up.','You win when every tile is lit and no pipe end points at nothing.'],
+    Hints:['A hint turns one wrong tile the right way. It doesn’t add to your moves.'],
+    Points:['Match the Best number of moves for full points. Each extra move costs a little.'],
+    Tips:['Start at the edges: a pipe on the border can’t point off the board.','Corners can only be an end or a bend.']},
+  globe:{goal:'Spin the globe and drop your pin on the city.',
+    Instructions:['Drag the globe to spin it.','Tap where you think the city is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
+    Hints:['A hint names the continent and turns the globe to face it.'],
+    Points:['Each city is worth an equal share of 100. The closer your pin, the more you get; very close is full points.'],
+    Tips:['Think about coasts, rivers and neighbours you know.','On harder days the country isn’t named.']},
+  stack:{goal:'Every block is the two blocks under it added together. Fill in the blanks.',
+    Instructions:['Tap a blank block, then type its number on the pad.','A block = the block below-left + the block below-right.','You can also work down: if you know a block and one block under it, take away to get the other.'],
+    Hints:['A hint fills in one block you can work out right now.'],
+    Points:['Each pyramid is worth an equal share of 100. Wrong numbers and hints cost a little.'],
+    Tips:['Look for three blocks in a little triangle where two are known.','The → key jumps to the next blank.']},
+  spill:{goal:'Turn the whole board one colour within the move limit.',
+    Instructions:['The spill starts in the top-left corner.','Tap a colour: the spill changes to it and soaks up every touching square of that colour.','Cover the board before you run out of moves.'],
+    Hints:['A hint suggests a good next colour.'],
+    Points:['Reach the target number of moves for 100. Extra moves cost points; running out scores by how much you covered.'],
+    Tips:['Pick the colour that touches the most of your spill’s edge.','Head for the far corner early; the middle fills on its own.']}
 };
 const SECTS=['Instructions','Hints','Points','Tips'];
 function openHowTo(){
