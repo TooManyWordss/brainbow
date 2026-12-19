@@ -22,14 +22,14 @@ const WORDMARKS = {
   /* LINK LOGIC: interlocking chain rings fusing LINK with dashed tray pill LOGIC */
   link:
     '<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">' +
-      '<rect x="26" y="16" width="54" height="24" rx="12"/>' +
-      '<rect x="64" y="16" width="54" height="24" rx="12" opacity=".78"/>' +
+      '<rect x="26" y="8" width="54" height="24" rx="12"/>' +
+      '<rect x="64" y="8" width="54" height="24" rx="12" opacity=".78"/>' +
     '</g>' +
-    '<circle cx="152" cy="28" r="5" fill="#fff"/>' +
-    '<circle cx="171" cy="28" r="5" fill="#fff" opacity=".7"/>' +
-    '<circle cx="190" cy="28" r="5" fill="#fff" opacity=".45"/>' +
+    '<circle cx="152" cy="20" r="5" fill="#fff"/>' +
+    '<circle cx="171" cy="20" r="5" fill="#fff" opacity=".7"/>' +
+    '<circle cx="190" cy="20" r="5" fill="#fff" opacity=".45"/>' +
     '<text x="110" y="72" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1.5">LINK</text>' +
-    '<rect x="44" y="81" width="132" height="31" rx="11" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="6 4.5"/>' +
+    '<rect x="44" y="81" width="132" height="31" rx="11" fill="none" stroke="#fff" stroke-width="2.6"/>' +
     '<text x="110" y="104" text-anchor="middle" fill="#fff" class="wmt" font-size="21" letter-spacing="3.5">LOGIC</text>',
 
   /* TARGET TUMBLE: bullseye fused as the O/target mark + bouncy tilted TUMBLE blocks */
@@ -51,7 +51,7 @@ const WORDMARKS = {
 
   /* SHAPE FORGE: dashed target grid cells + solid tetromino L-block interlocking with FORGE */
   forge:
-    '<g stroke="#fff" stroke-width="2.4" stroke-dasharray="4 3" fill="rgba(255,255,255,.12)">' +
+    '<g stroke="#fff" stroke-width="2.4" fill="rgba(255,255,255,.12)">' +
       '<rect x="18" y="16" width="22" height="22" rx="5"/>' +
       '<rect x="44" y="16" width="22" height="22" rx="5"/>' +
       '<rect x="18" y="42" width="22" height="22" rx="5"/>' +
@@ -62,7 +62,7 @@ const WORDMARKS = {
       '<rect x="179" y="72" width="20" height="20" rx="4.5"/>' +
       '<rect x="179" y="95" width="20" height="20" rx="4.5"/>' +
     '</g>' +
-    '<text x="86" y="104" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="36" letter-spacing="1.5">FORGE</text>',
+    '<text x="86" y="104" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="36" letter-spacing="1.5">FORGE</text>',
 
   /* PATH & PARADOX: Puzzlit "connect it" inspired continuous rounded path looping from dot to dot */
   path:
@@ -74,12 +74,10 @@ const WORDMARKS = {
 
   /* NUMBER LOCKS: padlock shackle rising from chunky combination-dial LOCKS box */
   locks:
-    '<path d="M84 52V32a26 26 0 0 1 52 0v20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' +
-    '<text x="110" y="34" text-anchor="middle" fill="#fff" class="wmt" font-size="16" letter-spacing="2.8" opacity=".92">NUMBER</text>' +
-    '<rect x="26" y="50" width="168" height="58" rx="15" fill="#fff"/>' +
-    '<text x="110" y="91" text-anchor="middle" fill="var(--c)" class="wmt" font-size="36" letter-spacing="2.5">LOCKS</text>' +
-    '<line x1="60" y1="54" x2="60" y2="104" stroke="var(--c)" stroke-width="1.6" opacity=".2"/>' +
-    '<line x1="160" y1="54" x2="160" y2="104" stroke="var(--c)" stroke-width="1.6" opacity=".2"/>',
+    '<path d="M84 48V32a26 26 0 0 1 52 0v16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' +
+    '<rect x="26" y="44" width="168" height="68" rx="15" fill="#fff"/>' +
+    '<text x="110" y="68" text-anchor="middle" fill="var(--c)" class="wmt" font-size="15" letter-spacing="3" opacity=".8">NUMBER</text>' +
+    '<text x="110" y="101" text-anchor="middle" fill="var(--c)" class="wmt" font-size="33" letter-spacing="2.5">LOCKS</text>',
 
   /* ECHO BEAT: ECHO radiating soundwave arcs + 4 rhythm pads forming BEAT */
   echo:
@@ -120,7 +118,7 @@ const WORDMARKS = {
       '<circle cx="182" cy="32" r="13" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="37" fill="#fff">3</text>' +
     '</g>' +
     '<text x="64" y="96" text-anchor="middle" fill="#fff" class="wmt" font-size="38">TAP</text>' +
-    '<text x="155" y="96" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="34" letter-spacing=".5">TRAIL</text>',
+    '<text x="155" y="96" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="34" letter-spacing=".5">TRAIL</text>',
 
   /* LETTER SWAP: Puzzlit "SCRAMBLE IT" inspired tilted ribbon + swapping double-arrow tiles */
   anagram:
@@ -154,7 +152,7 @@ const WORDMARKS = {
       '<rect x="50" y="60" width="24" height="48" rx="6" opacity=".68"/>' +
       '<rect x="80" y="42" width="24" height="66" rx="6" opacity=".9"/>' +
     '</g>' +
-    '<rect x="166" y="16" width="34" height="34" rx="9" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 3.5"/>' +
+    '<rect x="166" y="16" width="34" height="34" rx="9" fill="none" stroke="#fff" stroke-width="3"/>' +
     '<text x="183" y="42" text-anchor="middle" fill="#fff" class="wmt" font-size="25">?</text>' +
     '<text x="90" y="37" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="1.5">NUMBER</text>' +
     '<text x="156" y="99" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1.5">RUN</text>',
@@ -188,7 +186,7 @@ const WORDMARKS = {
   holdback:
     '<polygon points="62,12 158,12 184,34 184,54 158,68 62,68 36,54 36,34" fill="#fff"/>' +
     '<text x="110" y="51" text-anchor="middle" fill="var(--c)" class="wmt" font-size="34" letter-spacing="2">HOLD</text>' +
-    '<text x="110" y="106" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="34" letter-spacing="4">BACK</text>',
+    '<text x="110" y="106" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="34" letter-spacing="4">BACK</text>',
 
   /* PITCH CLIMB: musical staff + climbing beamed notes ascending along CLIMB */
   pitch:
@@ -243,7 +241,7 @@ const WORDMARKS = {
     '<rect x="122" y="54" width="72" height="26" rx="8" fill="#fff"/>' +
     '<text x="158" y="74" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19" letter-spacing="1.5">ONE</text>' +
     '<g transform="rotate(7 158 98)">' +
-      '<text x="158" y="104" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.4" class="wmt" font-size="26" letter-spacing="2">OUT</text>' +
+      '<text x="158" y="104" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="26" letter-spacing="2">OUT</text>' +
     '</g>',
 
   /* SORT IT: SORT funneling via twin arrows into two open tray bins framing IT */
@@ -309,7 +307,7 @@ const WORDMARKS = {
     '<rect x="46.5" y="71.5" width="23" height="23" rx="6" fill="none" stroke="#fff" stroke-width="3"/><text x="58" y="89.12" text-anchor="middle" fill="#fff" class="wmt" font-size="17">3</text>' +
     '<rect x="73" y="70" width="26" height="26" rx="6" fill="#fff"/><text x="86" y="89.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">2</text>' +
     '<text x="156" y="58" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">SUM</text>' +
-    '<text x="156" y="96" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="31" letter-spacing="1">STACK</text>',
+    '<text x="156" y="96" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="31" letter-spacing="1">STACK</text>',
 
   /* COLOR SPILL: COLOR as board cells the paint has flooded (filled) or not yet reached (outlined), dripping into SPILL */
   spill:

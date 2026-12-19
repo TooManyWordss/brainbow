@@ -22,6 +22,8 @@ const LOBBY=['ripple','link','anagram','forge','pairs','tumble','sequence','path
   'pipes','globe','chain','stack','spill'];
 /* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
    sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | pill | wide + box | pill | post + wide + sq + sq | pill */
+/* a played puzzle's tile turns this slate grey (its wordmark cutouts follow, since they paint with --c) */
+const SOLVED_GREY='#3A3650';
 const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','pill','wide','box','pill','post','wide','sq','sq','pill'].map(k=>'b-'+k);
 
 let calMonth=null;
@@ -123,7 +125,7 @@ function gameTile(g, size, done, idx){
   const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
   /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
   const sd=((idx||0)*0.28).toFixed(2)+'s';
-  return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+g.c+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
+  return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+(solved?SOLVED_GREY:g.c)+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
     (solved?tileStarsHTML(st,sc):'')+
     '<span class="lt-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
   '</button>';
