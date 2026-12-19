@@ -161,7 +161,7 @@
 .band-sub{font-size:13.5px;font-weight:550;color:var(--mut)}
 
 /* --- the colourful Brainbow puzzle mosaic with Puzzlit-inspired bespoke wordmarks --- */
-.lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:74px;grid-auto-flow:dense;gap:13px;padding-bottom:8px}
+.lobby{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:40px;grid-auto-flow:dense;gap:12px;padding-bottom:8px}
 .lt{--mx:50%;--my:30%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;overflow:hidden;
   padding:14px 12px;text-align:center;border-radius:22px;
   background:radial-gradient(circle at 18% 0%,rgba(255,255,255,.22),transparent 58%),var(--c);
@@ -192,18 +192,37 @@
   .lt:hover .lt-mark{transform:scale(1.05)}
 }
 
-/* asymmetric bento mosaic sizes */
-.lt.w{grid-column:span 2;grid-row:span 2;padding:14px 20px}
-.lt.t2{grid-row:span 2;padding:12px 10px}
-.lt.t3{grid-row:span 3;padding:16px 10px}
+/* geometric bento: one 24px corner radius everywhere, shapes made only by spans (3 columns x 40px rows, 12px gaps)
+   b-sq 1x2 · b-box 1x3 · tall 1x4 · post 1x5 · wide 2x3 · cut 2x4 with a clipped corner · pill 3x2 · feat 2x6 */
+.lt{border-radius:24px}
+.lt.b-sq{grid-row:span 2;padding:10px 8px}
+.lt.b-box{grid-row:span 3;padding:12px 8px}
+.lt.b-tall{grid-row:span 4;padding:14px 8px}
+.lt.b-post{grid-row:span 5;padding:16px 8px}
+.lt.b-wide{grid-column:span 2;grid-row:span 3;padding:14px 18px}
+.lt.b-feat{grid-column:span 2;grid-row:span 6;padding:18px}
+.lt.b-cut{grid-column:span 2;grid-row:span 4;padding:16px 22px;clip-path:polygon(0 0,100% 0,100% 70%,76% 100%,0 100%)}
+.lt.b-pill{grid-column:1 / -1;grid-row:span 2;border-radius:999px;padding:10px 48px}
+.lt.b-cut .ltok{top:10px;right:10px}
+.lt.b-pill .ltok{top:50%;right:14px;transform:translateY(-50%)}
+
+/* the up-next puzzle as the big featured tile of the bento */
+.lobby .lt-hero{grid-column:span 2;grid-row:span 6;margin:0;padding:16px;border-radius:24px;display:flex;flex-direction:column;justify-content:space-between}
+.lt-hero .hero-kicker{margin:0}
+.lt-hero .hero-mark{flex:1;min-height:0;padding:0}
+.lt-hero .hero-mark .wm-svg{width:100%;max-width:200px;max-height:130px}
+.lt-hero .hero-acts{margin-top:0;gap:8px}
+.lt-hero .hero-play{flex:0 1 auto;min-height:44px;padding:0 18px;border-radius:999px;gap:8px;font-size:16px}
+.lt-hero .hero-play svg{width:13px;height:13px;order:2}
+.lt-hero .hero-rand{width:44px;min-height:44px;padding:0;border-radius:999px;display:grid;place-items:center}
 
 /* Puzzlit-inspired fused typographic wordmark-icons */
 .lt-mark{position:relative;z-index:3;display:grid;place-items:center;width:100%;height:100%;transition:transform var(--d-2) var(--ease)}
 .wm-svg{display:block;width:100%;max-width:172px;height:auto;max-height:100%;overflow:visible;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
 .wm-svg .wmt{font-family:var(--f-display);font-weight:800;font-variation-settings:'opsz' 72}
-.lt.w .wm-svg{max-width:236px;max-height:124px}
-.lt.t3 .wm-svg{max-width:180px}
-.lt.t2 .wm-svg{max-width:166px}
+.lt.b-wide .wm-svg,.lt.b-cut .wm-svg,.lt.b-feat .wm-svg{max-width:210px;max-height:118px}
+.lt.b-pill .wm-svg{max-width:190px;max-height:68px}
+.lt.b-sq .wm-svg,.lt.b-box .wm-svg,.lt.b-tall .wm-svg,.lt.b-post .wm-svg{max-width:120px}
 
 /* subtle oversized game-glyph watermark in the corner */
 .lt-wm{position:absolute;right:-14px;bottom:-18px;width:96px;height:96px;color:#fff;opacity:.11;pointer-events:none;transform:rotate(10deg);
@@ -289,13 +308,7 @@
   .hero-acts{margin-top:0;flex-direction:row}
   .hero.hero-full{display:block}
   .hero.hero-full .hero-acts{justify-content:center;max-width:300px;margin:18px auto 0}
-  .lobby{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:84px;gap:14px}
-  .lobby:not(.lobby-filt) .lt.t3{grid-row:span 2;padding:14px 10px}
-  .lobby:not(.lobby-filt) .lt:nth-last-child(-n+2){grid-column:span 2}
-  .lobby:not(.lobby-filt) .lt:nth-last-child(-n+2) .wm-svg{max-width:228px;max-height:124px}
-  .lobby.lobby-filt{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:88px}
-  .lobby.lobby-filt.lobby-filt-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lobby.lobby-filt .lt.w{grid-column:span 1;grid-row:span 2}
+  .lobby{grid-auto-rows:44px;gap:14px}
   .fbar{margin:0 0 var(--s4);padding:2px 0 6px;flex-wrap:wrap}
 }
 
@@ -309,7 +322,8 @@
   .hero-acts{gap:6px}
   .hero-play{padding:10px 10px;font-size:14.5px;gap:6px}
   .hero-rand{padding:9px 10px;font-size:13px;gap:5px}
-  .lobby{gap:10px;grid-auto-rows:68px}
+  .lobby{gap:10px;grid-auto-rows:36px}
+  .lt.b-pill{padding:8px 40px}
   .lt.t2 .logo.sm{--lg:15.5px}
   .ltok{top:6px;right:6px;padding:2px 6px 2px 5px}
   .ltstars .gstar svg{width:11px;height:11px}
@@ -323,3 +337,14 @@
   .lt:active,.hday:not(:disabled):active,.fpill:active,.daystars:active{transform:none}
   @media (hover:hover){.lt:hover,.lt:hover .lgic,.hero:hover .hero-ic,.quizrow:hover .quizrow-ar{transform:none}}
 }
+
+/* --- flat & basic: solid colours only, no gradients, no shine, no glow --- */
+.hero,.lt{background:var(--c)!important;box-shadow:none!important;transform:none}
+.hero.hero-full{background:#6F45DC!important;box-shadow:none!important}
+.hero::before,.hero::after,.lt::before,.lt::after{display:none!important;content:none!important}
+.lt:active,.lt:hover,.lt.solved,.lt.solved:hover,.lt.solved:active{box-shadow:none!important;transform:none!important;filter:none!important}
+.lt.solved{box-shadow:inset 0 0 0 3px #fff!important}
+.hero-ic,.hero-play,.hero-rand,.fpill,.fpill.on,.fpill:active,.hero-play:active,.hero-rand:active{box-shadow:none!important;text-shadow:none!important}
+.hero *,.lt *{text-shadow:none!important}
+.wm-svg,.lt .lgic,.daystars svg,.ltstars .gstar,.ltstars .gstar.on,.hero-full svg,.quizrow-ic svg{filter:none!important;box-shadow:none!important;animation:none!important}
+.lspec .lseg.on{box-shadow:none!important}

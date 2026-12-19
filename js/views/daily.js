@@ -16,19 +16,13 @@ const DAY_ICONS={
 const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
 
 /* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
-const LOBBY=[
-  ['ripple','w'],
-  ['link','t2'],['anagram','t3'],['forge','t3'],['pairs','t2'],
-  ['tumble','w'],
-  ['sequence','t2'],['path','t3'],['kind','t3'],['locks','t2'],
-  ['beat','w'],
-  ['sure','t2'],['breath','t2'],
-  ['holdback','w'],
-  ['pitch','t2'],['echo','t3'],['rotate','t3'],['odd','t2'],
-  ['sort','t2'],['catch','t2'],['mood','t2'],['trail','t2'],
-  ['globe','w'],
-  ['chain','t2'],['pipes','t3'],['stack','t3'],['spill','t2']
-];
+/* the board's game order: the up-next puzzle is lifted out into the featured tile, the rest flow through SHAPES */
+const LOBBY=['ripple','link','anagram','forge','pairs','tumble','sequence','path','kind','locks','beat',
+  'sure','breath','holdback','pitch','echo','rotate','odd','sort','catch','mood','trail',
+  'pipes','globe','chain','stack','spill'];
+/* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
+   sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | pill | wide + box | pill | post + wide + sq + sq | pill */
+const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','pill','wide','box','pill','post','wide','sq','sq','pill'].map(k=>'b-'+k);
 
 let calMonth=null;
 let calOpen=false;
@@ -114,12 +108,12 @@ function heroHTML(next, n, totalStars){
       '</div>'+
     '</section>';
   }
-  return '<section class="hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
+  return '<section class="hero lt-hero" style="--c:'+next.c+'" aria-label="Up next: '+esc(next.name)+'">'+
     '<div class="hero-kicker"><span class="hero-tag">Up next</span></div>'+
     '<div class="hero-mark" aria-hidden="true">'+wordmarkSVG(next.id,next.name)+'</div>'+
     '<div class="hero-acts">'+
-      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+'">'+DAY_ICONS.play+'Play puzzle</button>'+
-      '<button class="btn sm hero-rand" data-act="open" data-g="?" aria-label="Play a random puzzle">'+DAY_ICONS.die+'Surprise</button>'+
+      '<button class="btn hero-play" data-act="open" data-g="'+next.id+'" aria-label="Play '+esc(next.name)+'">Play'+DAY_ICONS.play+'</button>'+
+      '<button class="btn sm hero-rand" data-act="open" data-g="?" aria-label="Play a random puzzle">'+DAY_ICONS.die+'</button>'+
     '</div>'+
   '</section>';
 }
@@ -148,10 +142,11 @@ function vDaily(){
   const showYear=playDate.slice(0,4)!==today.slice(0,4);
   const dateLabel=fmtDay(playDate, showYear?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:{weekday:'short',month:'short',day:'numeric'});
 
-  const boardHTML='<div class="lobby">'+LOBBY.map(([id,sz],idx)=>{
-    const g=GAMES.find(x=>x.id===id);
-    return g?gameTile(g,sz,done,idx):'';
-  }).join('')+'</div>';
+  /* the up-next puzzle leads the bento as the big featured tile; with everything solved the first game takes that slot */
+  const rest=LOBBY.map(id=>GAMES.find(x=>x.id===id)).filter(g=>g&&(!next||g.id!==next.id));
+  const shapes=next?SHAPES:['b-feat'].concat(SHAPES);
+  const boardHTML='<div class="lobby">'+(next?heroHTML(next,n,totalStars):'')+
+    rest.map((g,idx)=>gameTile(g,shapes[idx%shapes.length],done,idx)).join('')+'</div>';
 
   /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
   const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
@@ -172,7 +167,7 @@ function vDaily(){
     '</div>'+
     (calOpen?calendarHTML():'')+
     specBar+
-    heroHTML(next, n, totalStars)+
+    (next?'':heroHTML(next, n, totalStars))+
     boardHTML+
     (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
     '<p class="dayfoot muted small">Solve all '+GAMES.length+' daily puzzles for a Full Rainbow.</p>';
