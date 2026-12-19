@@ -48,25 +48,13 @@ export const GAMES: readonly GameDef[] = [
   { id: 'path', name: 'Path & Paradox', intel: 'spatial', w: { logical: 0.3 } },
   { id: 'locks', name: 'Number Locks', intel: 'logical', w: { intrapersonal: 0.2 } },
   { id: 'echo', name: 'Echo Beat', intel: 'musical', w: { kinaesthetic: 0.2 } },
-  { id: 'mood', name: 'Mood Match', intel: 'interpersonal', w: { intrapersonal: 0.3 } },
   { id: 'trail', name: 'Tap Trail', intel: 'kinaesthetic', w: { spatial: 0.2 } },
   { id: 'anagram', name: 'Letter Swap', intel: 'linguistic' },
   { id: 'pairs', name: 'Word Pairs', intel: 'linguistic', w: { logical: 0.2 } },
-  { id: 'sequence', name: 'Number Run', intel: 'logical' },
-  {
-    id: 'kind',
-    name: 'Kind Words',
-    intel: 'interpersonal',
-    w: { intrapersonal: 0.3, linguistic: 0.2 },
-  },
   { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },
-  { id: 'breath', name: 'Steady Breath', intel: 'intrapersonal', w: { kinaesthetic: 0.2 } },
-  { id: 'holdback', name: 'Hold Back', intel: 'intrapersonal', w: { kinaesthetic: 0.3 } },
-  { id: 'pitch', name: 'Pitch Climb', intel: 'musical' },
   { id: 'beat', name: 'Beat Keeper', intel: 'musical', w: { kinaesthetic: 0.3 } },
   { id: 'rotate', name: 'Turn It', intel: 'spatial' },
   { id: 'odd', name: 'Odd One Out', intel: 'naturalistic', w: { logical: 0.2 } },
-  { id: 'sort', name: 'Sort It', intel: 'naturalistic' },
   { id: 'catch', name: 'Quick Catch', intel: 'kinaesthetic', w: { spatial: 0.2 } },
   { id: 'chain', name: 'Word Train', intel: 'linguistic', w: { logical: 0.2 } },
   { id: 'pipes', name: 'Pipe Up', intel: 'spatial', w: { logical: 0.2 } },
@@ -75,8 +63,24 @@ export const GAMES: readonly GameDef[] = [
   { id: 'spill', name: 'Color Spill', intel: 'spatial', w: { logical: 0.3 } },
 ] as const;
 
+/* no longer offered, but plays from older app versions (or queued offline) still sync */
+export const RETIRED_GAMES: readonly GameDef[] = [
+  { id: 'sequence', name: 'Number Run', intel: 'logical' },
+  {
+    id: 'kind',
+    name: 'Kind Words',
+    intel: 'interpersonal',
+    w: { intrapersonal: 0.3, linguistic: 0.2 },
+  },
+  { id: 'breath', name: 'Steady Breath', intel: 'intrapersonal', w: { kinaesthetic: 0.2 } },
+  { id: 'holdback', name: 'Hold Back', intel: 'intrapersonal', w: { kinaesthetic: 0.3 } },
+  { id: 'pitch', name: 'Pitch Climb', intel: 'musical' },
+  { id: 'sort', name: 'Sort It', intel: 'naturalistic' },
+  { id: 'mood', name: 'Mood Match', intel: 'interpersonal', w: { intrapersonal: 0.3 } },
+] as const;
+
 export const GAMES_BY_ID: ReadonlyMap<string, GameDef> = new Map(
-  GAMES.map((g) => [g.id, g]),
+  [...GAMES, ...RETIRED_GAMES].map((g) => [g.id, g]),
 );
 
 export function gameIntels(g: GameDef): Partial<Record<IntelKey, number>> {

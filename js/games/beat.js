@@ -1,5 +1,5 @@
 'use strict';
-/* Beat Keeper — play a 14-second melody with live beats and musical breakdowns, tapping each note tile in its tab lane. */
+/* Beat Keeper — a 14-second song plays with drums, bass, chords and a tune; tap each note tile in its lane as the tune reaches it. */
 IMPL.beat=function(el){
   const TRACK_MS=14000;
   const SEC_COUNT=14;
@@ -8,7 +8,7 @@ IMPL.beat=function(el){
 
   /* 5 original 14-second melodies, each broken down into Theme -> Breakdown -> Drop sections.
      notes: [beatIndex (can be .5 for breakdown eighth notes), lane 0..3, noteLabel, freqHz]
-     chords: harmonic triad frequencies per bar so the track plays a rich live melody + breakdown groove. */
+     chords: harmonic triad frequencies per bar; with the bass roots they make the backing song. */
   const TRACKS=[
     {
       id:'sunrise', name:'Sunrise Pulse', beats:24, minDiff:0,
@@ -117,79 +117,90 @@ IMPL.beat=function(el){
     {pool:[3,4,2],   lead:1480, perf:70,  good:140}
   ]);
 
-  const track=TRACKS[pick(CFG.pool)];
+  const track=TRACKS[pick(CFG.pool)], ses=gSession;
 
-  /* lightweight Web Audio percussion, backing harmony & melody synth */
-  let noiseBuf=null;
-  function getNoise(c){
-    if(noiseBuf && noiseBuf.sampleRate===c.sampleRate) return noiseBuf;
-    const len=Math.floor(c.sampleRate*0.09), b=c.createBuffer(1,len,c.sampleRate), d=b.getChannelData(0);
-    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
-    noiseBuf=b; return b;
+  /* ---- the song: drums, bass, chords and the tune are mixed straight into two sample arrays while the Start card is up (the
+     band, and the lead tune on its own), then played as one piece locked to the falling tiles. The lead dips when a note is
+     missed and comes back on the next hit. Every song is original, written from the TRACKS above. ---- */
+  const COUNT_IN=4, TAIL=1.6, beatS=TRACK_MS/track.beats/1000, LEAD_VOL=0.8, SR=32000;
+  const LEN=Math.ceil(SR*((COUNT_IN+track.beats)*beatS+TAIL)), at=b=>(COUNT_IN+b)*beatS;
+  let song=null, playing=null;
+  /* one cycle of each voice, built from a few soft harmonics so nothing sounds harsh */
+  const wave=h=>{ const w=new Float32Array(2049); let m=0; for(let i=0;i<2049;i++){ for(let k=0;k<h.length;k++) w[i]+=h[k]*Math.sin(2*Math.PI*(k+1)*i/2048); m=Math.max(m,Math.abs(w[i])); } return w.map(x=>x/m); };
+  const WAVE={sine:wave([1]),bass:wave([1,.62,.36,.2,.1,.05]),pad:wave([1,.42,.24,.12,.06]),pluck:wave([1,.12,.3,.05,.12]),lead:wave([1,.5,.28,.2,.08])};
+  /* add one note: quick attack, optional hold, smooth fall */
+  function note(buf,w,f,t,d,v,o){
+    o=o||{}; const tab=WAVE[w], i0=Math.round(t*SR), n=Math.min(Math.round(d*SR),LEN-i0), step=f*2048/SR, atk=(o.a||0.006)*SR, hold=o.hold?0.7*n:0, k=Math.pow(0.001,1/Math.max(1,n-hold));
+    let ph=0, e=1; for(let i=0;i<n;i++){ if(i>hold) e*=k; buf[i0+i]+=tab[ph|0]*v*e*(i<atk?i/atk:1); ph+=step; if(ph>=2048) ph-=2048; }
   }
-  function playKick(){
-    if(!soundOn()) return;
-    try{
-      const c=audioCtx(); if(!c) return;
-      const t=c.currentTime, o=c.createOscillator(), g=c.createGain();
-      o.type='sine'; o.frequency.setValueAtTime(148,t); o.frequency.exponentialRampToValueAtTime(44,t+0.13);
-      g.gain.setValueAtTime(0.24,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.16);
-    }catch(e){}
+  /* add a burst of noise: hp/lp are 0–1 filter amounts (more hp = thinner and brighter) */
+  function noise(buf,t,d,v,hp,lp){
+    const i0=Math.round(t*SR), n=Math.min(Math.round(d*SR),LEN-i0), k=Math.pow(0.001,1/n); let lo=0, l2=0, e=1;
+    for(let i=0;i<n;i++){ const x=Math.random()*2-1; lo+=(x-lo)*hp; l2+=((x-lo)-l2)*lp; buf[i0+i]+=l2*v*e; e*=k; }
   }
-  function playSnare(){
-    if(!soundOn()) return;
-    try{
-      const c=audioCtx(); if(!c) return;
-      const t=c.currentTime;
-      const s=c.createBufferSource(), f=c.createBiquadFilter(), gn=c.createGain();
-      s.buffer=getNoise(c); f.type='bandpass'; f.frequency.setValueAtTime(2200,t);
-      gn.gain.setValueAtTime(0.11,t); gn.gain.exponentialRampToValueAtTime(0.0001,t+0.075);
-      s.connect(f); f.connect(gn); gn.connect(c.destination); s.start(t);
-      const o=c.createOscillator(), g=c.createGain();
-      o.type='triangle'; o.frequency.setValueAtTime(210,t); o.frequency.exponentialRampToValueAtTime(115,t+0.06);
-      g.gain.setValueAtTime(0.09,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.07);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.08);
-    }catch(e){}
+  function kick(buf,t,v){ const i0=Math.round(t*SR), n=Math.min(Math.round(.22*SR),LEN-i0); let ph=0; for(let i=0;i<n;i++){ const x=i/SR; ph+=2*Math.PI*(48+125*Math.exp(-x*32))/SR; buf[i0+i]+=Math.sin(ph)*v*Math.exp(-x*17)*(1-i/n); } noise(buf,t,.012,v*.4,.3,1); }
+  const snare=(buf,t,v)=>{ noise(buf,t,.17,v*1.5,.22,.75); note(buf,'sine',196,t,.09,v*.6); };
+  const hat=(buf,t,v,d)=>noise(buf,t,d||.05,v*1.3,.75,1);
+  function bandBeat(buf,b){
+    const sec=sectionAt(track,b), inBar=b%4, bar=Math.floor(b/4), ch=track.chords[bar%track.chords.length], root=track.bass[bar%track.bass.length], t=at(b);
+    const drop=sec.hat===2, brk=sec.name==='Breakdown';
+    /* drums: steady in the theme, broken up in the breakdown, four to the floor in the drop */
+    if(drop?b%1===0:brk?(inBar===0||inBar===2.5):(inBar===0||inBar===2||inBar===2.5)) kick(buf,t,.5);
+    if(inBar===1||inBar===3) snare(buf,t,drop?.24:.19);
+    hat(buf,t,b%1?.12:.07,drop&&b%1?.13:.05); if(drop||brk) hat(buf,t+beatS/4,.05);
+    if(sec.b===b) noise(buf,t,1.1,.15,.6,1); /* a crash opens each section */
+    if(inBar===3.5&&sectionAt(track,b+.5)!==sec){ snare(buf,t,.18); snare(buf,t+beatS/4,.23); }
+    /* bass walks root, root, octave, fifth; bright enough to carry on a phone speaker */
+    if(!brk||b%1===0) note(buf,'bass',root*[1,1,2,1,1.5,1,2,1.5][inBar*2],t,beatS*(brk?.85:.5),.2,{hold:1});
+    /* chords: a warm, slightly detuned bed under every bar with off-beat stabs on top */
+    if(inBar===0) ch.forEach(f=>[.996,1.004].forEach(d=>note(buf,'pad',f*d,t,beatS*4.1,.03,{a:.07,hold:1})));
+    if(b%1&&!brk) ch.forEach(f=>note(buf,'pluck',f*(drop?2:1),t,beatS*.45,drop?.04:.045));
+    if(brk||drop) [0,.25].forEach((q,k)=>note(buf,'pluck',ch[(b*2+k)%ch.length]*2,t+q*beatS,beatS*.5,.055));
   }
-  function playHat(accent){
-    if(!soundOn()) return;
-    try{
-      const c=audioCtx(); if(!c) return;
-      const t=c.currentTime, s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain();
-      s.buffer=getNoise(c); f.type='highpass'; f.frequency.setValueAtTime(6400,t);
-      g.gain.setValueAtTime(accent?0.065:0.04,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.032);
-      s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
-    }catch(e){}
+  function leadPart(buf){
+    track.notes.forEach((n,i)=>{ const nx=track.notes[i+1], d=Math.min(1.15,(nx?nx[0]:track.beats+1)-n[0])*beatS, t=at(n[0]);
+      note(buf,'lead',n[3],t,d,.2,{hold:1,a:.008}); note(buf,'sine',n[3]*2,t,d*.6,.06); });
+    const e=Math.round(beatS*.75*SR); for(let i=e;i<LEN;i++) buf[i]+=buf[i-e]*.2; /* soft echo */
   }
-  function playBass(freq,dur){
-    if(!soundOn()) return;
-    chime(freq,Math.min(0.65,dur),'triangle',0.085);
-  }
-  function playChordPad(freqs,dur,vol){
-    if(!soundOn()||!freqs) return;
-    for(let i=0;i<freqs.length;i++) chime(freqs[i],Math.min(0.85,dur),'sine',vol||0.022);
-  }
-  function playArpPluck(freq,dur){
-    if(!soundOn()) return;
-    chime(freq,Math.min(0.18,dur),'triangle',0.036);
-  }
-  function playMelody(freq,dur,perfect){
-    if(!soundOn()) return;
-    chime(freq,dur,'triangle',perfect?0.16:0.125);
-    chime(freq*2,dur*0.65,'sine',perfect?0.045:0.028);
-  }
-  function playGhost(freq){
-    if(!soundOn()) return;
-    chime(freq,0.12,'sine',0.028);
-  }
-  function playMiss(){
-    if(!soundOn()) return;
-    chime(135,0.06,'triangle',0.055,95);
-  }
+  /* worked out one bar at a time with a breather in between, so the screen never freezes */
+  (function compose(){
+    const band=new Float32Array(LEN), tune=new Float32Array(LEN); let bar=-1;
+    (function next(){
+      if(ses!==gSession) return;
+      if(bar<0){ /* count-in: four stick clicks, then a drum pick-up into the first bar */
+        for(let b=-4;b<0;b++){ note(band,'pluck',b===-4?1250:930,at(b),.07,.3); hat(band,at(b),.12); }
+        [-1,-.5,-.25].forEach((b,i)=>snare(band,at(b),.11+i*.05));
+      } else if(bar*4<track.beats) for(let b=bar*4;b<Math.min(track.beats,bar*4+4);b+=.5) bandBeat(band,b);
+      else { /* land on the home chord and let it ring */
+        const end=at(track.beats), home=track.chords[0]; kick(band,end,.5); noise(band,end,1.3,.15,.6,1);
+        home.concat(track.bass[0],home[0]*2).forEach(f=>note(band,'pad',f,end,1.5,.07));
+        leadPart(tune); song=[band,tune]; return;
+      }
+      bar++; setTimeout(next,0);
+    })();
+  })();
 
-  const ses=gSession;
-  let phase='idle', raf=0, tStart=0, beatMs=TRACK_MS/track.beats, notes=[], beatLines=[], lastStep=-9, lastBeatLed=-1, lastSecIdx=-1;
+  function stopSong(){ if(!playing) return; const p=playing; playing=null; p.src.forEach(s=>{ try{ s.stop(); }catch(e){} s.disconnect(); }); p.g.forEach(g=>g.disconnect()); }
+  /* called every frame with the track position (ms, negative during the count-in): starts the song, and puts it back in step
+     after a pause, a stutter or the sound being switched on. Speaker delay (Bluetooth) is allowed for. */
+  function syncSong(now){
+    if(!soundOn()||!song){ stopSong(); return; }
+    const c=audioCtx(); if(!c||c.state!=='running'){ stopSong(); return; }
+    if(song[0] instanceof Float32Array) song=song.map(d=>{ const b=c.createBuffer(1,LEN,SR); b.getChannelData(0).set(d); return b; });
+    const pos=now/1000+COUNT_IN*beatS+Math.min(0.35,c.outputLatency||0);
+    if(playing&&Math.abs(c.currentTime-playing.t0-pos)<0.07) return;
+    stopSong(); if(pos<0||pos>=song[0].duration) return;
+    const g=[c.createGain(),c.createGain()]; g[0].gain.value=0.75; g[1].gain.value=LEAD_VOL;
+    const src=song.map((b,i)=>{ const s=c.createBufferSource(); s.buffer=b; s.connect(g[i]); g[i].connect(c.destination); s.start(c.currentTime,pos); return s; });
+    playing={src,g,t0:c.currentTime-pos};
+  }
+  /* miss a note and the tune ducks; hit the next and it comes back */
+  function leadTo(v){ if(!playing) return; const c=audioCtx(), p=playing.g[1].gain; p.cancelScheduledValues(c.currentTime); p.setTargetAtTime(v,c.currentTime,0.03); }
+  /* a light sparkle on top of the song for each tap */
+  function playHit(freq,perfect){ chime(freq*2,0.09,'sine',perfect?0.07:0.045); if(perfect) chime(freq*4,0.06,'sine',0.02); }
+  function playMiss(){ chime(135,0.06,'triangle',0.055,95); }
+
+  let phase='idle', raf=0, tStart=0, beatMs=TRACK_MS/track.beats, notes=[], beatLines=[], lastCount=0, lastBeatLed=-1, lastSecIdx=-1;
   let roundPts=0, roundHits=0, combo=0, maxCombo=0, guideOn=false, judgeT=0;
   let stageEl=null, tilesEl=null, linesEl=null, timeEl=null, secEl=null, comboEl=null, judgeEl=null, beatDots=null, secTabs=null, secsBarEl=null;
   let tabEls=[null,null,null,null], laneEls=[null,null,null,null];
@@ -230,7 +241,7 @@ IMPL.beat=function(el){
           '<div class="bkjudge" id="bkjudge" aria-live="polite"></div>'+
           (phase==='idle'?'<div class="bkoverlay" id="bkovl">'+
             '<div class="bkovl-meta">'+esc(track.name)+'</div>'+
-            '<div class="bkovl-sub">14s melody · Theme → Breakdown → Drop</div>'+
+            '<div class="bkovl-sub">14s song · Theme → Breakdown → Drop</div>'+
             '<button class="btn primary bkgo" data-r="go">Start</button>'+
           '</div>':'')+
         '</div>'+
@@ -274,7 +285,7 @@ IMPL.beat=function(el){
   function startTrack(){
     phase='play'; guideOn=false;
     beatMs=TRACK_MS/track.beats;
-    roundPts=0; roundHits=0; combo=0; maxCombo=0; lastStep=-9; lastBeatLed=-1; lastSecIdx=-1;
+    roundPts=0; roundHits=0; combo=0; maxCombo=0; lastCount=0; lastBeatLed=-1; lastSecIdx=-1;
     buildStage();
 
     /* build note objects and DOM tiles */
@@ -307,45 +318,6 @@ IMPL.beat=function(el){
     raf=requestAnimationFrame(loop);
   }
 
-  function triggerBeatAudio(stepHalf){
-    const beat=stepHalf/2;
-    /* count-in clicks on whole beats -4, -3, -2, -1 */
-    if(stepHalf<0){
-      if(stepHalf%2===0){
-        const c=Math.abs(beat);
-        chime(c===4?920:680,0.045,'triangle',0.12);
-        showJudge(String(c),'count');
-      }
-      return;
-    }
-    if(beat>=track.beats) return;
-    const sec=sectionAt(track,beat);
-    const inBar=stepHalf%8; /* 8 half-beats per 4/4 bar */
-    const barIdx=Math.floor(beat/4);
-    const chord=track.chords[barIdx%track.chords.length];
-    if(inBar===0){
-      playKick();
-      const bf=track.bass[barIdx%track.bass.length];
-      if(bf) playBass(bf,beatMs*0.0019);
-      /* warm chord swell on bar downbeat so the melody feels musically alive */
-      if(chord) playChordPad(chord,beatMs*0.0022,sec.hat===2?0.028:0.02);
-    } else if(inBar===4){
-      playKick();
-      if(sec.hat===2 && chord) playChordPad(chord,beatMs*0.0014,0.022);
-    } else if(inBar===2||inBar===6){
-      playSnare();
-    }
-    /* breakdown: rhythmic syncopated arpeggio pluck + offbeat hats */
-    if(sec.name==='Breakdown' && chord && stepHalf%2===1){
-      playArpPluck(chord[Math.floor(stepHalf/2)%chord.length],beatMs*0.00045);
-    }
-    /* hi-hats intensify on Breakdown & Drop */
-    if(sec.hat===1 && stepHalf%2===1) playHat(false);
-    else if(sec.hat===2) playHat(stepHalf%2===0);
-    /* also pulse kick on every beat during Drop for extra drive */
-    if(sec.hat===2 && (inBar===2||inBar===6)) playKick();
-  }
-
   function hitLane(lane){
     if(phase!=='play'||gPaused) return;
     const now=gNow()-tStart;
@@ -368,7 +340,7 @@ IMPL.beat=function(el){
       roundPts+=isPerf?1:0.74;
       roundHits++;
       combo++; if(combo>maxCombo) maxCombo=combo;
-      playMelody(best.freq,Math.min(0.45,beatMs*0.00095),isPerf);
+      playHit(best.freq,isPerf); leadTo(LEAD_VOL);
       flashTab(lane,'hit');
       showJudge(isPerf?'Perfect!':'Good',isPerf?'perf':'good');
       if(comboEl) comboEl.textContent=combo>=2?combo+'×':'';
@@ -399,9 +371,9 @@ IMPL.beat=function(el){
   }
 
   function loop(){
-    if(ses!==gSession) return;
+    if(ses!==gSession){ stopSong(); return; }
     if(phase!=='play') return;
-    if(gPaused){ raf=requestAnimationFrame(loop); return; }
+    if(gPaused){ stopSong(); raf=requestAnimationFrame(loop); return; }
 
     const now=gNow()-tStart;
     const stageH=stageEl?stageEl.clientHeight:320;
@@ -410,16 +382,9 @@ IMPL.beat=function(el){
     const mult=guideOn?1.35:1;
     const goodW=CFG.good*mult;
 
-    /* trigger beat & half-beat percussion + harmony on exact schedule */
-    const stepHalf=Math.floor((now/beatMs)*2);
-    if(stepHalf>lastStep){
-      if(stepHalf-lastStep>2){
-        triggerBeatAudio(stepHalf);
-      } else {
-        for(let s=Math.max(lastStep+1,-8);s<=stepHalf;s++) triggerBeatAudio(s);
-      }
-      lastStep=stepHalf;
-    }
+    syncSong(now);
+    /* 4, 3, 2, 1 over the count-in */
+    if(now<0){ const n=Math.min(COUNT_IN,Math.ceil(-now/beatMs)); if(n!==lastCount){ lastCount=n; showJudge(String(n),'count'); } }
 
     /* update HUD: 14.0s countdown, 14-second tab strip, section badge, beat LEDs */
     if(now>=0){
@@ -472,7 +437,7 @@ IMPL.beat=function(el){
         n.node.classList.add('miss');
         combo=0;
         if(comboEl) comboEl.textContent='';
-        playGhost(n.freq);
+        leadTo(0.14);
         showJudge('Miss','miss');
       }
       if(guideOn && n.state==='wait' && !nextGuide && dt>-goodW && dt<beatMs*1.5) nextGuide=n;

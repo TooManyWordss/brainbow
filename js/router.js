@@ -26,9 +26,10 @@ function renderHeader(){
   const d8=$('#dot8'); if(d8){
     if(!d8.childElementCount) d8.innerHTML=SPECTRUM.map((k,i)=>'<i data-flip-id="dot-'+k+'" data-k="'+k+'" style="--c:'+INTEL[k].c+';--i:'+i+'"></i>').join('');
     const done=dayDone(todayStr()), lit=new Set(GAMES.filter(g=>done[g.id]!=null).map(g=>g.intel));
-    $$('i',d8).forEach(i=>i.classList.toggle('on',lit.has(i.dataset.k)));
-    d8.classList.toggle('full',lit.size===8);
-    d8.setAttribute('role','img'); d8.setAttribute('aria-label',lit.size+' of 8 intelligences trained today');
+    const full=lit.size===PLAYABLE.length; /* a type with no puzzles lights up along with the last of the others */
+    $$('i',d8).forEach(i=>i.classList.toggle('on',lit.has(i.dataset.k)||(full&&!PLAYABLE.includes(i.dataset.k))));
+    d8.classList.toggle('full',full);
+    d8.setAttribute('role','img'); d8.setAttribute('aria-label',lit.size+' of '+PLAYABLE.length+' intelligences trained today');
   }
   if(hdrPainted && !$('#gameovl').hidden) return;
   MOTION.count($('#streakN'),S.streakN,hdrPainted); MOTION.count($('#coinN'),S.coins,hdrPainted);

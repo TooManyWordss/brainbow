@@ -40,7 +40,7 @@ function biHTML(){
   const caps=SPECTRUM.map(k=>{ const I=INTEL[k];
     return '<li class="bi-cap" style="--c:'+I.c+'"><span class="bi-cn"><i></i>'+I.n+'</span><span class="bi-cs">'+I.s+'</span>'+
       '<span class="bi-cd">'+BI_DESC[k]+'</span><span class="bi-cg">'+GAMES.filter(g=>g.intel===k).map(g=>esc(g.name)).join(' · ')+'</span></li>'; }).join('');
-  const groups=SPECTRUM.map(k=>{ const I=INTEL[k];
+  const groups=PLAYABLE.map(k=>{ const I=INTEL[k];
     return '<div class="bi-grp"><div class="bi-gh" style="--c:'+I.c+'"><i></i><b>'+I.n+'</b><span>'+I.s+'</span></div><div class="bi-tiles">'+
       GAMES.filter(g=>g.intel===k).map(g=>'<div class="bi-tile" style="--c:'+g.c+'">'+logoHTML(g,'sm')+'</div>').join('')+'</div></div>'; }).join('');
   const steps=DIFFS.map((d,i)=>'<li class="bi-step"><span class="bi-col" style="--c:'+d.c+';--bd:'+(i*0.32).toFixed(2)+'s;height:'+(38+i*18)+'px">'+diffBars(i)+'</span>'+

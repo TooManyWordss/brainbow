@@ -35,13 +35,13 @@ function shareSpectrumBar(dateStr){
   if(typeof GAMES!=='undefined'&&Array.isArray(GAMES)){
     GAMES.forEach(x=>{ if(done[x.id]!=null) trained[x.intel]=true; });
   }
-  const order=(typeof SPECTRUM!=='undefined'&&Array.isArray(SPECTRUM))?SPECTRUM:Object.keys(SHARE_SQUARES);
+  const order=(typeof PLAYABLE!=='undefined'&&Array.isArray(PLAYABLE))?PLAYABLE:Object.keys(SHARE_SQUARES);
   let bar='', count=0;
   order.forEach(k=>{
     if(trained[k]){ bar+=(SHARE_SQUARES[k]||SHARE_UNLIT); count++; }
     else bar+=SHARE_UNLIT;
   });
-  return {bar,count};
+  return {bar,count,of:order.length};
 }
 
 function buildPuzzleShareText(R,g,dateStr){
@@ -61,7 +61,7 @@ function buildPuzzleShareText(R,g,dateStr){
     'Brainbow · '+shareDateLabel(d),
     name+' · '+diffName,
     stars+' '+score+'/100 · '+shareTimeLabel(secs),
-    spec.bar+' '+spec.count+'/8 spectrum'
+    spec.bar+' '+spec.count+'/'+spec.of+' spectrum'
   ].join('\n');
 }
 
@@ -79,7 +79,7 @@ function buildDailyShareText(dateStr){
   const streak=(typeof S!=='undefined'&&S&&S.streakN!=null)?S.streakN:0;
   return [
     'Brainbow · '+shareDateLabel(d),
-    'Daily Spectrum: '+spec.count+'/8 · '+solvedCount+'/'+list.length+' solved',
+    'Daily Spectrum: '+spec.count+'/'+spec.of+' · '+solvedCount+'/'+list.length+' solved',
     '★ '+goldStars+' gold '+(goldStars===1?'star':'stars')+' · Mind '+mind+' · Streak '+streak,
     spec.bar
   ].join('\n');

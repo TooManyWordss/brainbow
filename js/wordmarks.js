@@ -94,22 +94,6 @@ const WORDMARKS = {
       '<rect x="156" y="74" width="36" height="36" rx="9" fill="none" stroke="#fff" stroke-width="3"/><text x="174" y="100" fill="#fff">T</text>' +
     '</g>',
 
-  /* MOOD MATCH: Puzzlit "EMOTE IT" inspired — smiling face fused into OO + speech bubble MATCH */
-  mood:
-    '<g fill="#fff" class="wmt">' +
-      '<text x="38" y="58" text-anchor="middle" font-size="42">M</text>' +
-      '<circle cx="91" cy="42" r="18"/>' +
-      '<circle cx="131" cy="42" r="18"/>' +
-      '<text x="178" y="58" text-anchor="middle" font-size="42">D</text>' +
-    '</g>' +
-    '<g fill="var(--c)" stroke="var(--c)" stroke-linecap="round">' +
-      '<circle cx="85" cy="38" r="2.8" stroke="none"/><circle cx="97" cy="38" r="2.8" stroke="none"/>' +
-      '<path d="M84 46q7 6 14 0" fill="none" stroke-width="3"/>' +
-      '<circle cx="125" cy="38" r="2.8" stroke="none"/><circle cx="137" cy="38" r="2.8" stroke="none"/>' +
-      '<path d="M124 47q7-5 14 0" fill="none" stroke-width="3"/>' +
-    '</g>' +
-    '<path d="M56 76h46l8-11 8 11h46a14 14 0 0 1 14 14v8a14 14 0 0 1-14 14H56a14 14 0 0 1-14-14v-8a14 14 0 0 1 14-14z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>' +
-    '<text x="110" y="102" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="2.5">MATCH</text>',
 
   /* TAP TRAIL: numbered breadcrumb nodes trailing smoothly into TRAIL */
   trail:
@@ -147,24 +131,7 @@ const WORDMARKS = {
     '<rect x="74" y="66" width="128" height="40" rx="12" fill="none" stroke="#fff" stroke-width="3.2"/>' +
     '<text x="138" y="96" text-anchor="middle" fill="#fff" class="wmt" font-size="30" letter-spacing="2">PAIRS</text>',
 
-  /* NUMBER RUN: rising sequence steps + dashed "?" tile at the peak */
-  sequence:
-    '<g fill="#fff">' +
-      '<rect x="20" y="76" width="24" height="32" rx="6" opacity=".45"/>' +
-      '<rect x="50" y="60" width="24" height="48" rx="6" opacity=".68"/>' +
-      '<rect x="80" y="42" width="24" height="66" rx="6" opacity=".9"/>' +
-    '</g>' +
-    '<rect x="166" y="16" width="34" height="34" rx="9" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 3.5"/>' +
-    '<text x="183" y="42" text-anchor="middle" fill="#fff" class="wmt" font-size="25">?</text>' +
-    '<text x="90" y="37" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="1.5">NUMBER</text>' +
-    '<text x="156" y="99" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1.5">RUN</text>',
 
-  /* KIND WORDS: warm chat bubble with heart emblem + WORDS tucked beneath */
-  kind:
-    '<path d="M36 16h148a16 16 0 0 1 16 16v30a16 16 0 0 1-16 16H90l-22 18V78H36a16 16 0 0 1-16-16V32a16 16 0 0 1 16-16z" fill="#fff"/>' +
-    '<text x="94" y="60" text-anchor="middle" fill="var(--c)" class="wmt" font-size="37" letter-spacing="1.5">KIND</text>' +
-    '<path d="M167 57s-13-8-13-16a7 7 0 0 1 13-2.6A7 7 0 0 1 180 41c0 8-13 16-13 16z" fill="var(--c)"/>' +
-    '<text x="138" y="109" text-anchor="middle" fill="#fff" class="wmt" font-size="25" letter-spacing="3">WORDS</text>',
 
   /* SURE THING: tilted stamp pill with bold checkmark + THING */
   sure:
@@ -176,36 +143,8 @@ const WORDMARKS = {
     '</g>' +
     '<text x="110" y="104" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="3">THING</text>',
 
-  /* STEADY BREATH: concentric calming halo rings + flowing breath wave */
-  breath:
-    '<circle cx="110" cy="62" r="48" fill="none" stroke="#fff" stroke-width="2" opacity=".26"/>' +
-    '<circle cx="110" cy="62" r="35" fill="none" stroke="#fff" stroke-width="2.5" opacity=".42"/>' +
-    '<text x="110" y="48" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="4.5">STEADY</text>' +
-    '<path d="M24 64c22-14 44-14 66 0s44 14 66 0 28-10 40 0" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>' +
-    '<text x="110" y="102" text-anchor="middle" fill="#fff" class="wmt" font-size="32" letter-spacing="2">BREATH</text>',
 
-  /* HOLD BACK: octagonal STOP sign emblem framing HOLD + recoiling outlined BACK */
-  holdback:
-    '<polygon points="62,12 158,12 184,34 184,54 158,68 62,68 36,54 36,34" fill="#fff"/>' +
-    '<text x="110" y="51" text-anchor="middle" fill="var(--c)" class="wmt" font-size="34" letter-spacing="2">HOLD</text>' +
-    '<text x="110" y="106" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="34" letter-spacing="4">BACK</text>',
 
-  /* PITCH CLIMB: musical staff + climbing beamed notes ascending along CLIMB */
-  pitch:
-    '<g stroke="#fff" stroke-width="1.6" opacity=".32">' +
-      '<line x1="18" y1="30" x2="202" y2="30"/>' +
-      '<line x1="18" y1="42" x2="202" y2="42"/>' +
-      '<line x1="18" y1="54" x2="202" y2="54"/>' +
-    '</g>' +
-    '<text x="86" y="52" text-anchor="middle" fill="#fff" class="wmt" font-size="35" letter-spacing="1.5">PITCH</text>' +
-    '<g fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round">' +
-      '<line x1="164" y1="46" x2="164" y2="20"/><line x1="188" y1="38" x2="188" y2="14"/>' +
-      '<line x1="164" y1="20" x2="188" y2="14" stroke-width="5"/>' +
-      '<circle cx="158" cy="47" r="6" stroke="none"/><circle cx="182" cy="39" r="6" stroke="none"/>' +
-    '</g>' +
-    '<g transform="rotate(-7 110 92)">' +
-      '<text x="110" y="101" text-anchor="middle" fill="#fff" class="wmt" font-size="36" letter-spacing="2.5">CLIMB</text>' +
-    '</g>',
 
   /* BEAT KEEPER: 4 vertical rhythm tile lanes hitting a bright bar above KEEPER */
   beat:
@@ -246,14 +185,6 @@ const WORDMARKS = {
       '<text x="158" y="104" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.4" class="wmt" font-size="26" letter-spacing="2">OUT</text>' +
     '</g>',
 
-  /* SORT IT: SORT funneling via twin arrows into two open tray bins framing IT */
-  sort:
-    '<text x="110" y="48" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">SORT</text>' +
-    '<path d="M84 56c-14 6-24 14-28 24M136 56c14 6 24 14 28 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>' +
-    '<path d="M24 80v16a10 10 0 0 0 10 10h42a10 10 0 0 0 10-10V80" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
-    '<path d="M134 80v16a10 10 0 0 0 10 10h42a10 10 0 0 0 10-10V80" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
-    '<rect x="92" y="72" width="36" height="36" rx="10" fill="#fff"/>' +
-    '<text x="110" y="99" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23">IT</text>',
 
   /* QUICK CATCH: slanted speed lines + fast italic QUICK + burst reticle around CATCH */
   catch:

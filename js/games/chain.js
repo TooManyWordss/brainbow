@@ -71,80 +71,92 @@ IMPL.chain=function(el){
     return ['FIRE','ALARM','CLOCK','WORK','SHOP','FRONT','DOOR','BELL','BOY'].slice(0,CFG.g+1);
   }
   const words=build();
-  let cur=1, typed='', shown=Math.min(CFG.show,words[1].length-1), wrong=0, hints=0, total=0, busy=false;
-  const per=100/CFG.g;
-  const ROWS=['QWERTYUIOP','ASDFGHJKL','⏎ZXCVBNM⌫'];
+  let cur=1, letters=[], shown=1, wrong=0, hints=0, total=0, over=false;
+  const per=100/CFG.g, BLANK='\u200b'; /* every box holds this invisible mark, so Delete on an empty box still reaches us on Android */
+  const isFine=()=>!!(window.matchMedia&&matchMedia('(pointer:fine)').matches);
 
   /* any word that links the previous word to this one (and on to the next) counts, so fair alternatives are accepted */
   function accepts(w){
     const want=words[cur]; if(w===want) return true;
-    if(w.length!==want.length||w.slice(0,shown)!==want.slice(0,shown)) return false;
     if(!chainLinked(words[cur-1],w)) return false;
     return cur+1>=words.length||chainLinked(w,words[cur+1]);
   }
-  function tiles(w,cls){ return '<div class="chrow '+cls+'">'+w.split('').map(c=>'<span class="cht">'+c+'</span>').join('')+'</div>'; }
-  function draw(msg,kind){
+  const boxes=()=>[...el.querySelectorAll('.chrow.now .chin')];
+  const tiles=w=>w.split('').map(c=>'<span class="cht">'+c+'</span>').join('');
+  /* the first `shown` letters are given; the rest are boxes. Tapping a box opens the phone's own keyboard. */
+  function nowHTML(){
+    return words[cur].split('').map((c,i)=>i<shown?'<span class="cht lead">'+c+'</span>'
+      :'<input class="cht chin" data-i="'+i+'" type="text" inputmode="text" value="'+BLANK+'" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-label="Letter '+(i+1)+' of '+words[cur].length+'">').join('');
+  }
+  function say(html,kind){ const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'+(kind?' '+kind:''); m.innerHTML=html?'<span class="a-fade">'+html+'</span>':''; } }
+  function ask(){ say('<span>Which word goes with <b>'+esc(words[cur-1])+'</b>? Tap a box to type.</span>'); }
+  function put(box,ch){ letters[+box.dataset.i]=ch||''; box.value=BLANK+(ch||''); box.classList.toggle('filled',!!ch); }
+  function caretEnd(b){ try{ b.setSelectionRange(b.value.length,b.value.length); }catch(_){ /* not focusable yet */ } }
+  function focusBox(b){ if(b){ b.focus({preventScroll:true}); caretEnd(b); } }
+  /* only the row being worked on is ever rebuilt, so typing never makes the board jump and the keyboard stays up */
+  function openRow(){
     pips(cur-1,CFG.g);
-    const want=words[cur]||'';
-    let rows='';
-    for(let i=0;i<words.length;i++){
-      if(i<cur) rows+=tiles(words[i],i===0?'given':'done');
-      else if(i===cur&&!busy){
-        const full=(want.slice(0,shown)+typed).padEnd(want.length,' ');
-        rows+='<div class="chrow now" aria-label="Next word, '+want.length+' letters">'+full.split('').map((c,j)=>'<span class="cht'+(j<shown?' lead':'')+(c===' '?' blank':'')+(j===shown+typed.length?' caret':'')+'">'+(c===' '?'':c)+'</span>').join('')+'</div>';
-      } else rows+='<div class="chrow later"><span class="chdot"></span></div>';
+    letters=words[cur].split('').map((c,i)=>i<shown?c:'');
+    const row=el.querySelector('.chrow[data-w="'+cur+'"]');
+    row.className='chrow now'; row.innerHTML=nowHTML();
+    el.querySelectorAll('.chrow').forEach((r,i)=>r.classList.toggle('old',i<cur-2));
+    row.setAttribute('aria-label','Next word, '+words[cur].length+' letters');
+  }
+  function draw(){
+    el.innerHTML='<div class="gwrap chwrap">'+gMsg('')+'<div class="chlist">'+words.map((w,i)=>
+      '<div class="chrow '+(i?'later':'given')+'" data-w="'+i+'">'+(i?'<span class="chdot"></span>':tiles(w))+'</div>').join('')+'</div></div>';
+    shown=Math.min(CFG.show,words[1].length-1); openRow(); ask();
+    if(isFine()) focusBox(boxes()[0]);
+  }
+  function check(){
+    const w=letters.join(''), prev=words[cur-1], row=el.querySelector('.chrow.now'), held=row.contains(document.activeElement);
+    if(!accepts(w)){
+      wrong++; sfx('bad'); say(esc(prev)+' + '+esc(w)+' isn’t a pair we know','bad');
+      row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+      boxes().forEach(b=>put(b,'')); if(held) focusBox(boxes()[0]);
+      return;
     }
-    el.innerHTML='<div class="gwrap chwrap">'+
-      '<div class="chlist">'+rows+'</div>'+
-      gMsg(msg||(cur===1&&!typed?'Which word goes with <b>'+esc(words[0])+'</b>?':''),kind)+
-      '<div class="chkb">'+ROWS.map(r=>'<div class="chkr">'+r.split('').map(k=>'<button class="chk'+(k==='⏎'||k==='⌫'?' wide':'')+'" data-k="'+k+'" aria-label="'+(k==='⏎'?'Enter':k==='⌫'?'Delete':k)+'">'+k+'</button>').join('')+'</div>').join('')+'</div>'+
-      '</div>';
+    total+=Math.max(per*.3,per-wrong*per*.2-hints*per*.25);
+    words[cur]=w; cur++; wrong=0; hints=0; sfx('good');
+    /* open the next row before this one loses its boxes: the focus moves straight across and the keyboard never drops */
+    if(cur<words.length){ shown=Math.min(CFG.show,words[cur].length-1); openRow(); if(held) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
+    else { over=true; if(held) document.activeElement.blur(); }
+    row.className='chrow done a-pop'; row.removeAttribute('aria-label'); row.innerHTML=tiles(w);
+    say(esc(prev)+' + '+esc(w)+' ✓','ok');
+    if(over) gLater(()=>stageClear('All aboard!','+'+Math.round(total)+' pts',()=>showResult(Math.round(total))),650);
   }
-  function press(k){
-    if(busy||cur>=words.length) return;
-    const want=words[cur];
-    if(k==='⌫'){ if(typed){ typed=typed.slice(0,-1); sfx('tap'); draw(); } return; }
-    if(k==='⏎') return submit();
-    if(shown+typed.length>=want.length) return;
-    typed+=k; sfx('tap'); draw();
-    if(shown+typed.length===want.length) submit(true);
-  }
-  function submit(auto){
-    const want=words[cur], w=want.slice(0,shown)+typed;
-    if(w.length<want.length){ if(!auto) draw('Fill in all '+want.length+' letters','bad'); return; }
-    if(accepts(w)){
-      busy=true; words[cur]=w;
-      const pts=Math.max(per*.3,per-wrong*per*.2-hints*per*.25); total+=pts;
-      sfx('good'); draw(esc(words[cur-1])+' + '+esc(w)+' ✓','ok');
-      const done=el.querySelectorAll('.chrow.done'); const last=done[done.length-1]; if(last) last.classList.add('a-pop');
-      gLater(()=>{
-        cur++; typed=''; wrong=0; hints=0; busy=false;
-        if(cur>=words.length){ stageClear('All aboard!','+'+Math.round(total)+' pts',()=>showResult(Math.round(total))); return; }
-        shown=Math.min(CFG.show,words[cur].length-1); draw();
-      },650);
-    } else {
-      wrong++; sfx('bad');
-      typed='';
-      draw(esc(words[cur-1])+' + '+esc(w)+' isn’t a pair we know','bad');
-      const row=el.querySelector('.chrow.now'); if(row) row.classList.add('shake');
+  el.oninput=e=>{
+    const b=e.target.closest('.chin'); if(!b||over) return;
+    const all=boxes(), at=all.indexOf(b), had=letters[+b.dataset.i];
+    const got=b.value.toUpperCase().replace(/[^A-Z]/g,'');
+    if(!got){ /* deleted: clear this box, or step back from an empty one */
+      const back=!had&&at>0&&b.value!==BLANK;
+      put(b,''); if(back){ put(all[at-1],''); focusBox(all[at-1]); } else caretEnd(b);
+      return;
     }
-  }
-  el.onclick=e=>{ const b=e.target.closest('[data-k]'); if(b) press(b.dataset.k); };
-  const ses=gSession;
-  function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
-    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
-    if(e.key==='Backspace'){ e.preventDefault(); press('⌫'); }
-    else if(e.key==='Enter'){ e.preventDefault(); press('⏎'); }
-    else if(/^[a-z]$/i.test(e.key)){ e.preventDefault(); press(e.key.toUpperCase()); }
-  }
-  document.addEventListener('keydown',onKey);
-  /* a hint shows one more letter of the next word */
+    /* typing over a filled box replaces its letter */
+    const fresh=had&&got.length>1?(got.startsWith(had)?got.slice(had.length):got.slice(0,-had.length)):got;
+    /* a swiped or pasted word fills the boxes from here, or from the start if it is the whole word */
+    const whole=fresh.length===words[cur].length&&fresh.startsWith(words[cur].slice(0,shown));
+    const run=whole?fresh.slice(shown):fresh, from=whole?0:at;
+    put(b,had); run.split('').forEach((c,k)=>{ if(all[from+k]) put(all[from+k],c); });
+    sfx('tap');
+    if(all.every(x=>letters[+x.dataset.i])){ check(); return; }
+    const next=Math.min(all.length,from+run.length);
+    focusBox(all.slice(next).concat(all).find(x=>!letters[+x.dataset.i]));
+  };
+  el.onfocusin=e=>{ const b=e.target.closest('.chin'); if(b) caretEnd(b); };
+  el.onkeydown=e=>{
+    const b=e.target.closest('.chin'); if(!b) return;
+    const all=boxes(), at=all.indexOf(b);
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); focusBox(all[at+(e.key==='ArrowRight'?1:-1)]); }
+    else if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); b.blur(); }
+  };
+  /* a hint gives one more letter of the next word */
   gHint(()=>{
-    if(busy||cur>=words.length) return null;
-    const want=words[cur];
-    if(shown>=want.length-1) return 'Only the last letter is left. It goes with '+words[cur-1]+'.';
-    return ()=>{ hints++; typed=''; shown=Math.min(want.length-1,shown+1); draw(); hintShow(el,'Next letter: '+want[shown-1],'.chrow.now .lead'); };
+    if(over) return null;
+    if(shown>=words[cur].length-1) return 'Only the last letter is left. It goes with '+words[cur-1]+'.';
+    return ()=>{ hints++; shown++; openRow(); hintShow(el,'Next letter: '+words[cur][shown-1],'.chrow.now .lead:nth-child('+shown+')'); };
   });
   draw();
 };

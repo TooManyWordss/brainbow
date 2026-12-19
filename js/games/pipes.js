@@ -40,10 +40,14 @@ IMPL.pipes=function(el){
         const j=rr*n+cc; if(!on.has(j)){ on.add(j); q.push(j); } } }
     return {on,solved:!open&&on.size===n*n};
   }
+  /* pipes are soft tubes: bends sweep round in a curve, ends finish in a round cap, and there is no box behind them */
+  const BEND={3:'M50 4Q50 50 96 50',6:'M96 50Q50 50 50 96',12:'M50 96Q50 50 4 50',9:'M4 50Q50 50 50 4'}, ARM={1:'M50 50V4',2:'M50 50H96',4:'M50 50V96',8:'M50 50H4'};
+  const arms=m=>[1,2,4,8].filter(b=>m&b).map(b=>ARM[b]).join('');
   function svg(m,i){
-    const arms=[[N,'50,50 50,0'],[E,'50,50 100,50'],[S,'50,50 50,100'],[W,'50,50 0,50']].filter(([b])=>m&b).map(([,p])=>'<polyline points="'+p+'"/>').join('');
-    return '<svg viewBox="0 0 100 100" aria-hidden="true"><g class="pp">'+arms+'</g>'+
-      (i===B.src?'<circle class="ppsrc" cx="50" cy="50" r="24"/><circle class="ppsrc2" cx="50" cy="50" r="10"/>':deg(m)===1?'<circle class="ppend" cx="50" cy="50" r="17"/>':'<circle class="ppj" cx="50" cy="50" r="11"/>')+'</svg>';
+    const src=i===B.src, d=!src&&BEND[m]||arms(m);
+    return '<svg viewBox="0 0 100 100" aria-hidden="true"><path class="pp" d="'+d+'"/>'+
+      (src?'<circle class="ppsrc" cx="50" cy="50" r="30"/><path class="ppdrop" d="M50 31c8 10 13 16 13 23a13 13 0 0 1-26 0c0-7 5-13 13-23z"/>'
+        :deg(m)===1?'<circle class="ppend" cx="50" cy="50" r="22"/>':'<path class="ppshine" d="'+d+'"/>')+'</svg>';
   }
   function head(){ return '<div class="ppbar"><span>Moves <b class="num" id="ppm">'+moves+'</b></span><span>Best <b class="num">'+B.par+'</b></span></div>'; }
   function startBoard(){

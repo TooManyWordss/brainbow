@@ -271,7 +271,7 @@ function finishGame(score,secs){
   /* the first solve of a puzzle on a day lights it: Today plays the "spectrum ignition" for it on return (js/motion.js) */
   if(isFirstSolve){ S.solved++; justLit={id:g.id,date:playDate,intel:g.intel,at:Date.now()}; }
   dd[g.id]=Math.max(dd[g.id]||0,score);
-  const justCompletedSpectrum=isFirstSolve&&specBefore===7&&dailySpectrumCount(playDate)===8;
+  const justCompletedSpectrum=isFirstSolve&&specBefore===PLAYABLE.length-1&&dailySpectrumCount(playDate)===PLAYABLE.length;
   const today=todayStr();
   let usedStreakFreeze=false;
   /* only today's puzzles count towards today's list and the streak */

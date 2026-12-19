@@ -43,7 +43,7 @@ export function createConfigRoutes(): Hono {
         plusMonthlyFreezes: 2,
         starterFreezes: 1,
         hintCost: HINT_COST,
-        dailySpectrumTarget: 8,
+        dailySpectrumTarget: new Set(GAMES.map((g) => g.intel)).size,
         totalGames: GAMES.length,
         leaderboardScopes: ['global', 'country', 'weekly'],
       },

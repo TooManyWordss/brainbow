@@ -18,7 +18,7 @@ const ICO={
   arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2.5h4"/></svg>'
 };
-const AUDIO_GAMES=new Set(['pitch','echo','beat']);
+const AUDIO_GAMES=new Set(['echo','beat']);
 const whenLabel=()=>isToday()?'Today':fmtDay(playDate,{month:'short',day:'numeric'});
 const avgTime=id=>{ const h=S.hist[id]; return h&&h.n?h.t/h.n:null; };
 
@@ -103,8 +103,8 @@ function drawResult(R){
     const c=[j?'':'gs',done[x.id]!=null?'on':'',x===g?'me'+(fresh?' lit':''):''].filter(Boolean).join(' ');
     return '<i'+(c?' class="'+c+'"':'')+' style="--gc:'+x.c+'"></i>'; })).join('');
   const cap=nLit===N?'<b>Full rainbow complete!</b> All '+N+' puzzles solved '+(today?'today':'that day')+'.'
-    :R.justCompletedSpectrum?'<b>Daily Spectrum complete!</b> All 8 intelligences trained'+(today?' today':'')+'! '+nLit+' of '+N+' solved.'
-    :fresh?'<b>'+esc(g.name)+'</b> earned '+st+' gold '+(st===1?'star':'stars')+' · '+specCount+'/8 intelligences trained'
+    :R.justCompletedSpectrum?'<b>Daily Spectrum complete!</b> All '+PLAYABLE.length+' intelligences trained'+(today?' today':'')+'! '+nLit+' of '+N+' solved.'
+    :fresh?'<b>'+esc(g.name)+'</b> earned '+st+' gold '+(st===1?'star':'stars')+' · '+specCount+'/'+PLAYABLE.length+' intelligences trained'
     :R.pointsDelta>0?'<b>'+esc(g.name)+'</b> raised your daily best by +'+R.pointsDelta+' rank pts.'
     :'Practice replay. Beat your daily best to raise your rank.';
   const body=$('#gbody'); resetBody(body); gHint(null);

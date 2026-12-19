@@ -31,20 +31,13 @@ const GAMES = [
   {id:'path',     c:'#0B7E91', name:'Path & Paradox', tag:'Connect pairs',    intel:'spatial', w:{logical:.3}},
   {id:'locks',    c:'#C24F0E', name:'Number Locks',   tag:'Deduction',        intel:'logical', w:{intrapersonal:.2}},
   {id:'echo',     c:'#C4245C', name:'Echo Beat',      tag:'Repeat the rhythm',intel:'musical', w:{kinaesthetic:.2}},
-  {id:'mood',     c:'#AB6400', name:'Mood Match',     tag:'Read the room',    intel:'interpersonal', w:{intrapersonal:.3}},
   {id:'trail',    c:'#D92D2D', name:'Tap Trail',      tag:'Shifting trail',   intel:'kinaesthetic', w:{spatial:.2}},
   {id:'anagram',  c:'#9B30B8', name:'Letter Swap',    tag:'Unscramble words', intel:'linguistic'},
   {id:'pairs',    c:'#3653D9', name:'Word Pairs',     tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
-  {id:'sequence', c:'#1764B8', name:'Number Run',     tag:'What comes next',  intel:'logical'},
-  {id:'kind',     c:'#D12E68', name:'Kind Words',     tag:'Say the right thing',intel:'interpersonal', w:{intrapersonal:.3,linguistic:.2}},
   {id:'sure',     c:'#5B37C4', name:'Sure Thing',     tag:'Quick brain quiz', intel:'intrapersonal', w:{logical:.3}},
-  {id:'breath',   c:'#0B8278', name:'Steady Breath',  tag:'Calm your rhythm', intel:'intrapersonal', w:{kinaesthetic:.2}},
-  {id:'holdback', c:'#C42525', name:'Hold Back',      tag:'Stop and think',   intel:'intrapersonal', w:{kinaesthetic:.3}},
-  {id:'pitch',    c:'#CC2F66', name:'Pitch Climb',    tag:'Higher or lower',  intel:'musical'},
   {id:'beat',     c:'#09855F', name:'Beat Keeper',    tag:'14s melody tabs',  intel:'musical', w:{kinaesthetic:.3}},
   {id:'rotate',   c:'#623CD4', name:'Turn It',        tag:'Spot the rotation',intel:'spatial'},
   {id:'odd',      c:'#4E830B', name:'Odd One Out',    tag:'Nature sorting',   intel:'naturalistic', w:{logical:.2}},
-  {id:'sort',     c:'#237D36', name:'Sort It',        tag:'Group by kind',    intel:'naturalistic'},
   {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}},
   {id:'chain',    c:'#8E5A00', name:'Word Train',     tag:'Link the words',   intel:'linguistic', w:{logical:.2}},
   {id:'pipes',    c:'#2F6B8A', name:'Pipe Up',        tag:'Turn the pipes',   intel:'spatial', w:{logical:.2}},
@@ -52,6 +45,8 @@ const GAMES = [
   {id:'stack',    c:'#4A4FC4', name:'Sum Stack',      tag:'Number pyramid',   intel:'logical'},
   {id:'spill',    c:'#A43A9A', name:'Color Spill',    tag:'Flood the board',  intel:'spatial', w:{logical:.3}}
 ];
+/* the types that have a puzzle right now: the daily spectrum is complete once each of these is trained */
+const PLAYABLE=SPECTRUM.filter(k=>GAMES.some(g=>g.intel===k));
 const ABGS = ['#D2CBEF','#F4D2B6','#C1E0CE','#B9D5EE','#F1C9D2','#EAE0B5','#C1E6E2','#DDDAD2'];
 /* ---------- 3D avatar options (v3 full-body stylized chibi) ----------
    Looks (skin, face, eyes, nose, mouth, base outfits, colors) are free.
