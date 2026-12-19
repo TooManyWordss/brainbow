@@ -68,6 +68,11 @@ export const GAMES: readonly GameDef[] = [
   { id: 'odd', name: 'Odd One Out', intel: 'naturalistic', w: { logical: 0.2 } },
   { id: 'sort', name: 'Sort It', intel: 'naturalistic' },
   { id: 'catch', name: 'Quick Catch', intel: 'kinaesthetic', w: { spatial: 0.2 } },
+  { id: 'chain', name: 'Word Train', intel: 'linguistic', w: { logical: 0.2 } },
+  { id: 'pipes', name: 'Pipe Up', intel: 'spatial', w: { logical: 0.2 } },
+  { id: 'globe', name: 'Globe Drop', intel: 'naturalistic', w: { spatial: 0.3 } },
+  { id: 'stack', name: 'Sum Stack', intel: 'logical' },
+  { id: 'spill', name: 'Color Spill', intel: 'spatial', w: { logical: 0.3 } },
 ] as const;
 
 export const GAMES_BY_ID: ReadonlyMap<string, GameDef> = new Map(

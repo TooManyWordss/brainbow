@@ -18,10 +18,11 @@ const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" 
 /* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
 /* the board's game order: the up-next puzzle is lifted out into the featured tile, the rest flow through SHAPES */
 const LOBBY=['ripple','link','anagram','forge','pairs','tumble','sequence','path','kind','locks','beat',
-  'sure','breath','holdback','pitch','echo','rotate','odd','sort','catch','mood','trail'];
+  'sure','breath','holdback','pitch','echo','rotate','odd','sort','catch','mood','trail',
+  'pipes','globe','chain','stack','spill'];
 /* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
-   sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | pill | wide + box | pill */
-const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','pill','wide','box','pill'].map(k=>'b-'+k);
+   sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | pill | wide + box | pill | post + wide + sq + sq | pill */
+const SHAPES=['sq','tall','wide','box','box','wide','pill','post','wide','sq','sq','cut','sq','sq','box','box','box','pill','wide','box','pill','post','wide','sq','sq','pill'].map(k=>'b-'+k);
 
 let calMonth=null;
 let calOpen=false;

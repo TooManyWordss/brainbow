@@ -45,7 +45,12 @@ const GAMES = [
   {id:'rotate',   c:'#623CD4', name:'Turn It',        tag:'Spot the rotation',intel:'spatial'},
   {id:'odd',      c:'#4E830B', name:'Odd One Out',    tag:'Nature sorting',   intel:'naturalistic', w:{logical:.2}},
   {id:'sort',     c:'#237D36', name:'Sort It',        tag:'Group by kind',    intel:'naturalistic'},
-  {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}}
+  {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}},
+  {id:'chain',    c:'#8E5A00', name:'Word Train',     tag:'Link the words',   intel:'linguistic', w:{logical:.2}},
+  {id:'pipes',    c:'#2F6B8A', name:'Pipe Up',        tag:'Turn the pipes',   intel:'spatial', w:{logical:.2}},
+  {id:'globe',    c:'#1F6F4A', name:'Globe Drop',     tag:'Pin the city',     intel:'naturalistic', w:{spatial:.3}},
+  {id:'stack',    c:'#4A4FC4', name:'Sum Stack',      tag:'Number pyramid',   intel:'logical'},
+  {id:'spill',    c:'#A43A9A', name:'Color Spill',    tag:'Flood the board',  intel:'spatial', w:{logical:.3}}
 ];
 const ABGS = ['#D2CBEF','#F4D2B6','#C1E0CE','#B9D5EE','#F1C9D2','#EAE0B5','#C1E6E2','#DDDAD2'];
 /* ---------- 3D avatar options (v3 full-body stylized chibi) ----------

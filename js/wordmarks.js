@@ -266,6 +266,62 @@ const WORDMARKS = {
     '<path d="M32 76v-6h6M188 76v-6h-6M32 104v6h6M188 104v6h-6" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
     '<text x="110" y="102" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="2">CATCH</text>',
 
+  /* WORD TRAIN: WORD as four coupled letter wagons on wheels, rolling over TRAIN on its rail */
+  chain:
+    '<rect x="22" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="42" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">W</text>' +
+    '<rect x="70" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="90" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">O</text>' +
+    '<rect x="118" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="138" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">R</text>' +
+    '<rect x="167.5" y="15.5" width="37" height="31" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="186" y="38.92" text-anchor="middle" fill="#fff" class="wmt" font-size="22">D</text>' +
+    '<path d="M62 36h8M110 36h8M158 36h8" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<g fill="#fff"><circle cx="32" cy="54" r="4.5"/><circle cx="52" cy="54" r="4.5"/><circle cx="80" cy="54" r="4.5"/><circle cx="100" cy="54" r="4.5"/><circle cx="128" cy="54" r="4.5"/><circle cx="148" cy="54" r="4.5"/><circle cx="176" cy="54" r="4.5"/><circle cx="196" cy="54" r="4.5"/></g>' +
+    '<text x="110" y="98" text-anchor="middle" fill="#fff" class="wmt" font-size="38" letter-spacing="2">TRAIN</text>' +
+    '<path d="M26 110h168" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>' +
+    '<path d="M40 110v6M72 110v6M104 110v6M136 110v6M168 110v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/>',
+
+  /* PIPE UP: a thick elbow pipe runs under PIPE and turns up into the UP tile */
+  pipes:
+    '<path d="M22 18v64a16 16 0 0 0 16 16h108" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>' +
+    '<path d="M14 40h16M14 74h16M70 90v16" stroke="var(--c)" stroke-width="3" stroke-linecap="round"/>' +
+    '<text x="104" y="62" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="1">PIPE</text>' +
+    '<rect x="144" y="76" width="60" height="40" rx="11" fill="#fff"/>' +
+    '<text x="174" y="104" text-anchor="middle" fill="var(--c)" class="wmt" font-size="25" letter-spacing="1">UP</text>' +
+    '<path d="M180 64V24M170 34l10-10 10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+
+  /* GLOBE DROP: a wireframe globe with a map pin dropping onto it, beside GLOBE and a DROP pill */
+  globe:
+    '<g fill="none" stroke="#fff" stroke-width="3.2">' +
+      '<circle cx="52" cy="66" r="38"/>' +
+      '<ellipse cx="52" cy="66" rx="16" ry="38"/>' +
+      '<path d="M14 66h76M19.7 46h64.6M19.7 86h64.6" stroke-width="2.6" opacity=".8"/>' +
+    '</g>' +
+    '<path d="M70 56c-9-11-14-17-14-23a14 14 0 0 1 28 0c0 6-5 12-14 23z" fill="#fff" stroke="var(--c)" stroke-width="3"/>' +
+    '<circle cx="70" cy="33" r="5" fill="var(--c)"/>' +
+    '<text x="156" y="60" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing=".5">GLOBE</text>' +
+    '<rect x="112" y="72" width="88" height="36" rx="18" fill="#fff"/>' +
+    '<text x="156" y="98" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23" letter-spacing="2">DROP</text>',
+
+  /* SUM STACK: a 1-3-2 / 4-5 / 9 number pyramid where each block is the sum of the two below it, beside SUM STACK */
+  stack:
+    '<rect x="45" y="12" width="26" height="26" rx="6" fill="#fff"/><text x="58" y="31.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">9</text>' +
+    '<rect x="31" y="41" width="26" height="26" rx="6" fill="#fff"/><text x="44" y="60.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">4</text>' +
+    '<rect x="59" y="41" width="26" height="26" rx="6" fill="#fff"/><text x="72" y="60.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">5</text>' +
+    '<rect x="17" y="70" width="26" height="26" rx="6" fill="#fff"/><text x="30" y="89.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">1</text>' +
+    '<rect x="46.5" y="71.5" width="23" height="23" rx="6" fill="none" stroke="#fff" stroke-width="3"/><text x="58" y="89.12" text-anchor="middle" fill="#fff" class="wmt" font-size="17">3</text>' +
+    '<rect x="73" y="70" width="26" height="26" rx="6" fill="#fff"/><text x="86" y="89.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">2</text>' +
+    '<text x="156" y="58" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">SUM</text>' +
+    '<text x="156" y="96" text-anchor="middle" fill="none" stroke="#fff" stroke-width="2.6" class="wmt" font-size="31" letter-spacing="1">STACK</text>',
+
+  /* COLOR SPILL: COLOR as board cells the paint has flooded (filled) or not yet reached (outlined), dripping into SPILL */
+  spill:
+    '<rect x="23" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="38" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">C</text>' +
+    '<rect x="59" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="74" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">O</text>' +
+    '<rect x="95" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="110" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">L</text>' +
+    '<rect x="132.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="146" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">O</text>' +
+    '<rect x="168.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">R</text>' +
+    '<path d="M66 40v12a5 5 0 0 0 10 0V40M106 40v6a4 4 0 0 0 8 0v-6" fill="#fff"/>' +
+    '<text x="110" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">SPILL</text>' +
+    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>',
+
   /* Fallback for Gift Guess if ever re-enabled */
   gift:
     '<path d="M110 34c-12-16-28-14-26-4s16 8 26 4c10 4 24 6 26-4s-14-12-26 4z" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>' +
