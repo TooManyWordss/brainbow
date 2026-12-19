@@ -26,7 +26,7 @@
 
 /* --- on the colour: luminous top studio glow over the game's vibrant hue, white focus rings --- */
 #gameovl{--lipc:color-mix(in srgb,var(--c) 55%,#000);
-  background:radial-gradient(circle at 50% 0%,rgba(255,255,255,.18),transparent 62%),var(--c)}
+  background:var(--c)} /* solid colour, no glow */
 #gameovl :focus-visible{outline-color:#fff}
 
 /* --- square buttons on the colour (back, close, pause, hint, help) --- */
