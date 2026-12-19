@@ -133,7 +133,7 @@ function gameTile(g, size, done, idx){
 
 /* ---------- the Today board is a rainbow: one curved band per game, nested like the arcs of a real rainbow ----------
    Two games per colour (its two shades), red outside to violet inside; past 14 games the colours start again at red. Every band is the same shape and size and the stack simply
-   scrolls when it is taller than the screen; two clouds rest under the ends. A played puzzle's band goes slate grey. */
+   scrolls when it is taller than the screen; on phones the bands run edge to edge. A played puzzle's band goes slate grey. */
 /* the rainbow board shows 14 games: seven colours, two games each */
 const BOARD_MAX=14;
 const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8637','#13652A',
@@ -153,9 +153,7 @@ function rainbowHTML(list, done){
       (solved?tileStarsHTML(st,sc):'')+
     '</button>';
   }).join('');
-  const cloud='<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M18 58a16 16 0 0 1-2-32 22 22 0 0 1 40-12 18 18 0 0 1 32 6 16 16 0 0 1 16 20 13 13 0 0 1-4 18z"/></svg>';
-  return '<div class="rainbow" style="--rbs:'+(RB_S/RB_W*100).toFixed(3)+'%;--rbh:'+(RB_H/RB_W*100).toFixed(3)+'%;--rbt:'+(RB_T/RB_H*100).toFixed(3)+'%">'+bands+
-    '<div class="rb-clouds" aria-hidden="true"><span class="l">'+cloud+'</span><span class="r">'+cloud+'</span></div></div>';
+  return '<div class="rainbow" style="--rbs:'+(RB_S/RB_W*100).toFixed(3)+'%;--rbh:'+(RB_H/RB_W*100).toFixed(3)+'%;--rbt:'+(RB_T/RB_H*100).toFixed(3)+'%">'+bands+'</div>';
 }
 
 function vDaily(){

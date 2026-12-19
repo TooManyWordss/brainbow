@@ -358,7 +358,7 @@
 .lspec .lseg.on{box-shadow:none!important}
 
 /* ---------- rainbow board: nested arc bands, one per game (js/views/daily.js rainbowHTML) ---------- */
-.rainbow{position:relative;padding:4px 0 56px}
+.rainbow{position:relative;padding:4px 0 12px}
 /* each band's box is RB_W x RB_H; the next one tucks up by the arc's rise so their curved edges meet */
 .rb{position:relative;display:block;width:100%;padding:0;border:0;background:none;color:#fff;cursor:pointer;
   pointer-events:none;-webkit-tap-highlight-color:transparent}
@@ -377,8 +377,5 @@
 .rb.solved .rb-mark{opacity:.62}
 /* gold stars badge sits on the band's right shoulder */
 .rb .ltok{top:44%;right:7%;pointer-events:none}
-/* two clouds under the rainbow's ends */
-.rb-clouds{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:space-between;pointer-events:none}
-.rb-clouds span{width:30%;max-width:130px}
-.rb-clouds svg{display:block;width:100%;height:auto;fill:#F4F2FA}
-.rb-clouds .l{margin-left:-4%}.rb-clouds .r{margin-right:-4%;transform:scaleX(-1)}
+/* on phones the bands bleed past the page padding to both screen edges, so the colour runs unbroken across */
+@media (max-width:600px){.rainbow{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}}
