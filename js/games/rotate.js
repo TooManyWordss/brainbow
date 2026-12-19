@@ -13,6 +13,9 @@ IMPL.rotate=function(el){
       while(cs.length<k){ const [x,y]=pick(cs), d=pick([[1,0],[-1,0],[0,1],[0,-1]]), n=[x+d[0],y+d[1]]; if(has.has(n+'')) continue; has.add(n+''); cs.push(n); }
       /* must look different from its own mirror image, or the question has no answer */
       const R=rots(cs).map(key), M=rots(flip(cs)).map(key); if(M.some(m=>R.includes(m))) continue;
+      /* and must change under a half-turn (no S/Z shapes): otherwise the "turned" answer can look identical to the original
+         and the mirror has only 2 distinct turns, leaving fewer choices than the level promises */
+      if(R[2]===R[0]) continue;
       return cs; }
   }
   const rounds=Array.from({length:CFG.r},()=>{
@@ -31,7 +34,7 @@ IMPL.rotate=function(el){
     el.innerHTML='<div class="gwrap">'+
       (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked!=null?';animation-play-state:paused':'')+'"></i></div>':'')+
       '<div class="card shpbase">'+shapeHTML(Q.base,'big')+'</div>'+
-      '<div class="shpopts" style="grid-template-columns:repeat('+Math.min(Q.opts.length,5)+',1fr)">'+Q.opts.map((o,i)=>{ let c=''; if(picked!=null){ if(o.ok) c=' good'; else if(i===picked) c=' bad'; }
+      '<div class="shpopts" style="grid-template-columns:repeat('+Math.min(Q.opts.length,5)+',minmax(0,1fr))">'+Q.opts.map((o,i)=>{ let c=''; if(picked!=null){ if(o.ok) c=' good'; else if(i===picked) c=' bad'; }
         return '<button class="tac shpopt'+c+'" data-i="'+i+'" aria-label="Choice '+(i+1)+'">'+shapeHTML(o.cs)+'</button>'; }).join('')+'</div>'+
       gMsg(picked===-1?'Out of time':'',picked===-1?'bad':'')+'</div>';
   }
