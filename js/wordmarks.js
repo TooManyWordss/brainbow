@@ -242,7 +242,27 @@ const WORDMARKS = {
     '<rect x="168.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">R</text>' +
     '<path d="M66 40v12a5 5 0 0 0 10 0V40M106 40v6a4 4 0 0 0 8 0v-6" fill="#fff"/>' +
     '<text x="110" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">SPILL</text>' +
-    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>'
+    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>',
+
+  /* SLIDE SAFARI: letter tiles with one gap, the D about to slide up into it */
+  safari:
+    '<rect x="22" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="37.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">S</text><rect x="58" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="73.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">L</text><rect x="94" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="109.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">I</text><rect x="131.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" opacity=".6"/><rect x="166" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="181.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">E</text><rect x="130" y="48" width="30" height="30" rx="7" fill="#fff"/><text x="145.0" y="69.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">D</text><path d="M172 70V52M165 59l7-7 7 7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text x="110" y="114" text-anchor="middle" fill="#fff" class="wmt" font-size="33" letter-spacing="2">SAFARI</text>',
+
+  /* SLIP OUT: the bar leaving by the door */
+  slip:
+    '<rect x="22" y="14" width="118" height="42" rx="13" fill="#fff"/><text x="81" y="47" text-anchor="middle" fill="var(--c)" class="wmt" font-size="34" letter-spacing="2">SLIP</text><path d="M152 35h34M174 22l13 13-13 13" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="22" y="68" width="34" height="42" rx="10" fill="#fff" opacity=".45"/><text x="130" y="106" text-anchor="middle" fill="#fff" class="wmt" font-size="44" letter-spacing="3">OUT</text>',
+
+  /* PLOT IT: a field split into numbered rectangles */
+  plots:
+    '<rect x="20" y="14" width="180" height="96" rx="12" fill="none" stroke="#fff" stroke-width="5"/><path d="M20 66h180M136 66v44M164 14v52" stroke="#fff" stroke-width="5"/><text x="92" y="54" text-anchor="middle" fill="#fff" class="wmt" font-size="38" letter-spacing="2">PLOT</text><text x="182" y="50" text-anchor="middle" fill="#fff" class="wmt" font-size="25" opacity=".75">6</text><rect x="138.5" y="68.5" width="59" height="39" rx="8" fill="#fff"/><text x="168" y="100" text-anchor="middle" fill="var(--c)" class="wmt" font-size="32">IT</text><text x="78" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="27" opacity=".75">12</text>',
+
+  /* CAT NAPS: a sleeping cat face and drifting z letters */
+  catnap:
+    '<path d="M24 58V14q0-5 5-3l13 9h16l13-9q5-2 5 3v44q0 14-26 14T24 58z" fill="#fff"/><path d="M33 43q6 6 12 0M55 43q6 6 12 0" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/><path d="M46 53h8l-4 5z" fill="var(--c)"/><text x="142" y="62" text-anchor="middle" fill="#fff" class="wmt" font-size="50" letter-spacing="2">CAT</text><text x="98" y="113" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">NAPS</text><text x="176" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="24" opacity=".8">z</text><text x="194" y="86" text-anchor="middle" fill="#fff" class="wmt" font-size="18" opacity=".55">z</text>',
+
+  /* LETTER LOOP: the two Os are wheel stops joined by a swipe */
+  loop:
+    '<text x="110" y="46" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="2">LETTER</text><text x="46" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="48">L</text><circle cx="89" cy="91" r="19" fill="none" stroke="#fff" stroke-width="8"/><circle cx="133" cy="91" r="19" fill="none" stroke="#fff" stroke-width="8"/><path d="M89 91q22-26 44 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><circle cx="89" cy="91" r="5" fill="#fff"/><circle cx="133" cy="91" r="5" fill="#fff"/><text x="178" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="48">P</text>'
 };
 
 function wordmarkSVG(id, fallbackName){

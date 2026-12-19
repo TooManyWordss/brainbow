@@ -48,6 +48,8 @@ const rnd=n=>Math.floor(rand()*n);
 const pick=a=>a[rnd(a.length)];
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 /* pick a per-difficulty value: byDiff([easy,medium,hard,super,omega]) */
+/* whole days since 1970 for the puzzle date: games with a stored set of puzzles step through it one a day */
+const dayNo=()=>Math.round(Date.parse(playDate+'T00:00:00Z')/864e5);
 const byDiff=arr=>arr[diffLv()];
 const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
