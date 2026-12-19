@@ -51,6 +51,17 @@ export function createConfigRoutes(): Hono {
         goldPacks: Object.keys(GOLD_PACK_SKUS),
         plusPlans: Object.keys(PLUS_SKUS),
       },
+      auth: {
+        googleClientId:
+          (process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || '')
+            .split(',')[0]
+            ?.trim() || null,
+        appleClientId:
+          (process.env.APPLE_CLIENT_IDS || process.env.APPLE_CLIENT_ID || '')
+            .split(',')[0]
+            ?.trim() || null,
+        devProviderSignIn: process.env.NODE_ENV !== 'production',
+      },
       legal: {
         privacyUrl: '/legal/privacy',
         termsUrl: '/legal/terms',

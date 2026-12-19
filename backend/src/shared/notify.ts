@@ -1,4 +1,11 @@
-export type OpsEventKind = 'register_anon' | 'account_linked' | 'purchase' | (string & {});
+export type OpsEventKind =
+  | 'register_anon'
+  | 'register_email'
+  | 'link_email'
+  | 'login'
+  | 'account_linked'
+  | 'purchase'
+  | (string & {});
 
 const WEBHOOK_TIMEOUT_MS = 3_000;
 
@@ -11,7 +18,10 @@ function formatOpsSummary(kind: OpsEventKind, data: Record<string, unknown>): st
 
 function colorForKind(kind: OpsEventKind): number {
   if (kind === 'purchase') return 0xf59e0b;
-  if (kind === 'account_linked') return 0x10b981;
+  if (kind === 'account_linked' || kind === 'register_email' || kind === 'link_email') {
+    return 0x10b981;
+  }
+  if (kind === 'login') return 0x3b82f6;
   return 0x6366f1;
 }
 

@@ -8,7 +8,7 @@ IMPL.ripple=function(el){
     const words=[...DICT], out=[];
     for(let tries=0;out.length<n&&tries<400;tries++){
       const f=pick(words), d=new Map([[f,0]]), q=[f];
-      while(q.length){ const w=q.shift(); if(d.get(w)>=hi) continue;
+      for(let qi=0;qi<q.length;qi++){ const w=q[qi]; /* index, not shift(): O(1) per step */ if(d.get(w)>=hi) continue;
         for(let i=0;i<w.length;i++) for(const ch of ABC){ const x=w.slice(0,i)+ch+w.slice(i+1); if(!d.has(x)&&DICT.has(x)){ d.set(x,d.get(w)+1); q.push(x); } } }
       const ok=[...d].filter(([w,k])=>k>=lo&&k<=hi&&!out.some(l=>l.f===f||l.t===w));
       if(ok.length){ const [t,k]=pick(ok); out.push({f,t,par:k}); } }
@@ -50,7 +50,7 @@ IMPL.ripple=function(el){
   /* shortest ladder from the current word, for hints */
   function solve(){
     const goal=ladders[li].t, prev=new Map([[cur,null]]), q=[cur];
-    while(q.length){ const w=q.shift(); if(w===goal) break;
+    for(let qi=0;qi<q.length;qi++){ const w=q[qi]; if(w===goal) break;
       for(let i=0;i<w.length;i++) for(const ch of ABC){ const n=w.slice(0,i)+ch+w.slice(i+1);
         if(!prev.has(n)&&DICT.has(n)){ prev.set(n,w); q.push(n); } } }
     if(!prev.has(goal)) return null;

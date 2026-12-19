@@ -8,6 +8,13 @@
 function apiBase(){
   let u=(typeof window!=='undefined'&&window.BRAINBOW_API_URL)||'';
   if(!u){ try{ u=localStorage.getItem('brainbow_api_url')||''; }catch(e){} }
+  /* local dev only: a page served over plain http from this machine or the LAN (npm run dev:lan) uses the API on :3001.
+     Native builds load from capacitor:// or https://localhost and must get BRAINBOW_API_URL injected at build time
+     (Android emulator: http://10.0.2.2:3001), so they never point at the phone itself by mistake. */
+  if(!u&&typeof location!=='undefined'&&location.protocol==='http:'&&
+     /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname)){
+    return 'http://'+location.hostname+':3001';
+  }
   return String(u||'').trim().replace(/\/+$/,'');
 }
 function jwtSub(token){
@@ -27,10 +34,38 @@ function localTimezone(){
 const REST_CLOUD={
   tokenKey:'brainbow_token',
   uidKey:'brainbow_uid',
+  authConfigCache:null,
   getToken(){ try{ return localStorage.getItem(this.tokenKey)||''; }catch(e){ return ''; } },
   setToken(t){ try{ if(t) localStorage.setItem(this.tokenKey,t); else localStorage.removeItem(this.tokenKey); }catch(e){} },
   getUid(){ try{ return localStorage.getItem(this.uidKey)||''; }catch(e){ return ''; } },
   setUid(id){ try{ if(id) localStorage.setItem(this.uidKey,id); else localStorage.removeItem(this.uidKey); }catch(e){} },
+  async getAuthConfig(){
+    const winGoogle=(typeof window!=='undefined'&&window.BRAINBOW_GOOGLE_CLIENT_ID)?String(window.BRAINBOW_GOOGLE_CLIENT_ID).trim():null;
+    const winApple=(typeof window!=='undefined'&&window.BRAINBOW_APPLE_CLIENT_ID)?String(window.BRAINBOW_APPLE_CLIENT_ID).trim():null;
+    if(this.authConfigCache){
+      return {
+        googleClientId:this.authConfigCache.googleClientId||winGoogle||null,
+        appleClientId:this.authConfigCache.appleClientId||winApple||null,
+        devProviderSignIn:!!this.authConfigCache.devProviderSignIn
+      };
+    }
+    try{
+      const res=await inTime(this.req('/v1/config',{noAuth:true}),5000);
+      const a=(res&&res.auth&&typeof res.auth==='object')?res.auth:{};
+      this.authConfigCache={
+        googleClientId:(typeof a.googleClientId==='string'&&a.googleClientId.trim())?a.googleClientId.trim():(winGoogle||null),
+        appleClientId:(typeof a.appleClientId==='string'&&a.appleClientId.trim())?a.appleClientId.trim():(winApple||null),
+        devProviderSignIn:!!a.devProviderSignIn
+      };
+      return this.authConfigCache;
+    }catch(e){
+      return {
+        googleClientId:winGoogle||null,
+        appleClientId:winApple||null,
+        devProviderSignIn:false
+      };
+    }
+  },
   async req(path,opts){
     const base=apiBase();
     if(!base) throw {code:'unavailable',message:'No API URL configured'};
@@ -43,13 +78,19 @@ const REST_CLOUD={
     if(token) headers.Authorization='Bearer '+token;
     let body=o.body;
     if(body!==undefined&&typeof body!=='string'){ headers['Content-Type']='application/json'; body=JSON.stringify(body); }
-    const res=await fetch(base+path,{method:o.method||'GET',headers,body});
+    /* never hang: a stalled server or dropped Wi-Fi fails in 12s instead of leaving a spinner forever */
+    const ctl=typeof AbortController==='function'?new AbortController():null;
+    const killT=ctl?setTimeout(()=>ctl.abort(),o.timeoutMs||12000):0;
+    let res;
+    try{ res=await fetch(base+path,{method:o.method||'GET',headers,body,signal:ctl?ctl.signal:undefined}); }
+    catch(e){ throw (e&&e.name==='AbortError')?{code:'timeout',message:'The server took too long to respond'}:{code:'unavailable',message:'Can’t reach the Brainbow server'}; }
+    finally{ clearTimeout(killT); }
     let data=null;
     const ct=(res.headers&&res.headers.get('content-type'))||'';
     if(res.status!==204&&ct.indexOf('application/json')>=0){ try{ data=await res.json(); }catch(e){} }
     if(!res.ok){
       const code=res.status===401?'unauthenticated':res.status===403?'permission-denied':res.status===400?'invalid-argument':'http-'+res.status;
-      throw {code,status:res.status,message:(data&&(data.error||data.message))||res.statusText||'Request failed'};
+      throw {code,status:res.status,error:(data&&data.error)||null,message:(data&&(data.message||data.error))||res.statusText||'Request failed'};
     }
     return data||{};
   },
@@ -138,6 +179,200 @@ const REST_CLOUD={
     try{ if(this.getToken()) await inTime(this.req('/v1/me',{method:'DELETE'}),8000); }catch(e){}
     this.setToken(''); this.setUid('');
     try{ localStorage.removeItem('brainbow'); }catch(e){}
+  },
+  async signup(opts){
+    const o=opts||{};
+    const email=String(o.email||'').trim().toLowerCase();
+    const password=String(o.password||'');
+    const displayName=String(o.displayName||(S&&S.name)||'Player').trim().slice(0,16)||'Player';
+    const countryFlag=String(o.countryFlag||(S&&S.flag)||'🌐')||'🌐';
+    const res=await inTime(this.req('/v1/auth/signup',{
+      method:'POST',
+      body:{email,password,displayName,countryFlag,timezone:localTimezone()}
+    }),10000);
+    const token=res.token||res.accessToken||res.jwt||'';
+    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
+    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
+    this.setToken(token); this.setUid(String(userId));
+    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false;
+    S.account={provider:res.provider||'email',email:res.email||email};
+    if(res.displayName||o.displayName) S.name=String(res.displayName||displayName).trim().slice(0,16)||'Player';
+    if(o.countryFlag) S.flag=countryFlag;
+    S.prefs.seenAuth=true;
+    S.updated=Date.now();
+    storeLocal();
+    pulled=false;
+    await flush();
+    startLB();
+    return res;
+  },
+  async login(opts){
+    const o=opts||{};
+    const email=String(o.email||'').trim().toLowerCase();
+    const password=String(o.password||'');
+    const res=await inTime(this.req('/v1/auth/login',{
+      method:'POST',
+      noAuth:true,
+      body:{email,password}
+    }),10000);
+    const token=res.token||res.accessToken||res.jwt||'';
+    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
+    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
+    if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+    clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
+    lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
+    const prev=S.prefs||{};
+    S=DEF();
+    S.prefs=Object.assign(DEF().prefs,{
+      theme:prev.theme||'system',
+      sound:prev.sound!==false,
+      haptics:prev.haptics!==false,
+      avatarMode:prev.avatarMode||'bust',
+      seenIntro:prev.seenIntro!==undefined?!!prev.seenIntro:true,
+      seenAuth:true
+    });
+    if(typeof freshToday==='function') freshToday();
+    if(typeof avLeave==='function') avLeave();
+    this.setToken(token); this.setUid(String(userId));
+    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false; pulled=false; dirty=false;
+    S.account={provider:res.provider||'email',email:res.email||email};
+    if(res.displayName) S.name=String(res.displayName).trim().slice(0,16)||'Player';
+    S.prefs.seenAuth=true;
+    storeLocal();
+    await pull();
+    startLB();
+    return res;
+  },
+  async oauth(opts){
+    const o=opts||{};
+    const provider=o.provider==='apple'?'apple':(o.provider==='google'?'google':'');
+    if(!provider) throw {code:'invalid-argument',message:'Unsupported OAuth provider'};
+    const identityToken=(typeof o.identityToken==='string'&&o.identityToken.trim())?o.identityToken.trim():undefined;
+    const providerSub=(typeof o.providerSub==='string'&&o.providerSub.trim())?o.providerSub.trim():undefined;
+    const email=(typeof o.email==='string'&&o.email.trim())?o.email.trim().toLowerCase():undefined;
+    const displayName=(typeof o.displayName==='string'&&o.displayName.trim())?o.displayName.trim().slice(0,16):'';
+    const countryFlag=(typeof o.countryFlag==='string'&&o.countryFlag.trim())?o.countryFlag.trim():'';
+    const mode=o.mode||'signin';
+    const isGuest=!S.account||S.account.provider==='anonymous'||S.account.provider==='guest';
+    const shouldLink=(mode==='signup'||mode==='link')&&Boolean(this.getToken())&&isGuest;
+
+    if(shouldLink){
+      const linkBody={provider};
+      if(identityToken) linkBody.identityToken=identityToken;
+      if(providerSub) linkBody.providerSub=providerSub;
+      if(email) linkBody.email=email;
+      try{
+        const res=await inTime(this.req('/v1/auth/link',{method:'POST',body:linkBody}),10000);
+        const token=res.token||res.accessToken||res.jwt||'';
+        const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
+        if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
+        this.setToken(token); this.setUid(String(userId));
+        DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false;
+        S.account={provider:res.provider||provider,email:res.email||email||null};
+        const profPatch={};
+        if(displayName&&displayName!==S.name){ S.name=displayName; profPatch.displayName=displayName; }
+        if(countryFlag&&countryFlag!==S.flag){ S.flag=countryFlag; profPatch.countryFlag=countryFlag; }
+        if(Object.keys(profPatch).length){
+          S.syncQueue=Array.isArray(S.syncQueue)?S.syncQueue:[];
+          S.syncQueue.push({
+            idempotencyKey:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
+            type:'profile_updated',
+            payload:profPatch,
+            occurredAt:Date.now()
+          });
+        }
+        S.prefs.seenAuth=true;
+        S.updated=Date.now();
+        storeLocal();
+        pulled=false;
+        await flush();
+        startLB();
+        return res;
+      }catch(err){
+        /* If the stored guest token was stale/revoked, fall back cleanly to /v1/auth/signin */
+        if(!(err&&err.status===401&&err.error==='unauthorized')) throw err;
+        this.setToken(''); this.setUid('');
+      }
+    }
+
+    const signInBody={
+      provider,
+      displayName:displayName||(S&&S.name)||'Player',
+      countryFlag:countryFlag||(S&&S.flag)||'🌐',
+      timezone:localTimezone()
+    };
+    if(identityToken) signInBody.identityToken=identityToken;
+    if(providerSub) signInBody.providerSub=providerSub;
+    if(email) signInBody.email=email;
+
+    const res=await inTime(this.req('/v1/auth/signin',{
+      method:'POST',
+      noAuth:true,
+      body:signInBody
+    }),10000);
+    const token=res.token||res.accessToken||res.jwt||'';
+    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
+    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
+
+    if(!res.isNewUser){
+      if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+      clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
+      lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
+      const prev=S.prefs||{};
+      S=DEF();
+      S.prefs=Object.assign(DEF().prefs,{
+        theme:prev.theme||'system',
+        sound:prev.sound!==false,
+        haptics:prev.haptics!==false,
+        avatarMode:prev.avatarMode||'bust',
+        seenIntro:prev.seenIntro!==undefined?!!prev.seenIntro:true,
+        seenAuth:true
+      });
+      if(typeof freshToday==='function') freshToday();
+      if(typeof avLeave==='function') avLeave();
+    }
+
+    this.setToken(token); this.setUid(String(userId));
+    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false; pulled=false; dirty=false;
+    S.account={provider:res.provider||provider,email:res.email||email||null};
+    S.prefs.seenAuth=true;
+    if(displayName&&res.isNewUser) S.name=displayName;
+    if(countryFlag&&res.isNewUser) S.flag=countryFlag;
+    storeLocal();
+    await pull();
+    startLB();
+    return res;
+  },
+  async continueAsGuest(){
+    S.prefs.seenAuth=true;
+    storeLocal();
+    if(apiBase()&&!this.getToken()&&navigator.onLine!==false){
+      initSync().catch(()=>{});
+    }
+  },
+  async signOut(){
+    clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
+    if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+    this.setToken(''); this.setUid('');
+    DBNS=null; CLOUD.db=null; CLOUD.mode=null; UID=null;
+    pulled=false; dirty=false; syncBlocked=false; syncErr=false;
+    lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null; dbTried=true;
+    const prev=S.prefs||{};
+    S=DEF();
+    S.prefs=Object.assign(DEF().prefs,{
+      theme:prev.theme||'system',
+      sound:prev.sound!==false,
+      haptics:prev.haptics!==false,
+      avatarMode:prev.avatarMode||'bust',
+      seenIntro:true,
+      seenAuth:false
+    });
+    if(typeof freshToday==='function') freshToday();
+    if(typeof avLeave==='function') avLeave();
+    storeLocal();
+    if(typeof renderHeader==='function') renderHeader();
+    if(typeof renderView==='function') renderView();
+    if(typeof openAuth==='function') openAuth({mode:'login',afterSignOut:true});
   }
 };
 
@@ -217,6 +452,12 @@ function applyServerState(res){
 
   const uid=firstDef(res.userId,res.user_id,u.id,p.user_id);
   if(uid&&!UID) UID=String(uid);
+
+  const authProvider=firstDef(res.authProvider,res.auth_provider,u.authProvider,u.auth_provider,p.authProvider,p.auth_provider);
+  if(typeof authProvider==='string'&&authProvider){
+    const authEmail=firstDef(res.email,u.email,p.email);
+    S.account={provider:authProvider,email:(typeof authEmail==='string'&&authEmail)?authEmail:null};
+  }
 
   const name=firstDef(p.display_name,p.displayName,res.display_name,res.displayName,res.name);
   if(typeof name==='string'&&name.trim()) S.name=name.trim().slice(0,16);
@@ -410,10 +651,13 @@ async function pull(){
   if(pulled) return true;
   if(!DBNS||!UID||wiping||navigator.onLine===false) return false;
   if(CLOUD.mode==='rest'){
+    const reqUid=UID;
     try{
       const data=await inTime(CLOUD.rest.pull());
+      if(UID!==reqUid||wiping) return false;
       applyServerState(data);
     }catch(e){
+      if(UID!==reqUid) return false;
       if(e&&e.status===401){ syncBlocked=true; if(cur==='live') renderView(); }
       return false;
     }
@@ -438,9 +682,12 @@ async function pull(){
 /* flush pending REST syncQueue batches (up to 50 events per request) and reconcile server state */
 async function flushRestQueue(){
   if(!Array.isArray(S.syncQueue)||!S.syncQueue.length) return true;
+  const reqUid=UID;
   while(S.syncQueue.length>0){
+    if(UID!==reqUid||wiping) return false;
     const batch=S.syncQueue.slice(0,50);
     const res=await inTime(CLOUD.rest.flush(batch));
+    if(UID!==reqUid||wiping) return false;
     const extractKeys=arr=>Array.isArray(arr)?arr.map(x=>typeof x==='string'?x:(x&&(x.id||x.idempotencyKey)||(x&&typeof x.index==='number'&&batch[x.index]?batch[x.index].idempotencyKey:null))).filter(Boolean):[];
     const keys=extractKeys(res&&res.processedKeys).concat(extractKeys(res&&res.acceptedKeys),extractKeys(res&&res.processed));
     const dupes=extractKeys(res&&res.duplicateKeys);
@@ -556,6 +803,10 @@ function setLeaderboardScope(nextScope){
   }
 }
 async function initSync(){
+  if(apiBase()&&!REST_CLOUD.getToken()&&!(S&&S.prefs&&S.prefs.seenAuth)){
+    dbTried=true;
+    return;
+  }
   /* the runtime can take a minute to answer "no cloud here": show the offline board meanwhile */
   const slow=setTimeout(()=>{ if(!dbTried){ dbTried=true; if(cur==='live') renderView(); } },12000);
   let c=null; try{ c=await CLOUD.init(); }catch(e){}

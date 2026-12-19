@@ -22,9 +22,11 @@ function getAllowedOrigins(): Set<string> {
     'http://localhost:5173',
     'http://localhost:8000',
     'http://localhost:8080',
+    'http://localhost:8765',
     'http://127.0.0.1:5173',
     'http://127.0.0.1:3000',
     'http://127.0.0.1:8000',
+    'http://127.0.0.1:8765',
   ];
   const fromEnv = (process.env.CORS_ORIGINS ?? '')
     .split(',')
@@ -137,6 +139,12 @@ export function createApp(): Hono {
         if (!origin) return '*';
         if (allowedOrigins.has('*') || allowedOrigins.has(origin)) return origin;
         if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return origin;
+        // dev only: a phone on the same Wi-Fi opening the app from this machine (npm run dev:lan)
+        if (
+          process.env.NODE_ENV !== 'production' &&
+          /^http:\/\/(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):\d+$/i.test(origin)
+        )
+          return origin;
         return '';
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

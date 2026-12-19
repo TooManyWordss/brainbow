@@ -5,6 +5,12 @@
    re-renders from calendar taps, sync updates or edits show the final state straight away.
    Content is visible by default in CSS. From-states are set in the same task as the new HTML, so nothing flashes,
    and under prefers-reduced-motion nothing is set at all. Only transform/opacity move. */
+/* ScrollTrigger keeps an empty requestAnimationFrame loop running forever (_rafBugFix, a Firefox repaint workaround).
+   Elsewhere it only wakes the page ~60-120 times a second for nothing, so outside Firefox that one loop is dropped. */
+if(!/Firefox\//.test(navigator.userAgent)){
+  const raf=window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame=cb=>(cb&&cb.name==='_rafBugFix')?0:raf(cb);
+}
 gsap.registerPlugin(ScrollTrigger, Flip);
 ScrollTrigger.config({ignoreMobileResize:true});
 
@@ -242,4 +248,34 @@ const MOTION=(()=>{
       gsap.timeline().to(parts,{scale:1.12,duration:.12,ease:'power2.out'}).to(parts,{scale:1,duration:.4,ease:'back.out(3)',clearProps:'transform'});
     }
   };
+})();
+
+/* Idle shine. One short wave every few seconds sweeps the tiles on screen, the hero, the top ribbon and the streak
+   sun (CSS: .shine ...). It replaces ~30 endless CSS loops that kept a mid-range phone's main thread ~90% busy while
+   the player was only looking at Today; between waves the page is idle. Skipped while hidden, in a game or a sheet,
+   and never runs under reduced motion. */
+const SHINE=(()=>{
+  const root=document.documentElement, EVERY=6500;
+  const rm=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+  let timer=0, endT=0, io=null;
+  function watch(){
+    const fresh=$$('#view .lt:not([data-io]),#view .hero:not([data-io])'); if(!fresh.length) return;
+    if(!('IntersectionObserver' in window)){ fresh.forEach(e=>{ e.dataset.io='1'; e.classList.add('inview'); }); return; }
+    if(!io) io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('inview',e.isIntersecting)));
+    io.disconnect(); /* forget tiles from earlier renders so their detached nodes can be collected */
+    $$('#view .lt,#view .hero').forEach(e=>{ e.dataset.io='1'; io.observe(e); });
+  }
+  function wave(){
+    clearTimeout(timer); timer=setTimeout(wave,EVERY);
+    if(rm.matches||document.hidden) return;
+    const ov=$('#gameovl'), sw=$('#sheetwrap'); if((ov&&!ov.hidden)||(sw&&!sw.hidden)||$('#auth')||$('#intro')) return;
+    watch();
+    const vis=$$('#view .lt.inview').map(e=>[e,e.getBoundingClientRect()]).sort((a,b)=>(a[1].top+a[1].left*.6)-(b[1].top+b[1].left*.6));
+    vis.forEach(([e],i)=>e.style.setProperty('--sd',(i*.11).toFixed(2)+'s'));
+    root.classList.add('shine'); clearTimeout(endT);
+    endT=setTimeout(()=>root.classList.toggle('shine',false),1700+vis.length*110);
+  }
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) root.classList.toggle('shine',false); });
+  timer=setTimeout(wave,1800);
+  return {watch,wave};
 })();

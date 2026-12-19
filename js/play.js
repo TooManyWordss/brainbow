@@ -113,9 +113,10 @@ function drawResult(R){
     :'Practice replay. Beat your daily best to raise your rank.';
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result">'+
-    '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
+    '<div class="itop rtop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
+      logoHTML(g,'sm')+
       '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
-    '<div class="rhero">'+logoHTML(g,'sm')+
+    '<div class="rhero">'+
       '<div class="stars" role="img" aria-label="'+st+' of 3 stars">'+[0,1,2].map(i=>'<span class="'+(i<st?'on':'')+'" style="--sd:'+(0.28+i*0.16)+'s;animation-delay:'+(0.28+i*0.16)+'s">'+ICO.star+(i<st?'<i class="sp sp1" aria-hidden="true"></i><i class="sp sp2" aria-hidden="true"></i>':'')+'</span>').join('')+'</div>'+
       '<h2 class="rhead">'+head+'</h2>'+
       (R.sub?'<div class="rsub">'+esc(R.sub)+'</div>':'')+'</div>'+
@@ -139,9 +140,9 @@ function drawResult(R){
       (next?'<button class="btn primary block ibig" data-act="open" data-g="'+next.id+'" aria-label="Next puzzle: '+esc(next.name)+'">'+
               '<span class="nxg" style="--gc:'+next.c+'" aria-hidden="true">'+glyphSVG(next.id)+'</span><span class="nxn">Next: '+esc(next.name)+'</span>'+ICO.arrow+'</button>'
            :'<button class="btn primary block ibig" data-act="closegame">All solved. Back to puzzles</button>')+
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+
-        '<button class="btn block iline" style="padding-inline:12px" data-act="shareresult">Share result</button>'+
-        '<button class="btn block iline" style="padding-inline:12px" data-act="replay" data-g="'+g.id+'">Play again</button>'+
+      '<div class="rsubacts">'+
+        '<button class="btn block iline" data-act="shareresult">Share result</button>'+
+        '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+
       '</div></div>'+
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();

@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
 import { ensureMonthlyPlusFreezeRefill } from './bootstrap.js';
@@ -50,17 +50,1056 @@ const adminGrantSchema = z
     { message: 'Provide at least one of gold, plusDays, or streakFreezes' },
   );
 
+const SIGNUP_EVENT_TYPES_SQL = `('register_email', 'register_anon', 'link_email', 'link_apple', 'link_google')`;
+
+function renderAdminDashboardHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brainbow Admin · Live Monitoring</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #F6F4EE;
+    --surface: #FFFFFF;
+    --surface-2: #FAF8F3;
+    --ink: #18162B;
+    --ink-2: #3F3C54;
+    --mut: #6A667E;
+    --line: #E5E0D5;
+    --line-strong: #D4CEC0;
+    --accent: #3A6FF7;
+    --accent-soft: rgba(58, 111, 247, 0.11);
+    --green: #169B62;
+    --green-soft: rgba(22, 155, 98, 0.12);
+    --amber: #C97A00;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --purple: #7C3AED;
+    --purple-soft: rgba(124, 58, 237, 0.12);
+    --pink: #DB2777;
+    --pink-soft: rgba(219, 39, 119, 0.12);
+    --red: #DC2626;
+    --red-soft: rgba(220, 38, 38, 0.12);
+    --teal: #0D9488;
+    --teal-soft: rgba(13, 148, 136, 0.12);
+    --shadow: 0 1px 2px rgba(24, 22, 43, 0.05), 0 8px 24px rgba(24, 22, 43, 0.04);
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #100F17;
+      --surface: #181623;
+      --surface-2: #1F1D2D;
+      --ink: #F4F2FA;
+      --ink-2: #D4D0E5;
+      --mut: #9B96B2;
+      --line: #2B283A;
+      --line-strong: #3A364F;
+      --accent: #6893FF;
+      --accent-soft: rgba(104, 147, 255, 0.16);
+      --green: #34D399;
+      --green-soft: rgba(52, 211, 153, 0.16);
+      --amber: #FBBF24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --purple: #A78BFA;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --pink: #F472B6;
+      --pink-soft: rgba(244, 114, 182, 0.16);
+      --red: #F87171;
+      --red-soft: rgba(248, 113, 113, 0.16);
+      --teal: #2DD4BF;
+      --teal-soft: rgba(45, 212, 191, 0.16);
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.24);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .rainbow-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #FF4D6D 0%, #FF8E3C 20%, #FFD166 40%, #2EC4B6 60%, #3A86FF 80%, #8338EC 100%);
+    z-index: 100;
+  }
+  .hidden { display: none !important; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Auth Gate */
+  .gate-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .gate-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 32px 28px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #FF4D6D 0%, #FF8E3C 28%, #FFD166 52%, #2EC4B6 76%, #3A86FF 100%);
+    display: grid;
+    place-items: center;
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.04em;
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(58, 134, 255, 0.25);
+  }
+  .brand-title { font-size: 19px; font-weight: 800; letter-spacing: -0.025em; margin: 0; }
+  .brand-sub { font-size: 13px; color: var(--mut); margin: 2px 0 0; }
+  .gate-desc { font-size: 14px; color: var(--mut); margin: 0 0 20px; }
+  .field-label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mut); margin-bottom: 6px; }
+  .input-row { display: flex; gap: 8px; }
+  .input {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); border-color: var(--mut); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: transparent;
+    height: 42px;
+    width: 100%;
+    margin-top: 14px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .btn-primary:hover { opacity: 0.92; background: var(--ink); border-color: transparent; }
+  .btn-danger { color: var(--red); border-color: var(--line); }
+  .btn-danger:hover { background: var(--red-soft); border-color: var(--red); }
+  .btn-active { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+  .btn-icon { width: 42px; height: 42px; padding: 0; flex-shrink: 0; }
+  .err-banner {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .gate-note {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--mut);
+    text-align: center;
+  }
+
+  /* Dashboard Shell */
+  .shell {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 20px 20px 56px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 8px 0 22px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .pulse-dot.on { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+  .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .updated-label { font-size: 12px; color: var(--mut); margin-right: 4px; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 1180px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mut);
+    margin-bottom: 8px;
+  }
+  .kpi-val {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .kpi-val-sm { font-size: 21px; }
+  .kpi-sub {
+    margin-top: 7px;
+    font-size: 12px;
+    color: var(--mut);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .panel-title-wrap { display: flex; align-items: center; gap: 10px; }
+  .panel-title { font-size: 15px; font-weight: 800; letter-spacing: -0.015em; margin: 0; }
+  .count-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--line);
+    color: var(--ink-2);
+  }
+
+  /* Filter Pills */
+  .pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill:hover { border-color: var(--ink); color: var(--ink); }
+  .pill.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Search box */
+  .search-input {
+    width: 290px;
+    max-width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    outline: none;
+  }
+  .search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* Tables & Feed */
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--mut);
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--surface-2); }
+  .align-right { text-align: right; }
+
+  .feed-scroll { max-height: 420px; overflow-y: auto; }
+  .player-cell { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+  .flag { font-size: 17px; line-height: 1; }
+  .player-name { font-weight: 700; color: var(--ink); }
+  .sub-text { font-size: 11px; color: var(--mut); }
+  .email-cell { color: var(--ink-2); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .b-email { background: var(--accent-soft); color: var(--accent); }
+  .b-signup { background: var(--green-soft); color: var(--green); }
+  .b-login { background: var(--purple-soft); color: var(--purple); }
+  .b-guest { background: var(--amber-soft); color: var(--amber); }
+  .b-apple { background: var(--line); color: var(--ink); }
+  .b-google { background: var(--pink-soft); color: var(--pink); }
+  .b-danger { background: var(--red-soft); color: var(--red); }
+  .b-platform { background: var(--teal-soft); color: var(--teal); text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
+  .b-plus { background: linear-gradient(90deg, rgba(255,77,109,0.16), rgba(58,134,255,0.16)); color: var(--accent); margin-left: 6px; font-size: 10px; }
+
+  .time-rel { font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .time-abs { font-size: 11px; color: var(--mut); white-space: nowrap; }
+  .empty-state { padding: 36px 20px; text-align: center; color: var(--mut); font-size: 14px; }
+  .status-banner {
+    margin-bottom: 16px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="rainbow-bar"></div>
+
+<!-- Key Gate -->
+<div id="gate" class="gate-wrap">
+  <form id="gate-form" class="gate-card" autocomplete="off">
+    <div class="brand-row">
+      <div class="brand-mark">B</div>
+      <div>
+        <h1 class="brand-title">Brainbow Admin</h1>
+        <div class="brand-sub">Live Monitoring Dashboard</div>
+      </div>
+    </div>
+    <p class="gate-desc">Enter your <span class="mono">X-Admin-Key</span> to inspect live sign-ups, logins, and player activity.</p>
+    <label class="field-label" for="key-input">Admin API Key</label>
+    <div class="input-row">
+      <input id="key-input" class="input mono" type="password" placeholder="Paste X-Admin-Key" required autocomplete="off" spellcheck="false">
+      <button id="toggle-vis" class="btn btn-icon" type="button" title="Show/hide key">👁</button>
+    </div>
+    <button id="unlock-btn" class="btn btn-primary" type="submit">Unlock Dashboard</button>
+    <div id="gate-err" class="err-banner hidden"></div>
+    <div class="gate-note">Stored only in this browser tab&#39;s <span class="mono">sessionStorage</span>.</div>
+  </form>
+</div>
+
+<!-- Dashboard -->
+<div id="dash" class="shell hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">B</div>
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h1 class="brand-title">Brainbow Admin</h1>
+          <span class="live-chip"><span id="live-dot" class="pulse-dot on"></span>Live Monitoring</span>
+        </div>
+        <div id="sub-meta" class="brand-sub">Sign-ups, sign-ins, and active player telemetry</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="updated-at" class="updated-label num">Not synced</span>
+      <button id="auto-btn" class="btn btn-active" type="button" title="Toggle 15s auto-refresh">
+        <span id="auto-dot" class="pulse-dot on"></span>
+        <span id="auto-label">Auto 15s: ON</span>
+      </button>
+      <button id="refresh-btn" class="btn" type="button">↻ Refresh</button>
+      <button id="lock-btn" class="btn btn-danger" type="button">Lock / Sign out</button>
+    </div>
+  </header>
+
+  <div id="dash-err" class="status-banner hidden"></div>
+
+  <!-- KPI Strip -->
+  <section class="kpi-grid" aria-label="Key Performance Indicators">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Users</div>
+      <div id="kpi-total-users" class="kpi-val num">—</div>
+      <div id="kpi-total-sub" class="kpi-sub">Loading…</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Email Sign-Ups</div>
+      <div id="kpi-email-users" class="kpi-val num">—</div>
+      <div id="kpi-providers-sub" class="kpi-sub">Apple / Google</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Guest Players</div>
+      <div id="kpi-guest-users" class="kpi-val num">—</div>
+      <div id="kpi-guest-sub" class="kpi-sub">Anonymous accounts</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Sign-Ups Today</div>
+      <div id="kpi-signups-today" class="kpi-val num">—</div>
+      <div id="kpi-signups-sub" class="kpi-sub">UTC today</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Logins Today</div>
+      <div id="kpi-logins-today" class="kpi-val num">—</div>
+      <div id="kpi-logins-sub" class="kpi-sub">UTC today</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">DAU / WAU / MAU</div>
+      <div id="kpi-active-ratio" class="kpi-val kpi-val-sm num">—</div>
+      <div id="kpi-active-sub" class="kpi-sub">Active players</div>
+    </div>
+  </section>
+
+  <!-- Live Auth Feed -->
+  <section class="panel" aria-label="Live Sign-Up and Sign-In Feed">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">Live Sign-Up &amp; Sign-In Feed</h2>
+        <span id="feed-count" class="count-pill num">0</span>
+      </div>
+      <div class="pills" role="group" aria-label="Filter auth events">
+        <button class="pill active" data-filter="all" type="button">All</button>
+        <button class="pill" data-filter="signup" type="button">Sign-Ups</button>
+        <button class="pill" data-filter="login" type="button">Sign-Ins</button>
+      </div>
+    </div>
+    <div class="table-wrap feed-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Player</th>
+            <th>Email</th>
+            <th>Platform</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="feed-body">
+          <tr><td colspan="5" class="empty-state">Loading auth events…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Searchable Users Table -->
+  <section class="panel" aria-label="Searchable Users">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">Players Directory</h2>
+        <span id="users-count" class="count-pill num">0</span>
+      </div>
+      <input id="user-search" class="search-input" type="search" placeholder="Search name, email, or UUID…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th>Email</th>
+            <th>Auth</th>
+            <th class="align-right">Mind</th>
+            <th class="align-right">Points</th>
+            <th class="align-right">Solves</th>
+            <th class="align-right">Streak</th>
+            <th>Created</th>
+            <th>Last Sign-In</th>
+          </tr>
+        </thead>
+        <tbody id="users-body">
+          <tr><td colspan="9" class="empty-state">Loading players…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'brainbow_admin_key';
+  const REFRESH_MS = 15000;
+
+  let adminKey = '';
+  let eventFilter = 'all';
+  let searchQuery = '';
+  let autoRefresh = true;
+  let refreshTimer = null;
+  let searchTimer = null;
+  let isFetching = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(v) {
+    if (v === null || v === undefined) return '';
+    return String(v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmtNum(n) {
+    const num = Number(n ?? 0);
+    return Number.isFinite(num) ? num.toLocaleString() : '0';
+  }
+
+  function fmtRelative(iso) {
+    if (!iso) return 'Never';
+    const ts = Date.parse(iso);
+    if (!Number.isFinite(ts)) return '—';
+    const diffSec = Math.round((Date.now() - ts) / 1000);
+    if (diffSec < 10) return 'just now';
+    if (diffSec < 60) return diffSec + 's ago';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return diffMin + 'm ago';
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return diffHr + 'h ago';
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 30) return diffDay + 'd ago';
+    return Math.floor(diffDay / 30) + 'mo ago';
+  }
+
+  function fmtExact(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  }
+
+  function eventBadgeClass(type) {
+    switch (type) {
+      case 'register_email':
+      case 'link_email':
+        return 'b-signup';
+      case 'login':
+        return 'b-login';
+      case 'register_anon':
+        return 'b-guest';
+      case 'link_apple':
+        return 'b-apple';
+      case 'link_google':
+        return 'b-google';
+      case 'delete_account':
+        return 'b-danger';
+      default:
+        return 'b-email';
+    }
+  }
+
+  function providerBadge(provider) {
+    const p = String(provider || 'anonymous').toLowerCase();
+    if (p === 'email') return '<span class="badge b-email">email</span>';
+    if (p === 'apple') return '<span class="badge b-apple">apple</span>';
+    if (p === 'google') return '<span class="badge b-google">google</span>';
+    if (p === 'anonymous') return '<span class="badge b-guest">guest</span>';
+    return '<span class="badge b-email">' + esc(p) + '</span>';
+  }
+
+  async function apiGet(path) {
+    const res = await fetch(path, {
+      headers: { 'X-Admin-Key': adminKey },
+      cache: 'no-store',
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) {}
+    if (!res.ok) {
+      const msg = (data && data.message) || ('HTTP ' + res.status);
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function showGateError(msg) {
+    const el = $('gate-err');
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+    } else {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+  }
+
+  function showDashError(msg) {
+    const el = $('dash-err');
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+    } else {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+  }
+
+  function renderOverview(data) {
+    const t = data.totals || {};
+    const a = data.activity || {};
+
+    $('kpi-total-users').textContent = fmtNum(t.users);
+    $('kpi-total-sub').textContent =
+      fmtNum(t.linkedUsers) + ' linked · ' + fmtNum(t.plusActive) + ' Plus';
+
+    $('kpi-email-users').textContent = fmtNum(t.emailUsers);
+    $('kpi-providers-sub').textContent =
+      'Apple ' + fmtNum(t.appleUsers) + ' · Google ' + fmtNum(t.googleUsers);
+
+    $('kpi-guest-users').textContent = fmtNum(t.guestUsers);
+    const guestPct = t.users ? Math.round(((t.guestUsers || 0) / t.users) * 100) : 0;
+    $('kpi-guest-sub').textContent = guestPct + '% of active users';
+
+    $('kpi-signups-today').textContent = fmtNum(a.signupsToday);
+    $('kpi-signups-sub').textContent =
+      fmtNum(a.newToday) + ' new users today · ' + fmtNum(a.new7d) + ' in 7d';
+
+    $('kpi-logins-today').textContent = fmtNum(a.loginsToday);
+    $('kpi-logins-sub').textContent =
+      fmtNum(t.totalRuns) + ' total runs · ' + fmtNum(t.totalPoints) + ' pts';
+
+    $('kpi-active-ratio').textContent =
+      fmtNum(a.dau) + ' / ' + fmtNum(a.wau) + ' / ' + fmtNum(a.mau);
+    $('kpi-active-sub').textContent = '1d / 7d / 30d active';
+  }
+
+  function renderAuthEvents(data) {
+    const events = (data && data.events) || [];
+    $('feed-count').textContent = fmtNum(events.length);
+    const tbody = $('feed-body');
+    if (!events.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No auth events match this filter yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = events.map((ev) => {
+      const flag = ev.countryFlag ? esc(ev.countryFlag) : '🌍';
+      const name = ev.displayName ? esc(ev.displayName) : '<span class="sub-text mono">' + esc(String(ev.userId || '').slice(0, 8)) + '…</span>';
+      const email = ev.email ? esc(ev.email) : '<span class="sub-text">—</span>';
+      const ver = ev.appVersion ? ' <span class="sub-text mono">v' + esc(ev.appVersion) + '</span>' : '';
+      const rel = esc(fmtRelative(ev.createdAt));
+      const exact = esc(fmtExact(ev.createdAt));
+      return (
+        '<tr>' +
+          '<td><span class="badge ' + eventBadgeClass(ev.eventType) + '">' + esc(ev.eventType) + '</span></td>' +
+          '<td><div class="player-cell">' +
+            '<span class="flag">' + flag + '</span>' +
+            '<div>' +
+              '<div class="player-name">' + name + '</div>' +
+              '<div class="sub-text mono" title="' + esc(ev.userId) + '">' + esc(String(ev.userId || '').slice(0, 8)) + '</div>' +
+            '</div>' +
+          '</div></td>' +
+          '<td class="email-cell" title="' + esc(ev.email || '') + '">' + email + '</td>' +
+          '<td><span class="badge b-platform">' + esc(ev.platform || 'web') + '</span>' + ver + '</td>' +
+          '<td title="' + esc(ev.createdAt || '') + '">' +
+            '<div class="time-rel num">' + rel + '</div>' +
+            '<div class="time-abs num">' + exact + '</div>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function renderUsers(data) {
+    const users = (data && data.users) || [];
+    $('users-count').textContent = fmtNum(users.length);
+    const tbody = $('users-body');
+    if (!users.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No players found.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = users.map((u) => {
+      const flag = u.countryFlag ? esc(u.countryFlag) : '🌍';
+      const plusTag = u.isPlus ? '<span class="badge b-plus">PLUS</span>' : '';
+      const email = u.email ? esc(u.email) : '<span class="sub-text">—</span>';
+      const createdRel = esc(fmtRelative(u.createdAt));
+      const createdExact = esc(fmtExact(u.createdAt));
+      const loginRel = u.lastLoginAt ? esc(fmtRelative(u.lastLoginAt)) : '<span class="sub-text">Never</span>';
+      const loginExact = u.lastLoginAt ? esc(fmtExact(u.lastLoginAt)) : (u.lastSeenAt ? 'Seen ' + esc(fmtRelative(u.lastSeenAt)) : '—');
+      return (
+        '<tr>' +
+          '<td><div class="player-cell">' +
+            '<span class="flag">' + flag + '</span>' +
+            '<div>' +
+              '<div class="player-name">' + esc(u.displayName || 'Player') + plusTag + '</div>' +
+              '<div class="sub-text mono" title="' + esc(u.userId) + '">' + esc(String(u.userId || '').slice(0, 8)) + ' · ' + esc(u.platform || 'web') + '</div>' +
+            '</div>' +
+          '</div></td>' +
+          '<td class="email-cell" title="' + esc(u.email || '') + '">' + email + '</td>' +
+          '<td>' + providerBadge(u.authProvider) + '</td>' +
+          '<td class="align-right num"><strong>' + fmtNum(u.mindScore) + '</strong></td>' +
+          '<td class="align-right num">' + fmtNum(u.totalPoints) + '</td>' +
+          '<td class="align-right num">' + fmtNum(u.totalSolved) + '</td>' +
+          '<td class="align-right num">' + fmtNum(u.streakCurrent) + '🔥</td>' +
+          '<td title="' + esc(u.createdAt || '') + '">' +
+            '<div class="time-rel num">' + createdRel + '</div>' +
+            '<div class="time-abs num">' + createdExact + '</div>' +
+          '</td>' +
+          '<td title="' + esc(u.lastLoginAt || u.lastSeenAt || '') + '">' +
+            '<div class="time-rel num">' + loginRel + '</div>' +
+            '<div class="time-abs num">' + loginExact + '</div>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  async function refreshAll() {
+    if (!adminKey || isFetching) return;
+    isFetching = true;
+    const btn = $('refresh-btn');
+    btn.disabled = true;
+    btn.textContent = 'Syncing…';
+    try {
+      const usersPath = searchQuery
+        ? '/v1/admin/users?limit=100&search=' + encodeURIComponent(searchQuery)
+        : '/v1/admin/users?limit=100';
+      const eventsPath =
+        eventFilter === 'all'
+          ? '/v1/admin/auth-events?limit=100'
+          : '/v1/admin/auth-events?type=' + encodeURIComponent(eventFilter) + '&limit=100';
+
+      const [overview, users, events] = await Promise.all([
+        apiGet('/v1/admin/overview'),
+        apiGet(usersPath),
+        apiGet(eventsPath),
+      ]);
+
+      renderOverview(overview);
+      renderUsers(users);
+      renderAuthEvents(events);
+      showDashError('');
+      $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 503)) {
+        lockDashboard(err.message || 'Session expired or unauthorized');
+        return;
+      }
+      showDashError('Failed to refresh monitoring data: ' + (err && err.message ? err.message : 'Network error'));
+    } finally {
+      isFetching = false;
+      btn.disabled = false;
+      btn.textContent = '↻ Refresh';
+    }
+  }
+
+  async function refreshEventsOnly() {
+    if (!adminKey) return;
+    try {
+      const eventsPath =
+        eventFilter === 'all'
+          ? '/v1/admin/auth-events?limit=100'
+          : '/v1/admin/auth-events?type=' + encodeURIComponent(eventFilter) + '&limit=100';
+      const events = await apiGet(eventsPath);
+      renderAuthEvents(events);
+      showDashError('');
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 503)) {
+        lockDashboard(err.message || 'Unauthorized');
+        return;
+      }
+      showDashError('Failed to load auth events: ' + (err && err.message ? err.message : 'Network error'));
+    }
+  }
+
+  async function refreshUsersOnly() {
+    if (!adminKey) return;
+    try {
+      const usersPath = searchQuery
+        ? '/v1/admin/users?limit=100&search=' + encodeURIComponent(searchQuery)
+        : '/v1/admin/users?limit=100';
+      const users = await apiGet(usersPath);
+      renderUsers(users);
+      showDashError('');
+    } catch (err) {
+      if (err && (err.status === 401 || err.status === 503)) {
+        lockDashboard(err.message || 'Unauthorized');
+        return;
+      }
+      showDashError('Failed to search players: ' + (err && err.message ? err.message : 'Network error'));
+    }
+  }
+
+  function startAutoRefresh() {
+    stopAutoRefresh();
+    if (autoRefresh && adminKey) {
+      refreshTimer = setInterval(refreshAll, REFRESH_MS);
+    }
+    updateAutoUi();
+  }
+
+  function stopAutoRefresh() {
+    if (refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
+  }
+
+  function updateAutoUi() {
+    const btn = $('auto-btn');
+    const dot = $('auto-dot');
+    const liveDot = $('live-dot');
+    const label = $('auto-label');
+    if (autoRefresh) {
+      btn.classList.add('btn-active');
+      dot.classList.add('on');
+      liveDot.classList.add('on');
+      label.textContent = 'Auto 15s: ON';
+    } else {
+      btn.classList.remove('btn-active');
+      dot.classList.remove('on');
+      liveDot.classList.remove('on');
+      label.textContent = 'Auto 15s: OFF';
+    }
+  }
+
+  function lockDashboard(reason) {
+    stopAutoRefresh();
+    adminKey = '';
+    try { sessionStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    $('dash').classList.add('hidden');
+    $('gate').classList.remove('hidden');
+    $('key-input').value = '';
+    $('feed-body').innerHTML = '';
+    $('users-body').innerHTML = '';
+    showDashError('');
+    showGateError(reason || '');
+    $('key-input').focus();
+  }
+
+  async function tryUnlock(key) {
+    const trimmed = String(key || '').trim();
+    if (!trimmed) {
+      showGateError('Please enter your X-Admin-Key.');
+      return;
+    }
+    const unlockBtn = $('unlock-btn');
+    unlockBtn.disabled = true;
+    unlockBtn.textContent = 'Verifying…';
+    showGateError('');
+    adminKey = trimmed;
+
+    try {
+      const [overview, users, events] = await Promise.all([
+        apiGet('/v1/admin/overview'),
+        apiGet('/v1/admin/users?limit=100'),
+        apiGet('/v1/admin/auth-events?limit=100'),
+      ]);
+      try { sessionStorage.setItem(STORAGE_KEY, trimmed); } catch (_) {}
+      $('gate').classList.add('hidden');
+      $('dash').classList.remove('hidden');
+      renderOverview(overview);
+      renderUsers(users);
+      renderAuthEvents(events);
+      $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
+      startAutoRefresh();
+    } catch (err) {
+      adminKey = '';
+      try { sessionStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      showGateError((err && err.message) || 'Invalid X-Admin-Key');
+    } finally {
+      unlockBtn.disabled = false;
+      unlockBtn.textContent = 'Unlock Dashboard';
+    }
+  }
+
+  $('gate-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    tryUnlock($('key-input').value);
+  });
+
+  $('toggle-vis').addEventListener('click', () => {
+    const inp = $('key-input');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  });
+
+  $('refresh-btn').addEventListener('click', () => refreshAll());
+  $('lock-btn').addEventListener('click', () => lockDashboard(''));
+
+  $('auto-btn').addEventListener('click', () => {
+    autoRefresh = !autoRefresh;
+    startAutoRefresh();
+  });
+
+  document.querySelectorAll('.pill[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      eventFilter = btn.getAttribute('data-filter') || 'all';
+      document.querySelectorAll('.pill[data-filter]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      refreshEventsOnly();
+    });
+  });
+
+  $('user-search').addEventListener('input', (e) => {
+    searchQuery = String(e.target.value || '').trim();
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      refreshUsersOnly();
+    }, 240);
+  });
+
+  // Restore sessionStorage key if present in this tab
+  let saved = '';
+  try { saved = sessionStorage.getItem(STORAGE_KEY) || ''; } catch (_) {}
+  if (saved) {
+    $('key-input').value = saved;
+    tryUnlock(saved);
+  } else {
+    $('key-input').focus();
+  }
+})();
+</script>
+</body>
+</html>`;
+}
+
+export function createAdminDashboardRoute(): Hono {
+  const app = new Hono();
+
+  const serveDashboard = (c: Context) => {
+    c.header('Cache-Control', 'no-store');
+    return c.html(renderAdminDashboardHtml());
+  };
+
+  app.get('/admin', serveDashboard);
+  app.get('/admin/', serveDashboard);
+
+  return app;
+}
+
 export function createAdminRoutes(): Hono {
   const app = new Hono();
+
+  // Mount public HTML shell BEFORE /v1/admin/* API auth middleware
+  app.route('/', createAdminDashboardRoute());
 
   app.use('/v1/admin/*', requireAdminKey);
 
   // Founder KPI overview: users, DAU/WAU/MAU, top games, recent registrations & logins
   app.get('/v1/admin/overview', async (c) => {
-    const [totalsRes, activityRes, topGamesRes, recentEventsRes] = await Promise.all([
+    const [totalsRes, activityRes, authTodayRes, topGamesRes, recentEventsRes] = await Promise.all([
       pool.query<{
         users: number;
         linked_users: number;
+        email_users: number;
+        guest_users: number;
+        apple_users: number;
+        google_users: number;
         plus_active: number;
         total_runs: string;
         total_points: string;
@@ -68,6 +1107,10 @@ export function createAdminRoutes(): Hono {
         `SELECT
            (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL) AS users,
            (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND auth_provider <> 'anonymous') AS linked_users,
+           (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND auth_provider = 'email') AS email_users,
+           (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND auth_provider = 'anonymous') AS guest_users,
+           (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND auth_provider = 'apple') AS apple_users,
+           (SELECT COUNT(*)::int FROM users WHERE deleted_at IS NULL AND auth_provider = 'google') AS google_users,
            (SELECT COUNT(*)::int
             FROM profiles p
             JOIN users u ON u.id = p.user_id
@@ -99,6 +1142,16 @@ export function createAdminRoutes(): Hono {
          WHERE deleted_at IS NULL`,
       ),
       pool.query<{
+        signups_today: number;
+        logins_today: number;
+      }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE event_type IN ${SIGNUP_EVENT_TYPES_SQL})::int AS signups_today,
+           COUNT(*) FILTER (WHERE event_type = 'login')::int AS logins_today
+         FROM auth_events
+         WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+      ),
+      pool.query<{
         game_id: string;
         runs: number;
         avg_score: number;
@@ -115,6 +1168,8 @@ export function createAdminRoutes(): Hono {
         id: string;
         user_id: string;
         event_type: string;
+        auth_provider: string | null;
+        email: string | null;
         platform: string;
         app_version: string | null;
         metadata: Record<string, unknown>;
@@ -125,6 +1180,8 @@ export function createAdminRoutes(): Hono {
         `SELECT e.id,
                 e.user_id,
                 e.event_type,
+                u.auth_provider,
+                u.email,
                 e.platform,
                 e.app_version,
                 e.metadata,
@@ -132,6 +1189,7 @@ export function createAdminRoutes(): Hono {
                 p.display_name,
                 p.country_flag
          FROM auth_events e
+         LEFT JOIN users u ON u.id = e.user_id
          LEFT JOIN profiles p ON p.user_id = e.user_id
          ORDER BY e.created_at DESC
          LIMIT 25`,
@@ -140,12 +1198,17 @@ export function createAdminRoutes(): Hono {
 
     const t = totalsRes.rows[0];
     const a = activityRes.rows[0];
+    const authToday = authTodayRes.rows[0];
 
     return c.json({
       generatedAt: new Date().toISOString(),
       totals: {
         users: t?.users ?? 0,
         linkedUsers: t?.linked_users ?? 0,
+        emailUsers: t?.email_users ?? 0,
+        guestUsers: t?.guest_users ?? 0,
+        appleUsers: t?.apple_users ?? 0,
+        googleUsers: t?.google_users ?? 0,
         plusActive: t?.plus_active ?? 0,
         totalRuns: Number(t?.total_runs ?? 0),
         totalPoints: Number(t?.total_points ?? 0),
@@ -156,6 +1219,8 @@ export function createAdminRoutes(): Hono {
         dau: a?.dau ?? 0,
         wau: a?.wau ?? 0,
         mau: a?.mau ?? 0,
+        signupsToday: authToday?.signups_today ?? 0,
+        loginsToday: authToday?.logins_today ?? 0,
       },
       topGames: topGamesRes.rows.map((r) => ({
         gameId: r.game_id,
@@ -166,12 +1231,83 @@ export function createAdminRoutes(): Hono {
         id: r.id,
         userId: r.user_id,
         eventType: r.event_type,
+        authProvider: r.auth_provider,
+        email: r.email,
         platform: r.platform,
         appVersion: r.app_version,
         metadata: r.metadata,
         createdAt: r.created_at.toISOString(),
         displayName: r.display_name,
         countryFlag: r.country_flag,
+      })),
+    });
+  });
+
+  // Live sign-up and sign-in event feed
+  app.get('/v1/admin/auth-events', async (c) => {
+    const rawType = (c.req.query('type') ?? 'all').trim().toLowerCase();
+    const type: 'all' | 'signup' | 'login' =
+      rawType === 'signup' || rawType === 'login' ? rawType : 'all';
+
+    const rawLimit = Number(c.req.query('limit') ?? '50');
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(200, Math.floor(rawLimit)))
+      : 50;
+
+    let whereClause = '';
+    if (type === 'signup') {
+      whereClause = `WHERE e.event_type IN ${SIGNUP_EVENT_TYPES_SQL}`;
+    } else if (type === 'login') {
+      whereClause = `WHERE e.event_type = 'login'`;
+    }
+
+    const res = await pool.query<{
+      id: string;
+      user_id: string;
+      event_type: string;
+      auth_provider: string | null;
+      email: string | null;
+      display_name: string | null;
+      country_flag: string | null;
+      platform: string;
+      app_version: string | null;
+      metadata: Record<string, unknown>;
+      created_at: Date;
+    }>(
+      `SELECT e.id,
+              e.user_id,
+              e.event_type,
+              u.auth_provider,
+              u.email,
+              p.display_name,
+              p.country_flag,
+              e.platform,
+              e.app_version,
+              e.metadata,
+              e.created_at
+       FROM auth_events e
+       LEFT JOIN users u ON u.id = e.user_id
+       LEFT JOIN profiles p ON p.user_id = e.user_id
+       ${whereClause}
+       ORDER BY e.created_at DESC
+       LIMIT $1`,
+      [limit],
+    );
+
+    return c.json({
+      count: res.rows.length,
+      events: res.rows.map((r) => ({
+        id: r.id,
+        userId: r.user_id,
+        eventType: r.event_type,
+        authProvider: r.auth_provider,
+        email: r.email,
+        displayName: r.display_name,
+        countryFlag: r.country_flag,
+        platform: r.platform,
+        appVersion: r.app_version,
+        metadata: r.metadata,
+        createdAt: r.created_at.toISOString(),
       })),
     });
   });

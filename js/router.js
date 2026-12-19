@@ -56,4 +56,5 @@ function renderView(isNav){
   renderHeader();
   AV3D.hydrate();
   MOTION.enter(cur,!!isNav);
+  if(typeof SHINE!=='undefined') SHINE.watch(); /* new tiles join the idle shine wave */
 }

@@ -48,6 +48,42 @@ const EDIT_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentC
 const HEAD_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
 
 const PLUS_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.1 6.1 6.1 2.1-6.1 2.1L12 19.4l-2.1-6.1L3.8 11.2l6.1-2.1z"/></svg>';
+const ACCT_OK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
+const ACCT_STAR_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.7 5.5 6.1.9-4.4 4.3 1.05 6.1L12 16.5l-5.45 2.9 1.05-6.1-4.4-4.3 6.1-.9z" stroke="var(--star-edge)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+function accountSectionHTML(){
+  const signedIn=typeof isSignedInAccount==='function'&&isSignedInAccount();
+  if(signedIn){
+    const rawP=String((S.account&&S.account.provider)||'email').toLowerCase();
+    const provLabel=rawP==='google'?'Google':rawP==='apple'?'Apple':rawP==='email'?'Email':(rawP.charAt(0).toUpperCase()+rawP.slice(1));
+    const fallbackAcct=(rawP==='apple'||rawP==='google')?(provLabel+' account'):'Signed in';
+    const email=(S.account&&S.account.email)||fallbackAcct;
+    return '<div class="secthead">Account</div>'+
+      '<div class="card acct-card acct-signed">'+
+        '<div class="acct-row">'+
+          '<span class="acct-ic ok" aria-hidden="true">'+ACCT_OK_IC+'</span>'+
+          '<div class="acct-info">'+
+            '<div class="acct-email">'+esc(email)+'</div>'+
+            '<div class="acct-meta"><span class="acct-prov">'+esc(provLabel)+'</span><span class="muted small">Synced across devices</span></div>'+
+          '</div>'+
+          '<button class="btn sm" data-act="authsignout">Sign out</button>'+
+        '</div>'+
+      '</div>';
+  }
+  return '<div class="secthead">Account</div>'+
+    '<div class="card acct-card acct-guest">'+
+      '<div class="acct-top">'+
+        '<span class="acct-ic star" aria-hidden="true">'+ACCT_STAR_IC+'</span>'+
+        '<div class="acct-info">'+
+          '<div class="acct-title">Save your gold stars &amp; streak</div>'+
+          '<p class="acct-desc">Create a free account to back up progress and sync across devices.</p>'+
+        '</div>'+
+      '</div>'+
+      '<div class="acct-acts">'+
+        '<button class="btn sm primary" data-act="openauth" data-k="signup">Sign up</button>'+
+        '<button class="btn sm" data-act="openauth" data-k="login">Sign in</button>'+
+      '</div>'+
+    '</div>';
+}
 function avMode(){
   const m=S.prefs && S.prefs.avatarMode;
   return (m==='head'||m==='bust'||m==='full')?m:'bust';
@@ -220,6 +256,7 @@ function vProfile(){
     '<div class="secthead">About you</div><div class="card">'+
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
       '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
+    accountSectionHTML()+
     '<div class="secthead">Gold and Plus</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
     settingsHTML();
 }

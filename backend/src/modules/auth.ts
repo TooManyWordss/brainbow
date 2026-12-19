@@ -1,3 +1,9 @@
+import {
+  randomBytes,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+  type ScryptOptions,
+} from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose';
 import type { Pool, PoolClient } from 'pg';
@@ -11,11 +17,58 @@ export type ClientPlatform = 'ios' | 'android' | 'web';
 
 export type AuthEventType =
   | 'register_anon'
+  | 'register_email'
+  | 'link_email'
   | 'link_apple'
   | 'link_google'
   | 'login'
   | 'bootstrap'
   | 'delete_account';
+
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_OPTIONS: ScryptOptions = { N: 16384, r: 8, p: 1 };
+const DUMMY_SCRYPT_SALT = '00000000000000000000000000000000';
+
+function scryptAsync(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scryptCallback(password, salt, SCRYPT_KEYLEN, SCRYPT_OPTIONS, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const derivedKey = await scryptAsync(password, salt);
+  return `scrypt$${salt}$${derivedKey.toString('hex')}`;
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string | null | undefined,
+): Promise<boolean> {
+  if (!storedHash) {
+    await scryptAsync(password, DUMMY_SCRYPT_SALT);
+    return false;
+  }
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) {
+    await scryptAsync(password, DUMMY_SCRYPT_SALT);
+    return false;
+  }
+  const [, salt, storedHex] = parts;
+  if (!/^[0-9a-f]+$/i.test(storedHex) || storedHex.length !== SCRYPT_KEYLEN * 2) {
+    await scryptAsync(password, DUMMY_SCRYPT_SALT);
+    return false;
+  }
+  const storedBuf = Buffer.from(storedHex, 'hex');
+  const derivedBuf = await scryptAsync(password, salt);
+  if (storedBuf.length !== derivedBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(derivedBuf, storedBuf);
+}
 
 export function normalizePlatform(raw: unknown): ClientPlatform {
   if (typeof raw !== 'string') return 'web';
@@ -214,6 +267,23 @@ const signInBodySchema = z.object({
   timezone: z.string().trim().min(1).max(64).optional(),
   displayName: z.string().trim().min(1).max(16).optional(),
   countryFlag: z.string().trim().min(1).max(12).optional(),
+  platform: z.string().trim().max(16).optional(),
+  appVersion: z.string().trim().max(32).optional(),
+});
+
+const emailSignUpSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  displayName: z.string().trim().min(1).max(16).optional(),
+  countryFlag: z.string().trim().min(1).max(12).optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
+  platform: z.string().trim().max(16).optional(),
+  appVersion: z.string().trim().max(32).optional(),
+});
+
+const emailLoginSchema = z.object({
+  email: z.string().trim().email().max(255),
+  password: z.string().min(1).max(128),
   platform: z.string().trim().max(16).optional(),
   appVersion: z.string().trim().max(32).optional(),
 });
@@ -658,6 +728,340 @@ export function createAuthRoutes(): Hono {
       },
       result.isNewUser ? 201 : 200,
     );
+  });
+
+  // Email + password sign-up (upgrades an existing anonymous session in place when present)
+  app.post('/v1/auth/signup', optionalAuth, async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_json', message: 'Malformed JSON body' }, 400);
+    }
+
+    const parsed = emailSignUpSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: 'validation_error', message: parsed.error.issues[0]?.message ?? 'Invalid input' },
+        400,
+      );
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const { platform, appVersion } = extractClientMeta(c, parsed.data);
+    const currentUserId = c.get('userId');
+    const requestedDisplayName = parsed.data.displayName
+      ? parsed.data.displayName.slice(0, 16)
+      : undefined;
+    const requestedFlag =
+      parsed.data.countryFlag && FLAGS.has(parsed.data.countryFlag)
+        ? parsed.data.countryFlag
+        : undefined;
+    const requestedTimezone = parsed.data.timezone;
+
+    const defaultTimezone = requestedTimezone || 'UTC';
+    const defaultDisplayName = requestedDisplayName || 'Player';
+    const defaultCountryFlag = requestedFlag || '🌐';
+
+    let result:
+      | { conflict: true }
+      | {
+          conflict: false;
+          userId: string;
+          displayName: string;
+          countryFlag: string;
+          linked: boolean;
+        };
+
+    try {
+      result = await withTransaction(async (client) => {
+        const existingEmailRes = await client.query<{ id: string }>(
+          `SELECT id FROM users
+           WHERE lower(email) = $1 AND deleted_at IS NULL
+           LIMIT 1`,
+          [email],
+        );
+        if ((existingEmailRes.rowCount ?? 0) > 0) {
+          return { conflict: true as const };
+        }
+
+        const passwordHash = await hashPassword(parsed.data.password);
+
+        if (currentUserId) {
+          const currentRes = await client.query<{ id: string; auth_provider: string }>(
+            `SELECT id, auth_provider FROM users
+             WHERE id = $1 AND deleted_at IS NULL
+             FOR UPDATE`,
+            [currentUserId],
+          );
+          if (currentRes.rows[0]?.auth_provider === 'anonymous') {
+            await client.query(
+              `UPDATE users
+               SET auth_provider = 'email',
+                   email = $1,
+                   password_hash = $2,
+                   timezone = COALESCE($3, timezone),
+                   platform = $4,
+                   app_version = COALESCE($5, app_version),
+                   last_login_at = now(),
+                   last_seen_at = now(),
+                   updated_at = now()
+               WHERE id = $6`,
+              [email, passwordHash, requestedTimezone ?? null, platform, appVersion, currentUserId],
+            );
+
+            const profRes = await client.query<{ display_name: string; country_flag: string }>(
+              `UPDATE profiles
+               SET display_name = COALESCE($1, display_name),
+                   country_flag = COALESCE($2, country_flag),
+                   updated_at = now()
+               WHERE user_id = $3
+               RETURNING display_name, country_flag`,
+              [requestedDisplayName ?? null, requestedFlag ?? null, currentUserId],
+            );
+
+            const finalDisplayName = profRes.rows[0]?.display_name ?? defaultDisplayName;
+            const finalCountryFlag = profRes.rows[0]?.country_flag ?? defaultCountryFlag;
+
+            await recordAuthEvent(client, {
+              userId: currentUserId,
+              eventType: 'link_email',
+              platform,
+              appVersion,
+              metadata: { provider: 'email', email },
+            });
+
+            return {
+              conflict: false as const,
+              userId: currentUserId,
+              displayName: finalDisplayName,
+              countryFlag: finalCountryFlag,
+              linked: true,
+            };
+          }
+        }
+
+        const uRes = await client.query<{ id: string }>(
+          `INSERT INTO users (
+             auth_provider, email, password_hash, timezone, coin_balance,
+             platform, app_version, last_login_at, last_seen_at, streak_freezes
+           )
+           VALUES ('email', $1, $2, $3, $4, $5, $6, now(), now(), 1)
+           RETURNING id`,
+          [email, passwordHash, defaultTimezone, STARTER_GOLD, platform, appVersion],
+        );
+        const id = uRes.rows[0]!.id;
+
+        await client.query(
+          `INSERT INTO profiles (user_id, display_name, country_flag)
+           VALUES ($1, $2, $3)`,
+          [id, defaultDisplayName, defaultCountryFlag],
+        );
+
+        await client.query(
+          `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+           VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
+          [id, STARTER_GOLD],
+        );
+
+        await client.query(
+          `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
+           VALUES ($1, 'bg:0', 'starter', 0)`,
+          [id],
+        );
+
+        await recordAuthEvent(client, {
+          userId: id,
+          eventType: 'register_email',
+          platform,
+          appVersion,
+          metadata: {
+            provider: 'email',
+            email,
+            timezone: defaultTimezone,
+            countryFlag: defaultCountryFlag,
+          },
+        });
+
+        return {
+          conflict: false as const,
+          userId: id,
+          displayName: defaultDisplayName,
+          countryFlag: defaultCountryFlag,
+          linked: false,
+        };
+      });
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && 'code' in err && err.code === '23505') {
+        return c.json(
+          {
+            error: 'email_taken',
+            message: 'An account with that email already exists. Try signing in instead.',
+          },
+          409,
+        );
+      }
+      throw err;
+    }
+
+    if (result.conflict) {
+      return c.json(
+        {
+          error: 'email_taken',
+          message: 'An account with that email already exists. Try signing in instead.',
+        },
+        409,
+      );
+    }
+
+    notifyOpsEvent(result.linked ? 'link_email' : 'register_email', {
+      userId: result.userId,
+      email,
+      displayName: result.displayName,
+      countryFlag: result.countryFlag,
+      platform,
+      appVersion,
+    });
+
+    const token = await signAuthToken(result.userId, 'email');
+    return c.json(
+      {
+        token,
+        userId: result.userId,
+        provider: 'email',
+        email,
+        displayName: result.displayName,
+        isNewUser: !result.linked,
+      },
+      201,
+    );
+  });
+
+  // Email + password sign-in
+  app.post('/v1/auth/login', async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'invalid_json', message: 'Malformed JSON body' }, 400);
+    }
+
+    const parsed = emailLoginSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: 'validation_error', message: parsed.error.issues[0]?.message ?? 'Invalid input' },
+        400,
+      );
+    }
+
+    const email = parsed.data.email.toLowerCase();
+    const { platform, appVersion } = extractClientMeta(c, parsed.data);
+
+    const userRes = await pool.query<{
+      id: string;
+      email: string;
+      password_hash: string | null;
+      display_name: string;
+    }>(
+      `SELECT u.id, u.email, u.password_hash, p.display_name
+       FROM users u
+       JOIN profiles p ON p.user_id = u.id
+       WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
+       LIMIT 1`,
+      [email],
+    );
+
+    const row = userRes.rows[0];
+    const passwordOk = await verifyPassword(parsed.data.password, row?.password_hash);
+    if (!row || !passwordOk) {
+      return c.json(
+        { error: 'invalid_credentials', message: 'Incorrect email or password' },
+        401,
+      );
+    }
+
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE users
+         SET last_login_at = now(),
+             last_seen_at = now(),
+             platform = $1,
+             app_version = COALESCE($2, app_version),
+             updated_at = now()
+         WHERE id = $3`,
+        [platform, appVersion, row.id],
+      );
+
+      await recordAuthEvent(client, {
+        userId: row.id,
+        eventType: 'login',
+        platform,
+        appVersion,
+        metadata: { provider: 'email', email },
+      });
+    });
+
+    notifyOpsEvent('login', {
+      userId: row.id,
+      email,
+      displayName: row.display_name,
+      platform,
+      appVersion,
+    });
+
+    const token = await signAuthToken(row.id, 'email');
+    return c.json(
+      {
+        token,
+        userId: row.id,
+        provider: 'email',
+        email: row.email,
+        displayName: row.display_name,
+        isNewUser: false,
+      },
+      200,
+    );
+  });
+
+  // Current authenticated user summary
+  app.get('/v1/auth/me', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const res = await pool.query<{
+      id: string;
+      auth_provider: 'anonymous' | 'apple' | 'google' | 'email';
+      email: string | null;
+      created_at: Date;
+      last_login_at: Date | null;
+      display_name: string;
+      country_flag: string;
+    }>(
+      `SELECT u.id, u.auth_provider, u.email, u.created_at, u.last_login_at,
+              p.display_name, p.country_flag
+       FROM users u
+       JOIN profiles p ON p.user_id = u.id
+       WHERE u.id = $1 AND u.deleted_at IS NULL`,
+      [userId],
+    );
+
+    const row = res.rows[0];
+    if (!row) {
+      return c.json({ error: 'not_found', message: 'Account not found' }, 404);
+    }
+
+    return c.json({
+      userId: row.id,
+      authProvider: row.auth_provider,
+      email: row.email,
+      displayName: row.display_name,
+      countryFlag: row.country_flag,
+      createdAt:
+        row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      lastLoginAt: row.last_login_at
+        ? row.last_login_at instanceof Date
+          ? row.last_login_at.toISOString()
+          : String(row.last_login_at)
+        : null,
+    });
   });
 
   // Session token refresh for active mobile installs (prevents unexpected 90-day logouts)
