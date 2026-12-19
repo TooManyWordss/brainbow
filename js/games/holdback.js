@@ -35,5 +35,6 @@ IMPL.holdback=function(el){
     if(!running){ running=true; draw('gap','Get ready…'); gLater(next,900); return; }
     if(ti<0||ti>=CFG.n||tapped) return; const T=trials[ti]; if(!T||!$('#hbpad.live')) return;
     tapped=true; if(T.go){ hits++; tone(760,.05); $('#hbpad').classList.add('ok'); } else { fa++; sfx('bad'); $('#hbpad').classList.add('no'); } };
+  gHint(()=>'Wait a split second before tapping so you don’t hit a STOP sign');
   draw('idle');
 };

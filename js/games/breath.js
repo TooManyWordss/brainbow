@@ -30,5 +30,6 @@ IMPL.breath=function(el){
   const down=e=>{ const b=e.target.closest('#bpad'); if(!b) return; e.preventDefault(); if(!started){ started=true; begin(); return; } pressed=true; b.classList.add('held'); };
   const up=()=>{ pressed=false; const b=$('#bpad'); if(b) b.classList.remove('held'); };
   el.onpointerdown=down; el.onpointerup=up; el.onpointercancel=up; el.onpointerleave=up;
+  gHint(()=>'Hold while the circle grows'+(CFG.h?' and pauses':'')+', let go while it shrinks');
   draw('idle');
 };
