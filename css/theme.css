@@ -1,8 +1,8 @@
 /* ===== Brainbow design tokens (see DESIGN.md §2). Everything visual reads from here. =====
    Idea: Brainbow is a joyful, wonderfully colourful indie puzzle arcade. Warm sunlit paper (or deep indigo night)
-   frames a rich rainbow of 23 distinctive full-colour puzzle tiles, celebratory gold stars, and an always-vibrant
+   frames a rich rainbow of 22 distinctive full-colour puzzle tiles, celebratory gold stars, and an always-vibrant
    8-colour rainbow spectrum.
-   Legacy names (--bg, --card, --accent…) are kept because the 23 games and the shell read them. */
+   Legacy names (--bg, --card, --accent…) are kept because the 22 games and the shell read them. */
 :root{
   /* type */
   --f-display:'Bricolage',ui-rounded,system-ui,sans-serif;

@@ -1,5 +1,5 @@
 'use strict';
-/* Mood Match — read each moment and drag the feeling onto it */
+/* Mood Match — read each moment and tap the feeling that fits */
 IMPL.mood=function(el){
   const FEEL={'😄':'happy','😢':'sad','😠':'angry','😨':'scared','😮':'surprised','😬':'nervous','😴':'tired','🤢':'disgusted',
     '😳':'embarrassed','😌':'relieved','😒':'annoyed','🥰':'loved','😤':'frustrated','🤩':'thrilled','😔':'disappointed','😕':'confused','🥹':'touched'};
@@ -68,25 +68,47 @@ IMPL.mood=function(el){
     return {s:p.s,a:p.a,o:shuffle([p.a].concat(near,far).slice(0,CFG.n))}; });
   let ri=0,total=0,picked=null,busy=false,enter=true,tok=0;
   function draw(){
-    const R=rounds[ri]; const right=picked===R.a;
+    pips(ri,rounds.length);
+    const R=rounds[ri];
     el.innerHTML='<div class="gwrap">'+
-      (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s'+(picked?';animation-play-state:paused':'')+'"></i></div>':'')+
-      '<div class="card scene dropzone'+(enter?' a-slide':'')+'" data-zone="scene">'+R.s+'</div>'+
-      '<div class="emorow" style="grid-template-columns:repeat('+Math.min(4,R.o.length)+',1fr)">'+R.o.map(o=>{ let cls='';
-        if(picked){ if(o===R.a) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
-        return '<button class="tac emo'+(picked?'':' drg')+cls+'" data-o="'+o+'" aria-label="Feeling '+FEEL[o]+'">'+o+'</button>'; }).join('')+'</div>'+
-      gMsg(picked?(right?'':((picked==='⏱'?'Out of time · ':'')+FEEL[R.a]+' '+R.a)):'',picked?(right?'ok':'bad'):'')+'</div>';
+      (CFG.sec?'<div class="prog moodclock"><i style="animation-duration:'+CFG.sec+'s"></i></div>':'')+
+      '<div class="card scene'+(enter?' a-slide':'')+'">'+R.s+'</div>'+
+      '<div class="emorow" style="grid-template-columns:repeat('+Math.min(4,R.o.length)+',1fr)">'+R.o.map(o=>
+        '<button class="tac emo" data-o="'+o+'" aria-label="Feeling '+FEEL[o]+'">'+o+'</button>').join('')+'</div>'+
+      gMsg('','')+'</div>';
     enter=false;
   }
-  function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) pick('⏱'); },CFG.sec*1000); }
-  function pick(o){
-    const R=rounds[ri]; picked=o; busy=true; tok++;
-    if(picked===R.a){ total+=20; sfx('good'); } else sfx('bad');
-    draw();
-    gLater(()=>{ picked=null; busy=false; ri++; if(ri<rounds.length){ enter=true; begin(); } else showResult(total); },1100);
+  function begin(){ picked=null; busy=false; draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose('⏱'); },CFG.sec*1000); }
+  function choose(o){
+    if(busy) return;
+    const R=rounds[ri], right=o===R.a; picked=o; busy=true; tok++;
+    if(right){ total+=20; sfx('good'); } else sfx('bad');
+    const bar=el.querySelector('.moodclock i');
+    if(bar) bar.style.animationPlayState='paused';
+    el.querySelectorAll('.emo').forEach(b=>{
+      b.disabled=true;
+      if(b.dataset.o===R.a) b.classList.add('good','a-pop');
+      else if(b.dataset.o===picked) b.classList.add('bad','shake');
+    });
+    const m=el.querySelector('.gmsg');
+    if(m){
+      const txt=right?'':((picked==='⏱'?'Out of time · ':'')+FEEL[R.a]+' '+R.a);
+      m.className='gmsg '+(right?'ok':'bad');
+      m.innerHTML=txt?'<span class="a-fade">'+esc(txt)+'</span>':'';
+    }
+    gLater(()=>{ picked=null; busy=false; ri++; if(ri<rounds.length){ enter=true; begin(); } else showResult(total); },right?650:1150);
   }
-  el.onclick=e=>{ const b=e.target.closest('button'); if(!b||!b.dataset.o||busy) return; pick(b.dataset.o); };
-  gDrag(el,{src:'.emo',drop:'[data-zone="scene"]',onDrop:(d,t)=>{ if(t&&!busy) pick(d.o); }});
+  el.onclick=e=>{ const b=e.target.closest('.emo'); if(!b||!b.dataset.o||busy||b.disabled) return; choose(b.dataset.o); };
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key>='1'&&e.key<='8'){
+      const idx=+e.key-1, R=rounds[ri];
+      if(idx<R.o.length){ e.preventDefault(); choose(R.o[idx]); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
   gHint(()=>{ if(busy) return null; const R=rounds[ri];
     return ()=>{ hintShow(el,'Most people would feel '+FEEL[R.a],'.emo[data-o="'+R.a+'"]'); }; });
   begin();

@@ -1,17 +1,20 @@
 'use strict';
-/* Beat Keeper — play 14-second melodies with live beats and musical breakdowns, tapping each note tile in its tab lane. */
+/* Beat Keeper — play a 14-second melody with live beats and musical breakdowns, tapping each note tile in its tab lane. */
 IMPL.beat=function(el){
   const TRACK_MS=14000;
+  const SEC_COUNT=14;
   const LANE_COLORS=['#F59E0B','#10B981','#3B82F6','#A855F7'];
   const KEY_MAP={'1':0,'2':1,'3':2,'4':3,'d':0,'f':1,'j':2,'k':3,'D':0,'F':1,'J':2,'K':3};
 
   /* 5 original 14-second melodies, each broken down into Theme -> Breakdown -> Drop sections.
-     notes: [beatIndex (can be .5 for breakdown eighth notes), lane 0..3, noteLabel, freqHz] */
+     notes: [beatIndex (can be .5 for breakdown eighth notes), lane 0..3, noteLabel, freqHz]
+     chords: harmonic triad frequencies per bar so the track plays a rich live melody + breakdown groove. */
   const TRACKS=[
     {
       id:'sunrise', name:'Sunrise Pulse', beats:24, minDiff:0,
       tabs:['C','E','G','C+'],
       bass:[130.81,164.81,110.00,174.61,196.00,130.81],
+      chords:[[261.63,329.63,392.00],[329.63,392.00,493.88],[220.00,261.63,329.63],[349.23,440.00,523.25],[392.00,493.88,587.33],[261.63,329.63,523.25]],
       sections:[{b:0,name:'Theme',hat:0},{b:8,name:'Breakdown',hat:1},{b:16,name:'Drop',hat:2}],
       notes:[
         /* Theme (bars 1-2) */
@@ -29,6 +32,7 @@ IMPL.beat=function(el){
       id:'emerald', name:'Emerald Groove', beats:24, minDiff:0,
       tabs:['A','C','E','A+'],
       bass:[110.00,130.81,146.83,164.81,110.00,110.00],
+      chords:[[220.00,261.63,329.63],[261.63,329.63,392.00],[293.66,349.23,440.00],[329.63,392.00,493.88],[220.00,329.63,440.00],[220.00,261.63,440.00]],
       sections:[{b:0,name:'Theme',hat:0},{b:8,name:'Breakdown',hat:1},{b:16,name:'Drop',hat:2}],
       notes:[
         [0,0,'A',220.00],[1,1,'C',261.63],[2,2,'E',329.63],[3,2,'E',329.63],
@@ -45,6 +49,7 @@ IMPL.beat=function(el){
       id:'prism', name:'Prism Bounce', beats:28, minDiff:1,
       tabs:['G','B','D','G+'],
       bass:[98.00,146.83,164.81,130.81,98.00,146.83,98.00],
+      chords:[[196.00,246.94,293.66],[293.66,369.99,440.00],[329.63,392.00,493.88],[261.63,329.63,392.00],[196.00,246.94,392.00],[293.66,369.99,587.33],[196.00,293.66,392.00]],
       sections:[{b:0,name:'Theme',hat:0},{b:8,name:'Breakdown',hat:1},{b:20,name:'Drop',hat:2}],
       notes:[
         /* Theme (bars 1-2) */
@@ -63,6 +68,7 @@ IMPL.beat=function(el){
       id:'velvet', name:'Velvet Rush', beats:32, minDiff:2,
       tabs:['D','F','A','D+'],
       bass:[146.83,130.81,116.54,110.00,146.83,174.61,130.81,146.83],
+      chords:[[293.66,349.23,440.00],[261.63,329.63,392.00],[233.08,293.66,349.23],[220.00,277.18,329.63],[293.66,349.23,440.00],[349.23,440.00,523.25],[261.63,329.63,392.00],[293.66,440.00,587.33]],
       sections:[{b:0,name:'Theme',hat:0},{b:8,name:'Build',hat:1},{b:16,name:'Breakdown',hat:1},{b:24,name:'Drop',hat:2}],
       notes:[
         /* Theme */
@@ -83,6 +89,7 @@ IMPL.beat=function(el){
       id:'starlight', name:'Starlight Drop', beats:32, minDiff:2,
       tabs:['F','A','C','F+'],
       bass:[174.61,130.81,146.83,116.54,174.61,196.00,130.81,174.61],
+      chords:[[349.23,440.00,523.25],[261.63,329.63,392.00],[293.66,349.23,440.00],[233.08,293.66,349.23],[349.23,440.00,523.25],[392.00,493.88,587.33],[261.63,329.63,523.25],[349.23,440.00,698.46]],
       sections:[{b:0,name:'Theme',hat:0},{b:8,name:'Build',hat:1},{b:16,name:'Breakdown',hat:1},{b:24,name:'Drop',hat:2}],
       notes:[
         /* Theme */
@@ -101,21 +108,18 @@ IMPL.beat=function(el){
     }
   ];
 
-  /* rounds, allowed track pool indices, lead travel time (ms), timing windows (ms) */
+  /* strictly one 14-second track per puzzle; difficulty controls track complexity, scroll speed & timing window */
   const CFG=byDiff([
-    {r:2, pool:[0,1],       lead:2150, perf:115, good:220},
-    {r:2, pool:[0,1,2],     lead:1950, perf:100, good:195},
-    {r:2, pool:[2,3,4],     lead:1750, perf:88,  good:170},
-    {r:3, pool:[2,3,4],     lead:1600, perf:78,  good:155},
-    {r:3, pool:[3,4,2],     lead:1480, perf:70,  good:140}
+    {pool:[0,1],     lead:2150, perf:115, good:220},
+    {pool:[0,1,2],   lead:1950, perf:100, good:195},
+    {pool:[2,3,4],   lead:1750, perf:88,  good:170},
+    {pool:[2,3,4],   lead:1600, perf:78,  good:155},
+    {pool:[3,4,2],   lead:1480, perf:70,  good:140}
   ]);
 
-  /* pick seeded sequence of tracks for this puzzle */
-  const playlist=[];
-  const pool=shuffle(CFG.pool);
-  for(let i=0;i<CFG.r;i++) playlist.push(TRACKS[pool[i%pool.length]]);
+  const track=TRACKS[pick(CFG.pool)];
 
-  /* lightweight Web Audio percussion & melody synth */
+  /* lightweight Web Audio percussion, backing harmony & melody synth */
   let noiseBuf=null;
   function getNoise(c){
     if(noiseBuf && noiseBuf.sampleRate===c.sampleRate) return noiseBuf;
@@ -160,16 +164,24 @@ IMPL.beat=function(el){
   }
   function playBass(freq,dur){
     if(!soundOn()) return;
-    chime(freq,Math.min(0.65,dur),'triangle',0.075);
+    chime(freq,Math.min(0.65,dur),'triangle',0.085);
+  }
+  function playChordPad(freqs,dur,vol){
+    if(!soundOn()||!freqs) return;
+    for(let i=0;i<freqs.length;i++) chime(freqs[i],Math.min(0.85,dur),'sine',vol||0.022);
+  }
+  function playArpPluck(freq,dur){
+    if(!soundOn()) return;
+    chime(freq,Math.min(0.18,dur),'triangle',0.036);
   }
   function playMelody(freq,dur,perfect){
     if(!soundOn()) return;
-    chime(freq,dur,'triangle',perfect?0.15:0.12);
-    chime(freq*2,dur*0.65,'sine',perfect?0.04:0.025);
+    chime(freq,dur,'triangle',perfect?0.16:0.125);
+    chime(freq*2,dur*0.65,'sine',perfect?0.045:0.028);
   }
   function playGhost(freq){
     if(!soundOn()) return;
-    chime(freq,0.12,'sine',0.024);
+    chime(freq,0.12,'sine',0.028);
   }
   function playMiss(){
     if(!soundOn()) return;
@@ -177,23 +189,35 @@ IMPL.beat=function(el){
   }
 
   const ses=gSession;
-  let ri=0, phase='idle', raf=0, tStart=0, beatMs=500, notes=[], beatLines=[], lastStep=-99, lastBeatLed=-1;
-  let roundPts=0, roundHits=0, combo=0, maxCombo=0, totalHits=0, totalNotes=0, scores=[], guideOn=false, judgeT=0;
-  let stageEl=null, tilesEl=null, linesEl=null, progEl=null, timeEl=null, secEl=null, comboEl=null, judgeEl=null, beatDots=null;
+  let phase='idle', raf=0, tStart=0, beatMs=TRACK_MS/track.beats, notes=[], beatLines=[], lastStep=-9, lastBeatLed=-1, lastSecIdx=-1;
+  let roundPts=0, roundHits=0, combo=0, maxCombo=0, guideOn=false, judgeT=0;
+  let stageEl=null, tilesEl=null, linesEl=null, timeEl=null, secEl=null, comboEl=null, judgeEl=null, beatDots=null, secTabs=null, secsBarEl=null;
+  let tabEls=[null,null,null,null], laneEls=[null,null,null,null];
+  const tabTok=[0,0,0,0], laneTok=[0,0,0,0];
 
-  function sectionAt(track,beat){
-    let cur=track.sections[0];
-    for(let i=0;i<track.sections.length;i++){ if(beat>=track.sections[i].b) cur=track.sections[i]; }
+  function sectionAt(tr,beat){
+    let cur=tr.sections[0];
+    for(let i=0;i<tr.sections.length;i++){ if(beat>=tr.sections[i].b) cur=tr.sections[i]; }
     return cur;
   }
 
+  /* precompute which section each of the 14 seconds belongs to so the 14s tab strip shows Breakdown & Drop */
+  const secRoles=Array.from({length:SEC_COUNT},(_,s)=>{
+    const beatMid=((s+0.5)/SEC_COUNT)*track.beats;
+    const name=sectionAt(track,beatMid).name;
+    return name==='Breakdown'?'brk':(name==='Drop'?'drop':'');
+  });
+
   function buildStage(){
-    const tr=playlist[ri];
     el.innerHTML='<div class="gwrap bkwrap">'+
-      '<div class="bkbar">'+
-        '<div class="prog"><i id="bkprog" style="width:0%"></i></div>'+
+      '<div class="bkhud">'+
+        '<span class="bksec" id="bksec">Theme</span>'+
         '<div class="bkbeats" id="bkbeats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
         '<span class="bkcombo num" id="bkcombo"></span>'+
+        '<span class="bktime num" id="bktime">14.0s</span>'+
+      '</div>'+
+      '<div class="bksecs" id="bksecs" role="progressbar" aria-label="14 second melody timeline" aria-valuemin="0" aria-valuemax="14" aria-valuenow="0">'+
+        secRoles.map((role,s)=>'<span class="bksectab'+(role?' '+role:'')+'" data-sec="'+s+'"><i>'+(s+1)+'</i></span>').join('')+
       '</div>'+
       '<div class="bkdeck">'+
         '<div class="bkstage" id="bkstage">'+
@@ -205,19 +229,24 @@ IMPL.beat=function(el){
           '<div class="bktiles" id="bktiles"></div>'+
           '<div class="bkjudge" id="bkjudge" aria-live="polite"></div>'+
           (phase==='idle'?'<div class="bkoverlay" id="bkovl">'+
+            '<div class="bkovl-meta">'+esc(track.name)+'</div>'+
+            '<div class="bkovl-sub">14s melody · Theme → Breakdown → Drop</div>'+
             '<button class="btn primary bkgo" data-r="go">Start</button>'+
           '</div>':'')+
         '</div>'+
         '<div class="bktabs" role="group" aria-label="Melody tabs">'+
-          tr.tabs.map((lbl,l)=>'<button class="bktab" data-l="'+l+'" style="--lc:'+LANE_COLORS[l]+'" aria-label="Tab '+(l+1)+' '+esc(lbl)+'"><span class="bktab-note">'+esc(lbl)+'</span></button>').join('')+
+          track.tabs.map((lbl,l)=>'<button class="bktab" data-l="'+l+'" style="--lc:'+LANE_COLORS[l]+'" aria-label="Tab '+(l+1)+' '+esc(lbl)+'"><span class="bktab-note">'+esc(lbl)+'</span><span class="bktab-key" aria-hidden="true">'+(l+1)+'</span></button>').join('')+
         '</div>'+
       '</div>'+
       gMsg('')+
     '</div>';
     stageEl=$('#bkstage'); tilesEl=$('#bktiles'); linesEl=$('#bklines');
-    progEl=$('#bkprog'); timeEl=null; secEl=null;
+    timeEl=$('#bktime'); secEl=$('#bksec'); secsBarEl=$('#bksecs');
     comboEl=$('#bkcombo'); judgeEl=$('#bkjudge');
     beatDots=el.querySelectorAll('#bkbeats i');
+    secTabs=el.querySelectorAll('#bksecs .bksectab');
+    tabEls=[0,1,2,3].map(l=>el.querySelector('.bktab[data-l="'+l+'"]'));
+    laneEls=[0,1,2,3].map(l=>el.querySelector('.bklane[data-l="'+l+'"]'));
   }
 
   function showJudge(text,cls){
@@ -229,24 +258,29 @@ IMPL.beat=function(el){
   }
 
   function flashTab(lane,cls){
-    const tab=el.querySelector('.bktab[data-l="'+lane+'"]');
-    const col=el.querySelector('.bklane[data-l="'+lane+'"]');
-    if(tab){ tab.classList.remove('press','hit','miss'); void tab.offsetWidth; tab.classList.add('press',cls); }
-    if(col&&cls==='hit'){ col.classList.remove('flash'); void col.offsetWidth; col.classList.add('flash'); }
-    gLater(()=>{ if(tab) tab.classList.remove('press','hit','miss'); },150);
+    const tab=tabEls[lane], col=laneEls[lane];
+    if(tab){
+      const t=++tabTok[lane];
+      tab.classList.remove('press','hit','miss'); void tab.offsetWidth; tab.classList.add('press',cls);
+      gLater(()=>{ if(tabTok[lane]===t&&tab) tab.classList.remove('press','hit','miss'); },150);
+    }
+    if(col&&cls==='hit'){
+      const lt=++laneTok[lane];
+      col.classList.remove('flash'); void col.offsetWidth; col.classList.add('flash');
+      gLater(()=>{ if(laneTok[lane]===lt&&col) col.classList.remove('flash'); },220);
+    }
   }
 
   function startTrack(){
-    const tr=playlist[ri];
     phase='play'; guideOn=false;
-    beatMs=TRACK_MS/tr.beats;
-    roundPts=0; roundHits=0; combo=0; lastStep=-99; lastBeatLed=-1;
+    beatMs=TRACK_MS/track.beats;
+    roundPts=0; roundHits=0; combo=0; maxCombo=0; lastStep=-9; lastBeatLed=-1; lastSecIdx=-1;
     buildStage();
 
     /* build note objects and DOM tiles */
-    notes=tr.notes.map((n,idx)=>{
+    notes=track.notes.map((n,idx)=>{
       const beat=n[0], lane=n[1], lbl=n[2], freq=n[3];
-      const sec=sectionAt(tr,beat);
+      const sec=sectionAt(track,beat);
       const isBrk=sec.name==='Breakdown';
       const elN=document.createElement('div');
       elN.className='bktile'+(isBrk?' brk':'');
@@ -259,7 +293,7 @@ IMPL.beat=function(el){
 
     /* build horizontal beat grid lines (one per beat across the 14s track) */
     beatLines=[];
-    for(let b=0;b<=tr.beats;b++){
+    for(let b=0;b<=track.beats;b++){
       const ln=document.createElement('div');
       ln.className='bkline'+(b%4===0?' bar':'');
       ln.style.display='none';
@@ -274,7 +308,6 @@ IMPL.beat=function(el){
   }
 
   function triggerBeatAudio(stepHalf){
-    const tr=playlist[ri];
     const beat=stepHalf/2;
     /* count-in clicks on whole beats -4, -3, -2, -1 */
     if(stepHalf<0){
@@ -285,18 +318,26 @@ IMPL.beat=function(el){
       }
       return;
     }
-    if(beat>=tr.beats) return;
-    const sec=sectionAt(tr,beat);
+    if(beat>=track.beats) return;
+    const sec=sectionAt(track,beat);
     const inBar=stepHalf%8; /* 8 half-beats per 4/4 bar */
+    const barIdx=Math.floor(beat/4);
+    const chord=track.chords[barIdx%track.chords.length];
     if(inBar===0){
       playKick();
-      const barIdx=Math.floor(beat/4);
-      const bf=tr.bass[barIdx%tr.bass.length];
-      if(bf) playBass(bf,beatMs*0.0018);
+      const bf=track.bass[barIdx%track.bass.length];
+      if(bf) playBass(bf,beatMs*0.0019);
+      /* warm chord swell on bar downbeat so the melody feels musically alive */
+      if(chord) playChordPad(chord,beatMs*0.0022,sec.hat===2?0.028:0.02);
     } else if(inBar===4){
       playKick();
+      if(sec.hat===2 && chord) playChordPad(chord,beatMs*0.0014,0.022);
     } else if(inBar===2||inBar===6){
       playSnare();
+    }
+    /* breakdown: rhythmic syncopated arpeggio pluck + offbeat hats */
+    if(sec.name==='Breakdown' && chord && stepHalf%2===1){
+      playArpPluck(chord[Math.floor(stepHalf/2)%chord.length],beatMs*0.00045);
     }
     /* hi-hats intensify on Breakdown & Drop */
     if(sec.hat===1 && stepHalf%2===1) playHat(false);
@@ -307,7 +348,6 @@ IMPL.beat=function(el){
 
   function hitLane(lane){
     if(phase!=='play'||gPaused) return;
-    const tr=playlist[ri];
     const now=gNow()-tStart;
     const mult=guideOn?1.35:1;
     const perfW=CFG.perf*mult, goodW=CFG.good*mult;
@@ -326,7 +366,7 @@ IMPL.beat=function(el){
       best.state='hit';
       best.node.classList.add('hit',isPerf?'perf':'good');
       roundPts+=isPerf?1:0.74;
-      roundHits++; totalHits++;
+      roundHits++;
       combo++; if(combo>maxCombo) maxCombo=combo;
       playMelody(best.freq,Math.min(0.45,beatMs*0.00095),isPerf);
       flashTab(lane,'hit');
@@ -344,26 +384,18 @@ IMPL.beat=function(el){
   }
 
   function finishTrack(){
-    phase='between';
+    phase='done';
     cancelAnimationFrame(raf);
+    for(let l=0;l<4;l++) if(tabEls[l]) tabEls[l].classList.remove('guide');
     const nTotal=notes.length;
-    totalNotes+=nTotal;
     const sc=Math.max(0,Math.min(100,Math.round((roundPts/Math.max(1,nTotal))*100)));
-    scores.push(sc);
-    const tr=playlist[ri];
-    if(progEl) progEl.style.width='100%';
+    if(timeEl) timeEl.textContent='0.0s';
+    if(secTabs) secTabs.forEach(t=>{ t.classList.add('done'); t.classList.remove('now'); });
     showJudge(sc+'%',sc>=70?'perf':'miss');
     sfx(sc>=60?'good':'bad');
     gLater(()=>{
-      ri++;
-      if(ri<playlist.length){
-        phase='idle';
-        startTrack();
-      } else {
-        const avg=Math.round(scores.reduce((a,b)=>a+b,0)/scores.length);
-        showResult(avg,totalHits+' of '+totalNotes+' melody tabs · best streak '+maxCombo);
-      }
-    },1450);
+      showResult(sc,roundHits+' of '+nTotal+' beats · '+track.name+(maxCombo>=2?' · best streak '+maxCombo:''));
+    },1250);
   }
 
   function loop(){
@@ -371,7 +403,6 @@ IMPL.beat=function(el){
     if(phase!=='play') return;
     if(gPaused){ raf=requestAnimationFrame(loop); return; }
 
-    const tr=playlist[ri];
     const now=gNow()-tStart;
     const stageH=stageEl?stageEl.clientHeight:320;
     const hitY=stageH*0.84;
@@ -379,20 +410,32 @@ IMPL.beat=function(el){
     const mult=guideOn?1.35:1;
     const goodW=CFG.good*mult;
 
-    /* trigger beat & half-beat percussion on exact schedule */
+    /* trigger beat & half-beat percussion + harmony on exact schedule */
     const stepHalf=Math.floor((now/beatMs)*2);
     if(stepHalf>lastStep){
-      for(let s=Math.max(lastStep+1,-8);s<=stepHalf;s++) triggerBeatAudio(s);
+      if(stepHalf-lastStep>2){
+        triggerBeatAudio(stepHalf);
+      } else {
+        for(let s=Math.max(lastStep+1,-8);s<=stepHalf;s++) triggerBeatAudio(s);
+      }
       lastStep=stepHalf;
     }
 
-    /* update HUD: 14.0s countdown, progress bar, section badge, beat LEDs */
+    /* update HUD: 14.0s countdown, 14-second tab strip, section badge, beat LEDs */
     if(now>=0){
       const clamped=Math.min(TRACK_MS,now);
-      if(progEl) progEl.style.width=(clamped/TRACK_MS*100).toFixed(2)+'%';
       if(timeEl) timeEl.textContent=(Math.max(0,TRACK_MS-clamped)/1000).toFixed(1)+'s';
+      const secIdx=Math.min(SEC_COUNT-1,Math.floor(clamped/1000));
+      if(secIdx!==lastSecIdx && secTabs){
+        secTabs.forEach((tab,i)=>{
+          tab.classList.toggle('done',i<secIdx);
+          tab.classList.toggle('now',i===secIdx);
+        });
+        if(secsBarEl) secsBarEl.setAttribute('aria-valuenow',String(secIdx+1));
+        lastSecIdx=secIdx;
+      }
       const beatNow=now/beatMs;
-      const sec=sectionAt(tr,beatNow);
+      const sec=sectionAt(track,beatNow);
       if(secEl && secEl.textContent!==sec.name){
         secEl.textContent=sec.name;
         secEl.classList.toggle('isbrk',sec.name==='Breakdown');
@@ -442,6 +485,8 @@ IMPL.beat=function(el){
       n.node.style.transform='translate3d(0,'+y.toFixed(1)+'px,0)';
       n.node.classList.toggle('guide',n===nextGuide);
     }
+    const gLane=guideOn&&nextGuide?nextGuide.lane:-1;
+    for(let l=0;l<4;l++) if(tabEls[l]) tabEls[l].classList.toggle('guide',l===gLane);
 
     if(now>=TRACK_MS+260){
       finishTrack();
@@ -451,7 +496,8 @@ IMPL.beat=function(el){
   }
 
   el.onpointerdown=e=>{
-    const go=e.target.closest('[data-r="go"]');
+    if(e.button>0||gPaused) return;
+    const go=e.target.closest('[data-r="go"], #bkovl');
     if(go){ e.preventDefault(); if(phase==='idle') startTrack(); return; }
     const tab=e.target.closest('[data-l]');
     if(tab && phase==='play'){ e.preventDefault(); hitLane(+tab.dataset.l); }

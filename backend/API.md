@@ -15,6 +15,8 @@ Optional telemetry headers accepted on all `/v1/*` routes:
 | `GET` | `/health` | Public | Verifies live Neon PostgreSQL connectivity (`SELECT 1`), pool stats & uptime |
 | `GET` | `/v1/config` | Public | App version gates, feature flags, canonical SKU list, legal links & `contentPacks` versions |
 | `GET` | `/v1/content/:packKey` | Public | Fetch remote puzzle/content pack JSON (supports `If-None-Match` / `ETag` `304`) |
+| `GET` | `/v1/dictionary/check?word=XXXX` | Public | Validates a 4-letter English word against the built-in dictionary (~5,470 words), `learned_words` cache, or live online dictionaries (Free Dictionary API, Wiktionary, Datamuse) and persists newly learned valid words |
+| `GET` | `/v1/dictionary/learned` | Public | Returns community-learned 4-letter English words so web & mobile clients sync them locally |
 | `GET` | `/legal/privacy` | Public | Hosted Privacy Policy HTML page |
 | `GET` | `/legal/terms` | Public | Hosted Terms of Service HTML page |
 | `GET` | `/legal/account-deletion` | Public | Hosted Account & Data Deletion instructions page (Google Play compliant) |

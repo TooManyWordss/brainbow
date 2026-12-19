@@ -1,5 +1,5 @@
 'use strict';
-/* Sort It — drag each thing into the group it belongs to */
+/* Sort It — tap the group each item belongs to */
 IMPL.sort=function(el){
   /* sorting themes: bins and their items */
   const THEMES=[
@@ -140,31 +140,61 @@ IMPL.sort=function(el){
     let k=0; const pools=bins.map(b=>shuffle(b[2]));
     while(items.length<CFG.n&&pools.some(p=>p.length)){ const bi=k%bins.length; k++; const it=pools[bi].pop(); if(it) items.push({e:it[0],n:it[1],bin:bi}); }
     return {t:T.t,bins:bins.map(b=>({e:b[0],n:b[1]})),items:shuffle(items)}; });
-  let ri=0,placed={},wrong=0,total=0,busy=false,sel=null;
+  let ri=0,placed={},wrong=0,total=0,busy=false,sel=null,lastPlaced=null;
   const per=100/CFG.r;
-  function start(){ placed={}; wrong=0; busy=false; sel=null; draw(); }
+  function firstUnplaced(){ const k=rounds[ri].items.findIndex((_,i)=>placed[i]==null); return k>=0?k:null; }
+  function setMsg(msg,kind){
+    const m=el.querySelector('.gmsg'); if(!m) return;
+    m.className='gmsg'+(kind?' '+kind:'');
+    m.innerHTML=msg?'<span class="a-fade">'+esc(msg)+'</span>':'';
+  }
+  function syncSel(){
+    el.querySelectorAll('.sitem2').forEach(b=>{
+      const on=+b.dataset.k===sel;
+      b.classList.toggle('sel',on);
+      b.setAttribute('aria-pressed',on?'true':'false');
+    });
+  }
+  function start(){ placed={}; wrong=0; busy=false; lastPlaced=null; sel=firstUnplaced(); draw(); }
   function draw(msg,kind){
-    const R=rounds[ri];
+    pips(ri,rounds.length);
+    const R=rounds[ri], cols=R.bins.length===4?2:R.bins.length;
     el.innerHTML='<div class="gwrap">'+
       '<div class="gcue">'+esc(R.t)+'</div>'+
-      '<div class="bins" style="grid-template-columns:repeat('+R.bins.length+',1fr)">'+R.bins.map((b,i)=>'<div class="bin dropzone" data-b="'+i+'"><div class="bhead"><span class="em">'+b.e+'</span>'+esc(b.n)+'</div><div class="bitems">'+
-        R.items.map((it,k)=>placed[k]===i?'<span class="bit a-pop" title="'+esc(it.n)+'">'+it.e+'</span>':'').join('')+'</div></div>').join('')+'</div>'+
-      '<div class="sortitems">'+R.items.map((it,k)=>placed[k]!=null?'':'<button class="tac sitem2 drg'+(sel===k?' sel':'')+'" data-k="'+k+'"><span class="em">'+it.e+'</span><span>'+esc(it.n)+'</span></button>').join('')+'</div>'+
+      '<div class="bins" style="grid-template-columns:repeat('+cols+',1fr)">'+R.bins.map((b,i)=>'<button class="tac bin" data-b="'+i+'"'+(busy?' disabled':'')+'><span class="bhead"><span class="em">'+b.e+'</span>'+esc(b.n)+'</span><span class="bitems">'+
+        R.items.map((it,k)=>placed[k]===i?'<span class="bit'+(lastPlaced===k?' a-pop':'')+'" title="'+esc(it.n)+'">'+it.e+'</span>':'').join('')+'</span></button>').join('')+'</div>'+
+      '<div class="sortitems">'+R.items.map((it,k)=>placed[k]!=null?'':'<button class="tac sitem2'+(sel===k?' sel':'')+'" data-k="'+k+'" aria-pressed="'+(sel===k?'true':'false')+'"'+(busy?' disabled':'')+'><span class="em">'+it.e+'</span><span>'+esc(it.n)+'</span></button>').join('')+'</div>'+
       gMsg(msg,kind)+'</div>';
   }
   function drop(k,b){
-    const R=rounds[ri]; if(busy||placed[k]!=null) return; const it=R.items[k];
-    if(it.bin===b){ placed[k]=b; tone(520+Object.keys(placed).length*25,.06);
+    const R=rounds[ri]; if(busy||k==null||placed[k]!=null||b<0||b>=R.bins.length) return;
+    const it=R.items[k];
+    if(it.bin===b){ placed[k]=b; lastPlaced=k; sel=firstUnplaced(); tone(520+Object.keys(placed).length*25,.06);
       if(Object.keys(placed).length===R.items.length){ busy=true; const pts=Math.max(per*.3,per-wrong*per*.1); total+=pts; draw('All sorted!','ok');
         gLater(()=>stageClear('Sorted!','+'+Math.round(pts)+' pts',()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),400); return; }
       draw();
-    } else { wrong++; sfx('bad'); draw(it.n+' doesn’t go in '+R.bins[b].n,'bad'); }
+    } else {
+      wrong++; sfx('bad');
+      const bn=el.querySelector('.bin[data-b="'+b+'"]');
+      if(bn){ bn.classList.remove('bad','shake'); void bn.offsetWidth; bn.classList.add('bad','shake');
+        gLater(()=>{ if(bn.isConnected) bn.classList.remove('bad','shake'); },380); }
+      setMsg(it.n+' doesn’t go in '+R.bins[b].n,'bad');
+    }
   }
   el.onclick=e=>{ if(busy) return; const it=e.target.closest('.sitem2'), bin=e.target.closest('.bin');
-    if(it){ sel=+it.dataset.k; sfx('tap'); draw(); return; }
-    if(bin&&sel!=null){ const s=sel; sel=null; drop(s,+bin.dataset.b); } };
-  gDrag(el,{src:'.sitem2',drop:'.bin',onDrop:(d,t)=>{ if(t) drop(+d.k,+t.dataset.b); }});
-  gHint(()=>{ if(busy) return null; const R=rounds[ri], k=R.items.findIndex((_,i)=>placed[i]==null); if(k<0) return null;
-    return ()=>{ sel=null; draw(); hintShow(el,R.items[k].n+' goes in '+R.bins[R.items[k].bin].n,'.sitem2[data-k="'+k+'"],.bin[data-b="'+R.items[k].bin+'"]'); }; });
+    if(it&&!it.disabled){ sel=+it.dataset.k; sfx('tap'); syncSel(); setMsg('',''); return; }
+    if(bin&&!bin.disabled){ if(sel==null) sel=firstUnplaced(); drop(sel,+bin.dataset.b); } };
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key>='1'&&e.key<='4'){
+      const b=+e.key-1;
+      if(b<rounds[ri].bins.length){ e.preventDefault(); if(sel==null) sel=firstUnplaced(); drop(sel,b); }
+    }
+  }
+  document.addEventListener('keydown',onKey);
+  gHint(()=>{ if(busy) return null; const R=rounds[ri], k=(sel!=null&&placed[sel]==null)?sel:firstUnplaced(); if(k==null) return null;
+    return ()=>{ sel=k; lastPlaced=null; draw(); hintShow(el,R.items[k].n+' goes in '+R.bins[R.items[k].bin].n,'.sitem2[data-k="'+k+'"],.bin[data-b="'+R.items[k].bin+'"]'); }; });
   start();
 };

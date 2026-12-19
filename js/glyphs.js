@@ -5,7 +5,6 @@ const GLYPHS = {
   pairs:'<rect x="4" y="8" width="10" height="16" rx="2.5"/><rect x="18" y="8" width="10" height="16" rx="2.5"/><path d="M14 13h4M14 19h4"/>',
   sequence:'<circle cx="7" cy="20" r="2.4" fill="currentColor" stroke="none"/><circle cx="14" cy="16" r="2.4" fill="currentColor" stroke="none"/><circle cx="21" cy="12" r="2.4" fill="currentColor" stroke="none"/><circle cx="27" cy="8" r="2.6" stroke-dasharray="2 2"/>',
   kind:'<path d="M6 8h20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H14l-6 5v-5H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><path d="M16 19s-4-2.4-4-5a2 2 0 0 1 4-.6 2 2 0 0 1 4 .6c0 2.6-4 5-4 5z" fill="currentColor" stroke="none"/>',
-  gift:'<rect x="5" y="13" width="22" height="14" rx="2"/><path d="M4 13h24M16 13v14"/><path d="M16 13c-3-6-9-4-6 0M16 13c3-6 9-4 6 0"/>',
   sure:'<circle cx="16" cy="16" r="10.5"/><path d="M16 16l6-5"/><path d="M8 20h3M21 20h3" opacity=".55"/><circle cx="16" cy="16" r="1.8" fill="currentColor" stroke="none"/>',
   breath:'<path d="M4 12h14a3.5 3.5 0 1 0-3.5-3.5"/><path d="M4 17h20a3.5 3.5 0 1 1-3.5 3.5"/><path d="M4 22h8" opacity=".55"/>',
   holdback:'<path d="M11 4h10l7 7v10l-7 7H11l-7-7V11z"/><path d="M11 16h10"/>',

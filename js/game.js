@@ -21,7 +21,7 @@ function newSession(){ cancelGesture(); gSession++; gTimers.forEach(t=>clearTime
 function tickClock(){
   const c=$('#gclock'); if(c) c.textContent=fmtT(gElapsed());
 }
-function startClock(){ clearInterval(gClockI); tickClock(); gClockI=setInterval(tickClock,250); }
+function startClock(){ clearInterval(gClockI); gClockI=null; if($('#gclock')){ tickClock(); gClockI=setInterval(tickClock,250); } }
 function stopClock(){ clearInterval(gClockI); gClockI=null; }
 function gPause(withScreen){
   if(gStage!=='play'||gPaused) return false;
@@ -52,8 +52,16 @@ const byDiff=arr=>arr[diffLv()];
 const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* shared puzzle UI pieces */
-/* the round now shows in the play bar ("Round 2 of 3") instead of on the board */
-function pips(cur,n){ gRound=[Math.min(cur+1,n),n]; tickClock(); return ''; }
+/* the round shows cleanly in the play bar ("2 / 5" + compact dots) instead of cluttering the board */
+function renderRoundBar(){
+  const r=$('#pround'); if(!r) return;
+  if(!gRound||gRound[1]<=1){ r.hidden=true; r.innerHTML=''; return; }
+  const [cur,n]=gRound;
+  r.hidden=false;
+  const dots=n<=8?'<span class="pdots" aria-hidden="true">'+Array.from({length:n},(_,i)=>'<i class="'+(i<cur-1?'done':i===cur-1?'now':'')+'"></i>').join('')+'</span>':'';
+  r.innerHTML=dots+'<span class="pround-tx num">'+cur+' / '+n+'</span>';
+}
+function pips(cur,n){ gRound=n>1?[Math.min(cur+1,n),n]:null; renderRoundBar(); return ''; }
 /* the bar under each board: only the game's own action buttons (Hint lives in the top bar) */
 function gBar(left,right){
   const list=[].concat(left||[],right||[]);
@@ -68,12 +76,16 @@ function burst(n){
     h+='<i'+(isStar?' class="star"':'')+' style="background:'+(isStar?'#FFD43B':cols[i%8])+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-95).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;--d:'+(1+Math.random()*.75).toFixed(2)+'s"></i>'; }
   box.innerHTML=h; document.body.appendChild(box); setTimeout(()=>box.remove(),2100);
 }
-/* Short "stage cleared" card between rounds, then continue. */
-function stageClear(title,sub,next){
+/* Short "stage cleared" card between rounds — snappy 720ms auto-advance, or tap anywhere after 180ms to continue immediately. */
+function stageClear(title,sub,next,ms){
   const c=document.createElement('div'); c.className='clear';
   c.innerHTML='<div class="cbox" role="status"><div class="cbig">'+title+'</div>'+(sub?'<div class="cpts num">'+sub+'</div>':'')+'</div>';
   $('#gameovl').appendChild(c); sfx('good');
-  gLater(()=>{ c.remove(); next(); },1000);
+  let done=false, canTap=false;
+  const finish=()=>{ if(done) return; done=true; c.remove(); next(); };
+  gLater(()=>{ canTap=true; },180);
+  c.onclick=()=>{ if(canTap) finish(); };
+  gLater(finish,ms||720);
 }
 function clearFx(){ document.querySelectorAll('.clear,.confetti,.dragghost').forEach(e=>e.remove()); }
 
@@ -86,8 +98,9 @@ let dragSwallow=false, dragSwallowT=null, gestureStop=null;
 /* the click a drag ends with must not count as a tap. A touch can deliver it a moment after the
    release, so it stays armed until the next press (whose own click is real) or a short timeout. */
 document.addEventListener('click',e=>{ if(dragSwallow){ dragSwallow=false; e.stopPropagation(); e.preventDefault(); } },true);
-/* a new press also ends a gesture whose release never arrived */
+/* a new press or key also ends a gesture whose release never arrived */
 document.addEventListener('pointerdown',e=>{ if(!e.isPrimary) return; cancelGesture(); dragSwallow=false; },true);
+document.addEventListener('keydown',()=>{ dragSwallow=false; },true);
 /* touch-action:none on the pieces is what stops the page scrolling mid-drag; on iOS only a cancelled
    touchmove does the same if that ever fails (preventDefault on pointermove does not) */
 document.addEventListener('touchmove',e=>{ if(gestureStop&&e.cancelable) e.preventDefault(); },{passive:false});
@@ -102,25 +115,28 @@ function trackPointer(id,move,up,cancel){
 /* Hold the pointer on the board itself. Games redraw under the finger, and iOS stops delivering a touch
    whose element was removed — the drag would freeze and never end. */
 function holdPointer(el,id){ try{ el.setPointerCapture(id); }catch(_){ /* pointer already gone */ } }
-/* optional: hover:false skips the .dropover cell highlight; onMove(data,x,y) on every move (and edge scroll) while
-   the ghost is up; onEnd() when a started drag stops, dropped or cancelled, before onDrop(data,target,x,y) */
+/* optional: hover:false skips the .dropover cell highlight; touchLift (px) lifts touch ghost above the thumb;
+   onStart(data,s) when drag begins; onMove(data,x,y) on every move while the ghost is up; onEnd() when stopped before onDrop */
 function gDrag(el,o){
   el.onpointerdown=e=>{
-    if(e.button>0||!e.isPrimary) return;
+    if(e.button>0||!e.isPrimary||gPaused) return;
     const s=e.target.closest(o.src); if(!s||!el.contains(s)||s.disabled) return;
     const x0=e.clientX, y0=e.clientY, ses=gSession, data=Object.assign({},s.dataset), ov=$('#gameovl');
+    const lift=(e.pointerType==='touch' && o.touchLift)?o.touchLift:0;
     let ghost=null, gx=0, gy=0, over=null, px=x0, py=y0, raf=0;
-    const target=(x,y)=>{ const t=document.elementFromPoint(x,y); const d=t&&t.closest(o.drop); return d&&el.contains(d)?d:null; };
+    const hitY=y=>y-lift;
+    const target=(x,y)=>{ const t=document.elementFromPoint(x,hitY(y)); const d=t&&t.closest(o.drop); return d&&el.contains(d)?d:null; };
     const hover=()=>{ if(o.hover===false) return; const t=target(px,py); if(t!==over){ if(over) over.classList.remove('dropover'); over=t; if(over) over.classList.add('dropover'); } };
     const begin=()=>{
-      if(!s.isConnected) return false; /* the board was redrawn before the drag got going */
+      if(gPaused||!s.isConnected) return false; /* the board was redrawn or paused before the drag got going */
       const r=s.getBoundingClientRect();
-      const g=o.ghost?o.ghost(s,data,x0,y0):null;
+      const g=o.ghost?o.ghost(s,data,x0,y0,lift):null;
       if(g){ ghost=g.node; gx=g.ox; gy=g.oy; }
       else { ghost=s.cloneNode(true); ghost.removeAttribute('id');
-        ghost.style.width=r.width+'px'; ghost.style.height=r.height+'px'; gx=x0-r.left; gy=y0-r.top; }
+        ghost.style.width=r.width+'px'; ghost.style.height=r.height+'px'; gx=x0-r.left; gy=y0-r.top+lift; }
       ghost.classList.add('dragghost'); ghost.classList.remove('a-pop','a-slide','a-flip','shake'); ghost.setAttribute('aria-hidden','true');
-      ov.appendChild(ghost); s.classList.add('dragsrc'); sfx('tap');
+      ov.appendChild(ghost); s.classList.add('dragsrc'); el.classList.add('dragging'); sfx('tap');
+      if(o.onStart) o.onStart(data,s);
       /* only now: capturing on press would send a plain tap's click to the board instead of the button */
       holdPointer(el,e.pointerId);
       return true;
@@ -129,14 +145,14 @@ function gDrag(el,o){
     const edge=()=>{ raf=0; if(!ghost) return;
       const r=ov.getBoundingClientRect(), E=60, d=py<r.top+E?py-(r.top+E):py>r.bottom-E?py-(r.bottom-E):0; if(!d) return;
       const top=ov.scrollTop; ov.scrollTop=top+Math.sign(d)*Math.max(2,Math.min(16,Math.abs(d)/3));
-      if(ov.scrollTop!==top){ hover(); if(o.onMove) o.onMove(data,px,py); raf=requestAnimationFrame(edge); } };
+      if(ov.scrollTop!==top){ hover(); if(o.onMove) o.onMove(data,px,hitY(py)); raf=requestAnimationFrame(edge); } };
     const stop=drop=>{
       untrack(); gestureStop=null; cancelAnimationFrame(raf);
       if(!ghost) return;
-      ghost.remove(); s.classList.remove('dragsrc'); if(over) over.classList.remove('dropover');
+      ghost.remove(); s.classList.remove('dragsrc'); el.classList.remove('dragging'); if(over) over.classList.remove('dropover');
       swallowClick();
       if(o.onEnd) o.onEnd();
-      if(drop && ses===gSession) o.onDrop(data,target(px,py),px,py);
+      if(drop && ses===gSession) o.onDrop(data,target(px,py),px,hitY(py));
     };
     const untrack=trackPointer(e.pointerId,ev=>{
       if(ses!==gSession) return stop(false);
@@ -144,29 +160,30 @@ function gDrag(el,o){
       if(!ghost){ if(Math.hypot(px-x0,py-y0)<7) return; if(!begin()) return stop(false); }
       ev.preventDefault();
       ghost.style.transform='translate('+(px-gx)+'px,'+(py-gy)+'px)';
-      hover(); if(o.onMove) o.onMove(data,px,py); if(!raf) raf=requestAnimationFrame(edge);
+      hover(); if(o.onMove) o.onMove(data,px,hitY(py)); if(!raf) raf=requestAnimationFrame(edge);
     },ev=>{ px=ev.clientX; py=ev.clientY; stop(true); },()=>stop(false));
     gestureStop=()=>stop(false);
   };
 }
-/* Trace mode: press on a cell and slide across others; onCell(cellEl,first) fires for each new cell. */
-function gTrace(el,sel,onCell){
+/* Trace mode: press on a cell and slide across others; onCell(cellEl,first) fires for each new cell,
+   optional onEnd(moved, startCell) fires on release. Only swallows click when the finger actually dragged to another cell. */
+function gTrace(el,sel,onCell,onEnd){
   el.onpointerdown=e=>{
-    if(e.button>0||!e.isPrimary) return;
+    if(e.button>0||!e.isPrimary||gPaused) return;
     const c=e.target.closest(sel); if(!c||!el.contains(c)) return;
-    const ses=gSession; let last=c.dataset.rc;
-    holdPointer(el,e.pointerId); /* before onCell, which redraws the cell under the finger */
+    const ses=gSession; let last=c.dataset.rc, moved=false;
+    holdPointer(el,e.pointerId); /* before onCell, which may update the cell under the finger */
     onCell(c,true);
-    const stop=()=>{ untrack(); gestureStop=null; swallowClick(); };
+    const stop=()=>{ untrack(); gestureStop=null; if(moved) swallowClick(); if(onEnd && ses===gSession) onEnd(moved,c); };
     const untrack=trackPointer(e.pointerId,ev=>{ if(ses!==gSession) return stop();
       ev.preventDefault();
       const t=document.elementFromPoint(ev.clientX,ev.clientY); const d=t&&t.closest(sel);
-      if(d&&el.contains(d)&&d.dataset.rc!==last){ last=d.dataset.rc; onCell(d,false); } },stop,stop);
+      if(d&&el.contains(d)&&d.dataset.rc!==last){ moved=true; last=d.dataset.rc; onCell(d,false); } },stop,stop);
     gestureStop=stop;
   };
 }
-/* a fresh game body: no handlers left over from the last puzzle (some games also set pointerup/leave) */
-function resetBody(body){ ['onclick','onpointerdown','onpointerup','onpointercancel','onpointerleave','onpointermove'].forEach(k=>{ body[k]=null; }); }
+/* a fresh game body: no handlers left over from the last puzzle (some games also set pointer/input/key handlers) */
+function resetBody(body){ ['onclick','onpointerdown','onpointerup','onpointercancel','onpointerleave','onpointermove','onkeydown','oninput','onfocusin','onfocusout','onsubmit'].forEach(k=>{ body[k]=null; }); }
 
 /* ---------- hints (cost gold) ----------
    Each game registers gHint(fn). fn() returns a function that reveals the hint, or a string / null
@@ -182,19 +199,22 @@ function useHint(){
   pendingHint=r; gPause(false);
   openHintAsk();
 }
+let hintToasted=false;
 function takeHint(){
   const r=pendingHint; pendingHint=null; if(!r||!curGame) return closeSheet();
   if(S.coins<HINT_COST){ closeSheet(); gPause(false); toast('A hint costs '+HINT_COST+' gold — solve puzzles to earn more'); openGold({onClose:gResume}); return; }
   S.coins-=HINT_COST; gHints++; S.updated=Date.now(); save();
   if(typeof queueSyncEvent==='function') queueSyncEvent('hint_spent',{playDate,gameId:curGame.id,cost:HINT_COST}); else syncUp();
   renderHeader();
-  closeSheet(); r(); toast('Hint used · −'+HINT_COST+' gold');
+  hintToasted=false;
+  closeSheet(); r();
+  if(!hintToasted) toast('Hint used · −'+HINT_COST+' gold');
 }
 /* show a hint message in the game's status line and make matching elements glow */
 function hintShow(el,msg,sel){
   const m=el.querySelector('.gmsg');
   if(m){ m.className='gmsg hint'; m.innerHTML='<span class="a-fade"><svg class="hbulbi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>'+msg+'</span>'; }
-  else if(msg) toast(msg);
+  else if(msg){ hintToasted=true; toast(msg); }
   if(sel) el.querySelectorAll(sel).forEach(x=>x.classList.add('hintglow'));
 }
 
@@ -215,14 +235,14 @@ function openGame(id){
   const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
   ov.hidden=false; ov.setAttribute('aria-label',g.name); document.body.style.overflow='hidden';
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=true; }); /* keyboard and screen readers stay inside the puzzle */
-  $('#playbar').hidden=true; gHint(null);
+  $('#playbar').hidden=true; renderRoundBar(); gHint(null);
   resetBody($('#gbody'));
   drawIntro(); ov.scrollTop=0;
 }
 function startPlay(){
   const g=curGame; if(!g) return;
   closeSheet(); newSession(); clearFx();
-  gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow();
+  gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow(); renderRoundBar();
   seedRng(playDate+'|'+g.id+'|'+diffLv());
   playT0=Date.now();
   $('#playbar').hidden=false;
@@ -235,7 +255,7 @@ function startPlay(){
 function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
-  document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gHint(null); curGame=null; renderView();
+  document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gRound=null; renderRoundBar(); gHint(null); curGame=null; renderView();
   /* keyboard focus lands on this puzzle's tile instead of falling back to the top of the page */
   const t=id&&$('#view [data-act="open"][data-g="'+id+'"]'); if(t) t.focus({preventScroll:true}); }
 function finishGame(score,secs){
@@ -361,7 +381,7 @@ const IMPL={};
   }
   document.addEventListener('keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' '&&!/^[a-z]$/i.test(e.key)) return;
-    const t=e.target, body=$('#gbody'); if(!body||!t||!t.closest||!body.contains(t)) return;
+    const t=e.target, body=$('#gbody'); if(!body||!t||!t.closest||!body.contains(t)||t.tagName==='INPUT'||t.tagName==='TEXTAREA') return;
     const all=[...body.querySelectorAll('button,[tabindex="0"]')].filter(ok);
     pending={sel:sig(t),idx:Math.max(0,all.indexOf(t))};
     setTimeout(restore,0);

@@ -1,30 +1,95 @@
 'use strict';
-/* Tap Trail — study the target numbers & rule first, count down, then hunt them across a randomized shifting grid with decoys. */
+/* Tap Trail — glance at the target numbers & rule on a mixed grid, count down, then hunt them across a randomized shifting board with decoys. */
 IMPL.trail=function(el){
   const makeTrail=lv=>{
     if(lv===0){
-      const targets=Array.from({length:12},(_,i)=>String((i+1)*2));
-      const decoys=shuffle([3,5,7,9,11,13,15,17,19,21,23]).slice(0,4).map(String);
-      return {c:4,targets,decoys,rule:'Even ↑ (2 → 4 → 6 … 24)',hint:'Tap even numbers from 2 to 24. Dodge the odd decoys.',lookSec:4.5,shuf:6,k:1.25};
+      /* Easy — already demands real mental tracking + decoys + mid-run shuffles */
+      return pick([
+        ()=>{
+          const targets=[]; for(let i=0;i<6;i++){ targets.push(String(i+1),String.fromCharCode(65+i)); }
+          const decoys=['7','8','G','H'];
+          return {c:4,targets,decoys,rule:'1 → A → 2 → B … 6 → F',lookSec:3.0,shuf:4,k:1.35};
+        },
+        ()=>{
+          const targets=Array.from({length:12},(_,i)=>String((12-i)*2));
+          const decoys=shuffle([23,21,19,17,15,13,11,9,7,5,3]).slice(0,4).map(String);
+          return {c:4,targets,decoys,rule:'Even ↓ (24 → 22 → 20 … 2)',lookSec:3.0,shuf:4,k:1.35};
+        },
+        ()=>{
+          const targets=Array.from({length:12},(_,i)=>String((i+1)*3));
+          const decoys=shuffle([4,7,10,14,17,20,22,25,29,32,35]).slice(0,4).map(String);
+          return {c:4,targets,decoys,rule:'×3 ↑ (3 → 6 → 9 … 36)',lookSec:3.0,shuf:4,k:1.35};
+        }
+      ])();
     }
     if(lv===1){
-      const targets=[]; for(let i=0;i<6;i++){ targets.push(String(i+1),String.fromCharCode(65+i)); }
-      const decoys=['7','8','G','H'];
-      return {c:4,targets,decoys,rule:'1 → A → 2 → B … 6 → F',hint:'Alternate numbers and letters in order. Dodge extra tiles.',lookSec:4.5,shuf:4,k:1.45};
+      /* Medium — 5×4 dual-track or zig-zag with 6 close decoys, shuffles every 3 taps */
+      return pick([
+        ()=>{
+          const targets=[]; for(let i=0;i<7;i++){ targets.push(String(i+1),String.fromCharCode(71-i)); }
+          const decoys=['8','9','10','H','I','J'];
+          return {c:5,targets,decoys,rule:'1 → G → 2 → F … 7 → A',lookSec:3.2,shuf:3,k:1.55};
+        },
+        ()=>{
+          const targets=Array.from({length:14},(_,i)=>String((14-i)*3));
+          const decoys=shuffle([41,38,34,31,28,25,22,19,16,13,10,7,4]).slice(0,6).map(String);
+          return {c:5,targets,decoys,rule:'×3 ↓ (42 → 39 → 36 … 3)',lookSec:3.2,shuf:3,k:1.55};
+        },
+        ()=>{
+          const targets=[]; for(let i=0;i<7;i++){ targets.push(String(1+i*2),String(27-i*2)); }
+          const decoys=shuffle([2,4,6,8,10,12,14,16,18,20,22,24,26]).slice(0,6).map(String);
+          return {c:5,targets,decoys,rule:'Odds Inward (1 → 27 → 3 → 25 …)',lookSec:3.2,shuf:3,k:1.55};
+        }
+      ])();
     }
     if(lv===2){
-      const targets=Array.from({length:14},(_,i)=>String((14-i)*3));
-      const decoys=shuffle([41,38,34,31,28,25,22,19,16,13,10,7,4]).slice(0,6).map(String);
-      return {c:5,targets,decoys,rule:'×3 ↓ (42 → 39 → 36 … 3)',hint:'Count down by 3s from 42 to 3. Dodge non-multiples.',lookSec:5,shuf:4,k:1.7};
+      /* Hard — 5×5 compound dual-track with 9 sneaky decoys, shuffles every 3 taps */
+      return pick([
+        ()=>{
+          const targets=[]; for(let i=0;i<8;i++){ targets.push(String((8-i)*3),String.fromCharCode(65+i)); }
+          const decoys=['23','20','17','14','11','8','I','J','K'];
+          return {c:5,targets,decoys,rule:'24 → A → 21 → B … 3 → H',lookSec:3.5,shuf:3,k:1.8};
+        },
+        ()=>{
+          const targets=[]; for(let i=0;i<8;i++){ targets.push(String(i+1),String.fromCharCode(72-i)); }
+          const decoys=['9','10','11','12','I','J','K','L','M'];
+          return {c:5,targets,decoys,rule:'1 → H → 2 → G … 8 → A',lookSec:3.5,shuf:3,k:1.8};
+        },
+        ()=>{
+          const targets=[]; for(let i=0;i<8;i++){ targets.push(String((i+1)*2),String((16-i)*2)); }
+          const decoys=shuffle([3,5,7,9,11,13,15,17,19,21,23,25,27,29,31]).slice(0,9).map(String);
+          return {c:5,targets,decoys,rule:'Evens Inward (2 → 32 → 4 → 30 …)',lookSec:3.5,shuf:3,k:1.8};
+        }
+      ])();
     }
     if(lv===3){
-      const targets=[]; for(let i=0;i<8;i++){ targets.push(String(i+1),String.fromCharCode(72-i)); }
-      const decoys=['9','10','11','12','I','J','K','L','M'];
-      return {c:5,targets,decoys,rule:'1 → H → 2 → G … 8 → A',hint:'Numbers go UP (1→8), letters go DOWN (H→A). Dodge decoys.',lookSec:5.5,shuf:3,k:1.95};
+      /* Super Hard — 5×5 with 18 targets, 7 close decoys, shuffles every 2 taps */
+      return pick([
+        ()=>{
+          const targets=[]; for(let i=0;i<9;i++){ targets.push(String((9-i)*2),String.fromCharCode(65+i)); }
+          const decoys=['19','17','13','7','J','K','L'];
+          return {c:5,targets,decoys,rule:'18 → A → 16 → B … 2 → I',lookSec:3.5,shuf:2,k:2.05};
+        },
+        ()=>{
+          const targets=[]; for(let i=0;i<9;i++){ targets.push(String(1+i*2),String.fromCharCode(73-i)); }
+          const decoys=['2','6','10','14','J','K','L'];
+          return {c:5,targets,decoys,rule:'1 → I → 3 → H … 17 → A',lookSec:3.5,shuf:2,k:2.05};
+        }
+      ])();
     }
-    const targets=[]; for(let i=0;i<9;i++){ targets.push(String((9-i)*2),String.fromCharCode(65+i)); }
-    const decoys=['19','17','13','7','J','K','L'];
-    return {c:5,targets,decoys,rule:'18 → A → 16 → B … 2 → I',hint:'Even numbers go DOWN (18→2), letters go UP (A→I). Dodge decoys.',lookSec:6,shuf:3,k:2.2};
+    /* Omega — 5×5 with 20 targets, 5 ultra-close decoys, shuffles every 2 taps */
+    return pick([
+      ()=>{
+        const targets=[]; for(let i=0;i<10;i++){ targets.push(String((10-i)*3),String.fromCharCode(65+i*2)); }
+        const decoys=['28','19','11','B','H'];
+        return {c:5,targets,decoys,rule:'30 → A → 27 → C → 24 → E … 3 → S',lookSec:3.5,shuf:2,k:2.3};
+      },
+      ()=>{
+        const targets=[]; for(let i=0;i<10;i++){ targets.push(String((10-i)*2),String.fromCharCode(74-i)); }
+        const decoys=['19','15','9','K','L'];
+        return {c:5,targets,decoys,rule:'20 → J → 18 → I … 2 → A',lookSec:3.5,shuf:2,k:2.3};
+      }
+    ])();
   };
 
   const CFG=makeTrail(diffLv());
@@ -33,10 +98,23 @@ IMPL.trail=function(el){
   const ITEMS=CFG.targets.map((lbl,i)=>({id:'t'+i,lbl,idx:i,decoy:false}))
     .concat(CFG.decoys.map((lbl,i)=>({id:'d'+i,lbl,idx:-1,decoy:true})));
 
+  /* shuffle immediately for the glance preview so targets & decoys are already interspersed */
+  const ses=gSession;
   let phase='look'; /* 'look' | 'count' | 'run' */
-  let slots=ITEMS.slice(); /* current grid order */
-  let next=0, t0=0, penal=0, wrongN=0, shufCount=0, untilShuf=CFG.shuf;
+  let slots=shuffle(ITEMS);
+  let next=0, t0=0, penal=0, wrongN=0, shufCount=0, untilShuf=CFG.shuf, lastShufAt=0;
   let timerI=null, lookTok=0, flashMsg='', flashKind='';
+
+  function shuffleDifferent(list){
+    const prevIds=list.map(x=>x.id).join(',');
+    let out=shuffle(list);
+    for(let tries=0;tries<4 && out.map(x=>x.id).join(',')===prevIds;tries++) out=shuffle(list);
+    return out;
+  }
+
+  function shufLabel(){
+    return untilShuf===1?'Next tap shuffles!':'Shuffle in '+untilShuf;
+  }
 
   function renderGrid(mode){
     return '<div class="trailgrid'+(mode==='count'?' masked':'')+'" style="grid-template-columns:repeat('+CFG.c+',1fr)">'+
@@ -58,14 +136,20 @@ IMPL.trail=function(el){
   function draw(countN){
     let body='';
     if(phase==='look'){
-      body='<div class="prog moodclock"><i style="animation-duration:'+CFG.lookSec+'s"></i></div>'+
+      body='<div class="tphase"><span class="tbadge">Glance at the trail · '+N+' targets</span><span class="tpen">'+CFG.decoys.length+' decoys</span></div>'+
+        '<div class="prog moodclock"><i style="animation-duration:'+CFG.lookSec+'s"></i></div>'+
         renderGrid('look')+
-        '<button class="btn primary" data-r="skip">Start</button>';
+        '<button class="btn primary" data-r="skip">Randomize now</button>';
     } else if(phase==='count'){
       body='<div class="tcountwrap">'+renderGrid('count')+
         '<div class="tcountovl"><span class="a-pop">'+countN+'</span></div></div>';
     } else {
-      body='<div class="clock num" id="trailclock">'+((gNow()-t0)/1000+penal).toFixed(1)+'s</div>'+
+      body='<div class="tclockrow">'+
+          '<div class="clock num" id="trailclock">'+((gNow()-t0)/1000+penal).toFixed(1)+'s</div>'+
+          '<span class="gpill num" id="traillast"'+(next?'':' hidden')+'>'+(next?'Last: '+esc(CFG.targets[next-1]):'')+'</span>'+
+          '<span class="gpill num" id="trailcnt">'+next+'/'+N+'</span>'+
+          '<span class="gpill num'+(untilShuf===1?' gold':'')+'" id="trailshuf">'+shufLabel()+'</span>'+
+        '</div>'+
         '<div class="prog"><i id="trailprog" style="width:'+(next/N*100).toFixed(1)+'%"></i></div>'+
         renderGrid('run');
     }
@@ -88,27 +172,36 @@ IMPL.trail=function(el){
     lookTok++;
     phase='count';
     flashMsg=''; flashKind='';
-    [3,2,1].forEach((n,i)=>gLater(()=>{
-      draw(n);
-      tone(440+i*90,.08);
-    },i*600));
-    gLater(()=>{
-      tone(880,.13);
-      startRun();
-    },1800);
     draw(3);
+    tone(440,.075);
+    [2,1].forEach((n,i)=>gLater(()=>{
+      if(phase!=='count') return;
+      draw(n);
+      tone(440+(i+1)*90,.075);
+    },(i+1)*330));
+    gLater(()=>{
+      if(phase!=='count') return;
+      tone(880,.12);
+      startRun();
+    },990);
+  }
+
+  function skipLook(){
+    if(phase!=='look') return;
+    lookTok++;
+    tone(880,.12);
+    startRun();
   }
 
   function startRun(){
     phase='run';
-    slots=shuffle(ITEMS);
-    next=0; penal=0; wrongN=0; shufCount=0; untilShuf=CFG.shuf;
+    slots=shuffleDifferent(slots);
+    next=0; penal=0; wrongN=0; shufCount=0; untilShuf=CFG.shuf; lastShufAt=gNow();
     flashMsg=''; flashKind='';
     t0=gNow();
     draw();
-    const s=gSession;
     clearInterval(timerI);
-    timerI=setInterval(()=>{ if(s!==gSession){ clearInterval(timerI); return; } tick(); },100);
+    timerI=setInterval(()=>{ if(ses!==gSession){ clearInterval(timerI); return; } tick(); },100);
   }
 
   function reshuffleRemaining(){
@@ -119,19 +212,23 @@ IMPL.trail=function(el){
       const done=!it.decoy && it.idx<next;
       if(!done){ activePos.push(i); activeItems.push(it); }
     }
-    const mixed=shuffle(activeItems);
+    const mixed=shuffleDifferent(activeItems);
     for(let i=0;i<activePos.length;i++) slots[activePos[i]]=mixed[i];
+    lastShufAt=gNow();
     shufCount++;
-    flashMsg=''; flashKind='';
+    flashMsg='Shuffled!'; flashKind='';
     sfx('nav');
     draw();
-    el.querySelectorAll('.trailgrid .tac:not(.done)').forEach(b=>b.classList.add('a-pop'));
+    el.querySelectorAll('.trailgrid .tac:not(.done)').forEach(b=>b.classList.add('tpop'));
   }
 
-  el.onclick=e=>{
+  el.onpointerdown=e=>{
+    if(e.button>0||gPaused) return;
     const b=e.target.closest('button'); if(!b||b.disabled) return;
-    if(b.dataset.r==='skip'){ startCountdown(); return; }
+    if(b.dataset.r==='skip'){ e.preventDefault(); skipLook(); return; }
     if(phase==='run' && b.dataset.idx!=null){
+      e.preventDefault();
+      b.classList.remove('hintglow');
       const idx=+b.dataset.idx;
       if(idx===next){
         b.classList.add('done'); b.disabled=true;
@@ -139,10 +236,11 @@ IMPL.trail=function(el){
         tone(380+next*22,.055);
         const p=$('#trailprog'); if(p) p.style.width=(next/N*100)+'%';
         const cnt=$('#trailcnt'); if(cnt) cnt.textContent=next+'/'+N;
-        const h=$('#trailhint'); if(h) h.textContent='Last tapped: '+CFG.targets[next-1]+' · Keep going & avoid decoys!';
-        const m=el.querySelector('.gmsg.bad'); if(m){ m.className='gmsg'; m.innerHTML=''; }
+        const last=$('#traillast'); if(last){ last.textContent='Last: '+CFG.targets[next-1]; last.hidden=false; }
+        const m=el.querySelector('.gmsg'); if(m && m.textContent){ m.className='gmsg'; m.innerHTML=''; flashMsg=''; flashKind=''; }
         if(next>=N){
           clearInterval(timerI);
+          document.removeEventListener('keydown',onKey);
           const t=(gNow()-t0)/1000+penal;
           const sc=Math.max(40,Math.min(100,Math.round(135-(t/N)/CFG.k*65)));
           showResult(sc,t.toFixed(1)+'s · '+wrongN+' wrong'+(shufCount?' · '+shufCount+' shuffle'+(shufCount>1?'s':''):''));
@@ -152,18 +250,31 @@ IMPL.trail=function(el){
           untilShuf=CFG.shuf;
           reshuffleRemaining();
         } else {
-          const sh=$('#trailshuf'); if(sh) sh.textContent='Shuffle in '+untilShuf;
+          const sh=$('#trailshuf');
+          if(sh){
+            sh.textContent=shufLabel();
+            sh.classList.toggle('gold',untilShuf===1);
+          }
         }
       } else {
+        if(gNow()-lastShufAt<180) return;
         penal+=1.5; wrongN++;
         sfx('bad');
         b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
         const c=$('#trailclock'); if(c){ c.classList.add('bad'); gLater(()=>c.classList.remove('bad'),360); }
         const m=el.querySelector('.gmsg');
-        if(m){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">+1.5s</span>'; }
+        const msg=idx===-1?'Decoy · +1.5s':'Wrong order · +1.5s';
+        if(m){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">'+msg+'</span>'; }
       }
     }
   };
+
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||e.repeat) return;
+    if(phase==='look'&&(e.key===' '||e.key==='Enter')){ e.preventDefault(); skipLook(); }
+  }
+  document.addEventListener('keydown',onKey);
 
   gHint(()=>{
     if(phase!=='run'||next>=N) return 'Wait until the randomized board starts';

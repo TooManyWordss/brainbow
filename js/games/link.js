@@ -1,5 +1,5 @@
 'use strict';
-/* Link Logic — drag the three clues that share a hidden answer into the tray, then name it */
+/* Link Logic — tap the three clues that share a hidden answer, then name it */
 IMPL.link=function(el){
   /* puzzle pool: three clue words that all pair with the answer, plus decoys and wrong answers */
   const POOL=[
@@ -75,69 +75,104 @@ IMPL.link=function(el){
   const LOCKP=Math.round(55/NR), ANSP=Math.round(45/NR);
   let ri=0,sel=[],stage=1,total=0,roundPts=0,busy=false,locked=false,picked=null,enter=true;
   function card(c){ return (EMO?'<span class="em">'+c[0]+'</span>':'')+'<span class="lw">'+c[1]+'</span>'; }
+  function setMsg(msg,kind){
+    const m=el.querySelector('.gmsg'); if(!m) return;
+    m.className='gmsg'+(kind?' '+kind:'');
+    m.innerHTML=msg?'<span class="a-fade">'+esc(msg)+'</span>':'';
+  }
   function draw(msg,kind){
+    pips(ri,rounds.length);
     const R=rounds[ri];
     let h='<div class="gwrap">';
     if(stage===1){
+      h+='<div class="ghud"><span class="gcue">Pick the 3 linked clues</span><span class="gpill'+(sel.length===3?' gold':'')+'" data-cnt>'+sel.length+' / 3 selected</span></div>';
       if(locked){
         h+='<div class="cards4">'+R.cards.map((c,i)=>{ const s=sel.includes(i);
           const cls=c[2]?(s?' good':' sel'):(s?' bad shake':' decoy');
           return '<div class="tac lcard'+cls+'">'+card(c)+'</div>'; }).join('')+'</div>'+gMsg(msg,kind);
       } else {
-        h+='<div class="cards4'+(enter?' a-slide':'')+'" data-zone="pool">'+R.cards.map((c,i)=>sel.includes(i)
-            ?'<div class="slot" aria-hidden="true"></div>'
-            :'<button class="tac lcard drg" data-i="'+i+'" aria-label="'+c[1]+', add to tray">'+card(c)+'</button>').join('')+'</div>'+
-          '<div class="dropzone" data-zone="tray"><div class="cards4 three">'+
-            [0,1,2].map(k=>{ const i=sel[k]; return i==null?'<div class="slot"></div>'
-              :'<button class="tac lcard sel drg" data-i="'+i+'" aria-label="'+R.cards[i][1]+', remove from tray">'+card(R.cards[i])+'</button>'; }).join('')+
-          '</div></div>'+
+        h+='<div class="cards4'+(enter?' a-slide':'')+'">'+R.cards.map((c,i)=>{ const s=sel.includes(i);
+          return '<button class="tac lcard'+(s?' sel':'')+'" data-i="'+i+'" aria-pressed="'+(s?'true':'false')+'" aria-label="'+c[1]+'"><span class="lchk" aria-hidden="true"'+(s?'':' hidden')+'>✓</span>'+card(c)+'</button>';
+        }).join('')+'</div>'+
           gMsg(msg,kind)+
-          '<button class="btn primary" data-r="lockcards" '+(sel.length===3?'':'disabled')+'>Lock in</button>';
+          '<button class="btn primary" data-r="lockcards"'+(sel.length===3?'':' disabled')+'>Confirm 3</button>';
       }
     } else {
-      h+='<div class="dropzone" data-zone="ans"><div class="cards4 three a-fade">'+R.cards.filter(c=>c[2]).map(c=>'<div class="tac lcard sel">'+card(c)+'</div>').join('')+'</div></div>'+
+      h+='<div class="cards4 three ltrio a-fade">'+R.cards.filter(c=>c[2]).map(c=>'<div class="tac lcard lchip">'+card(c)+'</div>').join('')+'</div>'+
+        '<div class="gcue">What word links all 3?</div>'+
         '<div class="optrow">'+R.opts.map(o=>{ let cls='';
           if(picked){ if(o===R.ans) cls=' good a-pop'; else if(o===picked) cls=' bad shake'; }
-          return '<button class="tac opt'+(picked?'':' drg')+cls+'" data-o="'+o+'">'+o+'</button>'; }).join('')+'</div>'+gMsg(msg,kind);
+          return '<button class="tac opt'+cls+'" data-o="'+o+'"'+(picked?' disabled':'')+'>'+o+'</button>'; }).join('')+'</div>'+gMsg(msg,kind);
     }
     el.innerHTML=h+'</div>'; enter=false;
   }
-  function toggle(i,want){
-    const has=sel.includes(i); if(want==null) want=!has;
-    if(want&&!has){ if(sel.length>=3){ sfx('bad'); draw('The tray is full — drag one back out first','bad'); return; } sel.push(i); }
-    else if(!want&&has) sel=sel.filter(x=>x!==i);
-    sfx('tap'); draw();
+  function toggle(i){
+    const has=sel.includes(i);
+    if(!has){
+      if(sel.length>=3){ sfx('tap'); setMsg('3 already selected — tap one to swap',''); return; }
+      sel.push(i);
+    } else {
+      sel=sel.filter(x=>x!==i);
+    }
+    sfx('tap');
+    const on=!has;
+    const btn=el.querySelector('.lcard[data-i="'+i+'"]');
+    if(btn){
+      btn.classList.toggle('sel',on);
+      btn.setAttribute('aria-pressed',on?'true':'false');
+      const chk=btn.querySelector('.lchk'); if(chk) chk.hidden=!on;
+    }
+    const cnt=el.querySelector('[data-cnt]');
+    if(cnt){ cnt.textContent=sel.length+' / 3 selected'; cnt.classList.toggle('gold',sel.length===3); }
+    const cf=el.querySelector('[data-r="lockcards"]');
+    if(cf) cf.disabled=sel.length!==3;
+    setMsg('','');
   }
   function lockCards(){
+    if(busy||stage!==1||sel.length!==3) return;
     const R=rounds[ri]; const right=R.cards.every((c,i)=>(c[2]===1)===sel.includes(i));
     roundPts+=right?LOCKP:0; locked=true; busy=true;
     sfx(right?'good':'bad'); draw(right?'Spot on — that’s the trio':'The decoy fooled you',right?'ok':'bad');
     gLater(()=>{ stage=2; locked=false; busy=false; draw(); },1000);
   }
   function answer(o){
+    if(busy||stage!==2||picked) return;
     const R=rounds[ri]; const right=o===R.ans; picked=o; if(right) roundPts+=ANSP; busy=true;
-    sfx(right?'good':'bad'); draw(right?'Linked! It was '+R.ans:'It was '+R.ans,right?'ok':'bad');
+    sfx(right?'good':'bad');
+    el.querySelectorAll('.opt').forEach(b=>{
+      b.disabled=true;
+      if(b.dataset.o===R.ans) b.classList.add('good','a-pop');
+      else if(b.dataset.o===picked) b.classList.add('bad','shake');
+    });
+    setMsg(right?'Linked! It was '+R.ans:'It was '+R.ans,right?'ok':'bad');
     gLater(nextRound,1100);
   }
   function nextRound(){ total+=roundPts; roundPts=0; ri++; sel=[]; stage=1; locked=false; picked=null; busy=false; enter=true;
     if(ri<rounds.length) draw(); else showResult(Math.min(100,total+100-NR*(LOCKP+ANSP))); }
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||busy) return;
+    const b=e.target.closest('button'); if(!b||busy||b.disabled) return;
     if(b.dataset.i!=null && stage===1){ toggle(+b.dataset.i); return; }
     if(b.dataset.r==='lockcards'){ lockCards(); return; }
     if(b.dataset.o) answer(b.dataset.o);
   };
-  gDrag(el,{src:'.drg',drop:'[data-zone]',onDrop:(d,t)=>{
-    if(busy) return; const z=t&&t.dataset.zone;
-    if(stage===1&&d.i!=null){ const i=+d.i;
-      if(z==='tray') toggle(i,true); else if(sel.includes(i)) toggle(i,false); }
-    else if(stage===2&&d.o&&z==='ans') answer(d.o);
-  }});
+  const ses=gSession;
+  function onKey(e){
+    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key>='1'&&e.key<='6'){
+      const idx=+e.key-1, R=rounds[ri];
+      if(stage===1&&idx<R.cards.length){ e.preventDefault(); toggle(idx); }
+      else if(stage===2&&!picked&&idx<R.opts.length){ e.preventDefault(); answer(R.opts[idx]); }
+    } else if(e.key==='Enter'&&stage===1&&sel.length===3){
+      e.preventDefault(); lockCards();
+    }
+  }
+  document.addEventListener('keydown',onKey);
   gHint(()=>{
     if(busy) return null; const R=rounds[ri];
     if(stage===1){ const ds=R.cards.map((c,i)=>c[2]?-1:i).filter(i=>i>=0);
-      return ()=>{ sel=sel.filter(i=>!ds.includes(i)); draw(); hintShow(el,ds.map(i=>R.cards[i][1]).join(' and ')+(ds.length>1?' are decoys':' is the decoy')+' — the other three share the link',ds.map(i=>'[data-zone="pool"] [data-i="'+i+'"]').join(',')); }; }
-    if(!picked) return ()=>{ draw(); hintShow(el,'The link is '+R.ans,'[data-o="'+R.ans+'"]'); };
+      return ()=>{ sel=sel.filter(i=>!ds.includes(i)); draw(); hintShow(el,ds.map(i=>R.cards[i][1]).join(' and ')+(ds.length>1?' are decoys':' is the decoy')+' — the other three share the link',ds.map(i=>'[data-i="'+i+'"]').join(',')); }; }
+    if(!picked) return ()=>{ hintShow(el,'The link is '+R.ans,'[data-o="'+R.ans+'"]'); };
     return null;
   });
   draw();

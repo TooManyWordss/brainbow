@@ -23,6 +23,13 @@ const BI_PITCH=22, BI_DROP=8;
 const BI_SUN='<svg class="bi-sun" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="3.4"/><path d="M8 .8v2.2M8 13v2.2M.8 8H3M13 8h2.2M2.9 2.9l1.6 1.6M11.5 11.5l1.6 1.6M2.9 13.1l1.6-1.6M11.5 4.5l1.6-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 let bi=null; /* the open intro: {el, sc (its scroller), mm, first, prev (focus to return), bodyOv, y, closing} */
 
+/* ---- SVG wheel path helpers (used by the intro wheel) ---- */
+function pol(cx,cy,r,a){ a=a*Math.PI/180; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }
+function sectorPath(cx,cy,r,a0,a1){ const p0=pol(cx,cy,r,a0),p1=pol(cx,cy,r,a1);
+  return 'M'+cx+' '+cy+' L'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+' A'+r.toFixed(1)+' '+r.toFixed(1)+' 0 0 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+' Z'; }
+function arcPath(cx,cy,r,a0,a1){ const p0=pol(cx,cy,r,a0),p1=pol(cx,cy,r,a1);
+  return 'M'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+' A'+r.toFixed(1)+' '+r.toFixed(1)+' 0 0 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1); }
+
 /* ---- markup ---- */
 const biDot=k=>'<i data-flip-id="dot-'+k+'" style="background:'+INTEL[k].c+'"></i>';
 const biDots=cls=>'<div class="bi-dots '+cls+'" aria-hidden="true">'+SPECTRUM.map(biDot).join('')+'</div>';

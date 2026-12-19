@@ -30,8 +30,9 @@
 #gameovl :focus-visible{outline-color:#fff}
 
 /* --- square buttons on the colour (back, close, pause, hint, help) --- */
-.pbtn{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:var(--r-md);background:rgba(0,0,0,.14);color:#fff;flex:none;
+.pbtn{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:var(--r-md);background:rgba(0,0,0,.16);color:#fff;flex:none;
   transition:transform var(--d-1) var(--press),background-color var(--d-2)}
+.pbtn::after{content:'';position:absolute;inset:-5px}
 .pbtn:active{transform:scale(.92);background:rgba(0,0,0,.24)}
 @media (hover:hover){.pbtn:hover{background:rgba(0,0,0,.2)}}
 .pbtn svg{width:20px;height:20px}
@@ -41,8 +42,15 @@
 #gbody{flex:1;display:flex;flex-direction:column}
 #gbody>.gwrap{width:100%;max-width:440px;margin:auto;padding:6px 0 18px}
 
-/* --- minimalist play bar: Exit on the left, Hint pill on the right --- */
-.playbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+/* --- minimalist play bar: Exit on the left, compact round progress in the middle, Hint pill on the right --- */
+.playbar{position:sticky;top:0;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;padding:2px 0}
+.pround{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff;
+  font-family:var(--f-display);font-weight:800;font-size:12.5px;letter-spacing:.01em;margin-inline:auto;backdrop-filter:blur(6px)}
+.pround[hidden]{display:none}
+.pdots{display:inline-flex;align-items:center;gap:4px}
+.pdots i{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.32);transition:background-color .2s,width .2s}
+.pdots i.done{background:rgba(255,255,255,.88)}
+.pdots i.now{width:16px;background:#FFD43B}
 .pbtn.phint{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:42px;padding:0 14px;border-radius:var(--r-md);
   background:#fff;color:var(--c);font-family:var(--f-display);font-weight:800;font-size:14.5px;letter-spacing:-.015em;
   box-shadow:0 3px 0 var(--lipc);transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press)}
@@ -288,7 +296,7 @@
 .rnote{font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.88)}
 .rnote b{font-family:var(--f-display);font-weight:800;color:#fff}
 
-/* today's rainbow: 23 segments in spectrum order, softly previewing their real colours until solved */
+/* today's rainbow: 22 segments in spectrum order, softly previewing their real colours until solved */
 .rprism{background:var(--card);color:var(--ink);border-radius:var(--r-lg);padding:10px 14px 11px;box-shadow:0 4px 0 rgba(0,0,0,.18);
   animation:rin var(--d-4) var(--ease) .3s backwards}
 .rph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:7px}
