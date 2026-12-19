@@ -187,7 +187,6 @@ function vDaily(){
   const done=dayDone(playDate);
   const board=dayBoard(playDate);
   paintBoard(board);
-  const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
   const next=board.find(g=>done[g.id]==null)||null;
@@ -198,12 +197,7 @@ function vDaily(){
   /* LOBBY sets the order; a game missing from GAMES (deleted) is skipped, a game missing from LOBBY (new) joins at the end */
   const boardHTML=rainbowHTML(board,done);
 
-  /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
-  const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
-    const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const tip=g.name+(solved?' · '+sc+' pts':' · '+DIFFS[dayDiff(playDate,g.id)].n);
-    return '<button class="lseg'+(solved?' on':'')+'" data-act="open" data-g="'+g.id+'" data-seg="'+g.id+'" data-intel="'+g.intel+'" style="--c:'+g.c+'" title="'+esc(tip)+'" aria-label="Open '+esc(tip)+'"></button>';
-  }).join('')+'</div>';
+  /* the rainbow progress lines were removed: the board itself shows what is left */
 
   return '<h1 class="sr">'+(isToday()?'Today':'Puzzles for '+esc(dateLabel))+'</h1><div class="daybar">'+
       '<button class="dtbtn" data-act="caltoggle" aria-expanded="'+(calOpen?'true':'false')+'"'+(calOpen?' aria-controls="daycal"':'')+' aria-label="'+esc(dateLabel)+', '+(calOpen?'hide':'show')+' activity calendar">'+
@@ -215,7 +209,6 @@ function vDaily(){
       '</div>'+
     '</div>'+
     (calOpen?calendarHTML():'')+
-    specBar+
     (next?'':heroHTML(next, n, totalStars))+
     boardHTML+
     (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
