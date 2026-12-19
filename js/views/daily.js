@@ -141,11 +141,20 @@ const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8
 /* band geometry in a 360-wide box: the top edge peaks at y=0 and meets the sides at y=RB_S; each band is RB_T thick */
 const RB_W=360, RB_S=60, RB_T=92, RB_H=RB_S+RB_T;
 const RB_PATH='M0 '+RB_S+'Q'+(RB_W/2)+' '+(-RB_S)+' '+RB_W+' '+RB_S+'V'+RB_H+'Q'+(RB_W/2)+' '+(RB_T-RB_S)+' 0 '+RB_H+'Z';
+/* the day's board: BOARD_MAX games in LOBBY order (a deleted game is skipped, a new one joins at the end) */
+function boardGames(){
+  const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
+  return order.slice(0,BOARD_MAX).map(id=>GAMES.find(x=>x.id===id));
+}
+/* each board game takes its band's colour as its own colour (g.c), so the game screen, its logo, how-to sheet and the
+   progress bar all match the band you tapped. The original colour stays in g.c0. */
+boardGames().forEach((g,i)=>{ if(g.c0==null) g.c0=g.c; g.c=RAINBOW[(Math.floor(i/2)%7)*2+i%2]; });
+
 function rainbowHTML(list, done){
   const N=list.length;
   const bands=list.map((g,i)=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const col=solved?SOLVED_GREY:RAINBOW[(Math.floor(i/2)%7)*2+i%2];
+    const col=solved?SOLVED_GREY:g.c;
     const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
     return '<button class="rb'+(solved?' solved':'')+'" style="--c:'+col+';z-index:'+(N-i)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
       '<svg class="rb-arc" viewBox="0 0 '+RB_W+' '+RB_H+'" aria-hidden="true"><path d="'+RB_PATH+'"/></svg>'+
@@ -160,9 +169,7 @@ function vDaily(){
   freshToday();
   const today=todayStr();
   const done=dayDone(playDate);
-  /* the day's board: BOARD_MAX games in LOBBY order (a deleted game is skipped, a new one joins at the end) */
-  const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
-  const board=order.slice(0,BOARD_MAX).map(id=>GAMES.find(x=>x.id===id));
+  const board=boardGames();
   const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
