@@ -3,7 +3,7 @@
 onAct({
   nav:d=>setView(d.v),
   open:d=>openGame(d.g),
-  replay:d=>openGame(d.g),
+  replay:d=>{ openGame(d.g); startPlay(); },
   play:()=>startPlay(),
   howto:()=>openHowTo(),
   pause:()=>gPause(true),

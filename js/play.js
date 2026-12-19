@@ -37,17 +37,20 @@ if(typeof onAct==='function'){
 }
 
 function drawIntro(){
-  const g=curGame, lv=diffLv(), sc=dayDone(playDate)[g.id];
+  const g=curGame, I=INTEL[g.intel], lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
   const mutedAudio=AUDIO_GAMES.has(g.id)&&S.prefs&&S.prefs.sound===false;
   $('#gbody').innerHTML='<div class="intro">'+
-    '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.back+'</button></div>'+
+    '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.back+'</button>'+
+      '<span class="ichip">'+esc(whenLabel())+'</span></div>'+
     '<div class="ihero">'+logoHTML(g,'xl')+
-      '<div class="imeta"><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
-      (mutedAudio?'<div class="isolved" role="status" style="flex-wrap:wrap;justify-content:center;gap:8px 10px;border-radius:16px;padding:8px 14px;border-color:rgba(255,255,255,.38);max-width:340px"><span style="white-space:normal">Sound is muted.</span><button class="btn sm" data-act="unmuteplay" style="background:#fff;color:var(--c);border-color:transparent;box-shadow:0 2px 0 rgba(0,0,0,.22);min-height:32px;padding:4px 12px;font-weight:800">Turn on</button></div>':'')+
-    '</div>'+
+      '<div class="imeta"><span>'+esc(I.n)+'</span><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
+      '<p class="igoal">'+esc(HOWTO[g.id].goal)+'</p>'+
+      (mutedAudio?'<div class="isolved" role="status" style="flex-wrap:wrap;justify-content:center;gap:8px 10px;border-radius:16px;padding:8px 14px;border-color:rgba(255,255,255,.38);max-width:340px"><span style="white-space:normal">Sound is muted. This puzzle uses audio.</span><button class="btn sm" data-act="unmuteplay" style="background:#fff;color:var(--c);border-color:transparent;box-shadow:0 2px 0 rgba(0,0,0,.22);min-height:32px;padding:4px 12px;font-weight:800">Turn sound on</button></div>':'')+
+      (sc!=null?'<div class="isolved"><span class="istars" aria-hidden="true">'+[0,1,2].map(i=>ICO.star.replace('<svg','<svg class="'+(i<(sc>=90?3:sc>=60?2:1)?'on':'')+'"')).join('')+'</span><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
-      '<button class="btn primary block ibig" data-act="play">'+ICO.play+(sc!=null?'Play again':'Play')+'</button>'+
+      '<button class="btn primary block ibig" data-act="play">'+ICO.play+(sc!=null?'Play again':'Play puzzle')+'</button>'+
       '<button class="btn block iline" data-act="howto">How to play</button>'+
+      (best!=null?'<div class="ibest">Your best <b class="num">'+best+'</b>'+(avg!=null?' · average time <b class="num">'+fmtT(avg)+'</b>':'')+'</div>':'')+
     '</div></div>';
   focusMain();
 }

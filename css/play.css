@@ -92,7 +92,7 @@
 .itop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ichip{display:inline-flex;align-items:center;min-height:32px;background:rgba(0,0,0,.16);color:#fff;border-radius:var(--r-md);padding:4px 12px;
   font-size:13.5px;font-weight:700;letter-spacing:-.005em;white-space:nowrap}
-.intro{display:flex;flex-direction:column;min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.intro{width:100%;display:flex;flex-direction:column;min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 .ihero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:32px 0 36px}
 .ihero .logo{margin-bottom:28px}
 .imeta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;font-size:14px;font-weight:700;color:#fff}
@@ -219,7 +219,7 @@
 /* ===== results: the payoff. Stars stamp in, one stat bar, the intelligence bar fills, and the day's prism lights =====
    Every entrance is a CSS animation that ends in its resting state; with reduced motion games.css switches them all
    off inside .ovl, so the final state shows at once. */
-.result{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;color:#fff;padding-bottom:4px;
+.result{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;color:#fff;padding-bottom:4px;
   min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 .itop.rtop{position:relative;z-index:2;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:8px}
 .itop.rtop .pbtn{width:40px;height:40px}

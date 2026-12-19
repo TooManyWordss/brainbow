@@ -203,17 +203,19 @@ function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const 
     if(typeof queueSyncEvent==='function') queueSyncEvent('time_logged',{playDate:d,seconds:Math.round(s)}); } }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden) gResume(); });
-/* Opening a puzzle jumps straight into minimalist play — no extra title/info screen in the way. */
+/* Opening a puzzle shows its intro screen first (How to play / Play puzzle); "Play puzzle" starts the clock. */
 function openGame(id){
   if(id==='?') id=GAMES[Math.floor(Math.random()*GAMES.length)].id;
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime(); curDiff=dayDiff(playDate,id);
-  gPaused=false; gRound=null;
+  gStage='intro'; gPaused=false; gRound=null;
   const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
   ov.hidden=false; ov.setAttribute('aria-label',g.name); document.body.style.overflow='hidden';
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=true; }); /* keyboard and screen readers stay inside the puzzle */
-  startPlay();
+  $('#playbar').hidden=true; gHint(null);
+  resetBody($('#gbody'));
+  drawIntro(); ov.scrollTop=0;
 }
 function startPlay(){
   const g=curGame; if(!g) return;
