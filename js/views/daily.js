@@ -131,6 +131,32 @@ function gameTile(g, size, done, idx){
   '</button>';
 }
 
+/* ---------- the Today board is a rainbow: one curved band per game, nested like the arcs of a real rainbow ----------
+   Seven colours, two shades each (14 bands for 14 games), red outside to violet inside. With more games than 14 the
+   shades spread evenly so it still reads as one rainbow. Every band is the same shape and size and the stack simply
+   scrolls when it is taller than the screen; two clouds rest under the ends. A played puzzle's band goes slate grey. */
+const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8637','#13652A',
+  '#1A73D8','#1257A8','#4A4FD6','#3238A6','#7A42D8','#5A2DA8'];
+/* band geometry in a 360-wide box: the top edge peaks at y=0 and meets the sides at y=RB_S; each band is RB_T thick */
+const RB_W=360, RB_S=58, RB_T=66, RB_H=RB_S+RB_T;
+const RB_PATH='M0 '+RB_S+'Q'+(RB_W/2)+' '+(-RB_S)+' '+RB_W+' '+RB_S+'V'+RB_H+'Q'+(RB_W/2)+' '+(RB_T-RB_S)+' 0 '+RB_H+'Z';
+function rainbowHTML(list, done){
+  const N=list.length;
+  const bands=list.map((g,i)=>{
+    const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
+    const col=solved?SOLVED_GREY:RAINBOW[Math.min(RAINBOW.length-1,Math.floor(i*RAINBOW.length/Math.max(N,1)))];
+    const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+    return '<button class="rb'+(solved?' solved':'')+'" style="--c:'+col+';z-index:'+(N-i)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
+      '<svg class="rb-arc" viewBox="0 0 '+RB_W+' '+RB_H+'" aria-hidden="true"><path d="'+RB_PATH+'"/></svg>'+
+      '<span class="rb-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
+      (solved?tileStarsHTML(st,sc):'')+
+    '</button>';
+  }).join('');
+  const cloud='<svg viewBox="0 0 120 60" aria-hidden="true"><path d="M18 58a16 16 0 0 1-2-32 22 22 0 0 1 40-12 18 18 0 0 1 32 6 16 16 0 0 1 16 20 13 13 0 0 1-4 18z"/></svg>';
+  return '<div class="rainbow" style="--rbs:'+(RB_S/RB_W*100).toFixed(3)+'%;--rbh:'+(RB_H/RB_W*100).toFixed(3)+'%">'+bands+
+    '<div class="rb-clouds" aria-hidden="true"><span class="l">'+cloud+'</span><span class="r">'+cloud+'</span></div></div>';
+}
+
 function vDaily(){
   freshToday();
   const today=todayStr();
@@ -147,10 +173,7 @@ function vDaily(){
   /* the up-next puzzle leads the bento as the big featured tile; with everything solved the first game takes that slot */
   /* LOBBY sets the order; a game missing from GAMES (deleted) is skipped, a game missing from LOBBY (new) joins at the end */
   const order=LOBBY.filter(id=>GAMES.some(x=>x.id===id)).concat(GAMES.map(x=>x.id).filter(id=>!LOBBY.includes(id)));
-  const rest=order.map(id=>GAMES.find(x=>x.id===id)).filter(g=>!next||g.id!==next.id);
-  const shapes=next?SHAPES:['b-feat'].concat(SHAPES);
-  const boardHTML='<div class="lobby">'+(next?heroHTML(next,n,totalStars):'')+
-    rest.map((g,idx)=>gameTile(g,shapes[idx%shapes.length],done,idx)).join('')+'</div>';
+  const boardHTML=rainbowHTML(order.map(id=>GAMES.find(x=>x.id===id)),done);
 
   /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
   const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{

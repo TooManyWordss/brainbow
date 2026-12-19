@@ -356,3 +356,28 @@
 .hero *,.lt *{text-shadow:none!important}
 .wm-svg,.lt .lgic,.daystars svg,.ltstars .gstar,.ltstars .gstar.on,.hero-full svg,.quizrow-ic svg{filter:none!important;box-shadow:none!important;animation:none!important}
 .lspec .lseg.on{box-shadow:none!important}
+
+/* ---------- rainbow board: nested arc bands, one per game (js/views/daily.js rainbowHTML) ---------- */
+.rainbow{position:relative;padding:4px 0 56px}
+/* each band's box is RB_W x RB_H; the next one tucks up by the arc's rise so their curved edges meet */
+.rb{position:relative;display:block;width:100%;padding:0;border:0;background:none;color:#fff;cursor:pointer;
+  pointer-events:none;-webkit-tap-highlight-color:transparent}
+.rb+.rb{margin-top:calc(var(--rbs) * -1 + 5px)} /* a 5px dark gap between bands, like the lines between a rainbow's arcs */
+.rb-arc{display:block;width:100%;height:auto;overflow:visible}
+.rb-arc path{fill:var(--c);pointer-events:visiblePainted;transition:filter var(--d-2) var(--ease)}
+.rb:active .rb-arc path{filter:brightness(.88)}
+@media (hover:hover){.rb:hover .rb-arc path{filter:brightness(1.08)}}
+.rb:focus-visible{outline:none}
+.rb:focus-visible .rb-arc path{stroke:#fff;stroke-width:3}
+/* the wordmark rides the crown of its band */
+.rb-mark{position:absolute;left:50%;top:0;width:34%;height:calc(66 / 124 * 100%);transform:translateX(-50%);
+  display:grid;place-items:center;pointer-events:none}
+.rb-mark .wm-svg{width:100%;max-width:none;max-height:100%;filter:none}
+.rb.solved .rb-mark{opacity:.62}
+/* gold stars badge sits on the band's right shoulder */
+.rb .ltok{top:44%;right:7%;pointer-events:none}
+/* two clouds under the rainbow's ends */
+.rb-clouds{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:space-between;pointer-events:none}
+.rb-clouds span{width:30%;max-width:130px}
+.rb-clouds svg{display:block;width:100%;height:auto;fill:#F4F2FA}
+.rb-clouds .l{margin-left:-4%}.rb-clouds .r{margin-right:-4%;transform:scaleX(-1)}
