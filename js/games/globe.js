@@ -162,7 +162,7 @@ IMPL.globe=function(el){
     const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
     /* swing round to show both pins */
     const mid=unprojMid(guess,Q); spinTo(mid.lat,mid.lon,700);
-    gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km','+'+Math.round(pts)+' pts',()=>{
+    gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
       ri++; guess=null; shown=false; hinted=false;
       if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
   }

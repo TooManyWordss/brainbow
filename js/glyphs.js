@@ -3,8 +3,6 @@
 const GLYPHS = {
   anagram:'<rect x="4" y="11" width="10" height="10" rx="2"/><rect x="18" y="11" width="10" height="10" rx="2"/><path d="M9 7c2-3 12-3 14 0M23 25c-2 3-12 3-14 0"/><path d="M21 5.5l2 1.5-1.5 2M11 26.5l-2-1.5 1.5-2"/>',
   pairs:'<rect x="4" y="8" width="10" height="16" rx="2.5"/><rect x="18" y="8" width="10" height="16" rx="2.5"/><path d="M14 13h4M14 19h4"/>',
-  sure:'<circle cx="16" cy="16" r="10.5"/><path d="M16 16l6-5"/><path d="M8 20h3M21 20h3" opacity=".55"/><circle cx="16" cy="16" r="1.8" fill="currentColor" stroke="none"/>',
-  beat:'<path d="M4 16h5l3-8 4 16 3-11 2 3h7"/>',
   rotate:'<rect x="9" y="9" width="7" height="7" rx="1"/><rect x="16" y="9" width="7" height="7" rx="1" fill="currentColor" stroke="none" opacity=".55"/><rect x="9" y="16" width="7" height="7" rx="1"/><path d="M27 13a11 11 0 0 0-17-7.5M5 19a11 11 0 0 0 17 7.5"/>',
   odd:'<circle cx="9" cy="10" r="3.2"/><circle cx="23" cy="10" r="3.2"/><circle cx="9" cy="22" r="3.2"/><rect x="19.8" y="18.8" width="6.4" height="6.4" rx="1" fill="currentColor" stroke="none"/>',
   catch:'<circle cx="16" cy="16" r="10.5"/><circle cx="16" cy="16" r="5.5"/><circle cx="16" cy="16" r="1.6" fill="currentColor" stroke="none"/><path d="M16 2v5M16 25v5M2 16h5M25 16h5"/>',
@@ -24,7 +22,6 @@ const GLYPHS = {
   forge:'<rect x="6" y="6" width="9" height="9" rx="2"/><rect x="6" y="17" width="9" height="9" rx="2"/><rect x="17" y="17" width="9" height="9" rx="2" fill="currentColor" stroke="none" opacity=".55"/>',
   path:'<circle cx="7" cy="24" r="3" fill="currentColor" stroke="none"/><circle cx="25" cy="8" r="3" fill="currentColor" stroke="none"/><path d="M7 24c0-9 6-9 9-9s9 0 9-7" stroke-dasharray="2 3.2"/>',
   locks:'<rect x="7" y="14" width="18" height="13" rx="3"/><path d="M11 14v-3a5 5 0 0 1 10 0v3"/><path d="M16 19v3"/>',
-  echo:'<path d="M7 20v-6M12.5 23V9M18 19v-8M23.5 22V12"/>',
   trail:'<path d="M7 23l9-14 9 11" stroke-dasharray="2 3.2"/><circle cx="7" cy="23" r="3" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="3" fill="currentColor" stroke="none"/><circle cx="25" cy="20" r="3" fill="currentColor" stroke="none"/>'
 };
 function glyphSVG(id){

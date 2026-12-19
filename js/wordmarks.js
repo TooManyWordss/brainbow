@@ -79,19 +79,6 @@ const WORDMARKS = {
     '<text x="110" y="68" text-anchor="middle" fill="var(--c)" class="wmt" font-size="15" letter-spacing="3" opacity=".8">NUMBER</text>' +
     '<text x="110" y="101" text-anchor="middle" fill="var(--c)" class="wmt" font-size="33" letter-spacing="2.5">LOCKS</text>',
 
-  /* ECHO BEAT: ECHO radiating soundwave arcs + 4 rhythm pads forming BEAT */
-  echo:
-    '<text x="86" y="56" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">ECHO</text>' +
-    '<path d="M156 26a18 18 0 0 1 0 32" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
-    '<path d="M168 18a28 28 0 0 1 0 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".76"/>' +
-    '<path d="M180 12a36 36 0 0 1 0 60" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity=".46"/>' +
-    '<g class="wmt" font-size="24" text-anchor="middle">' +
-      '<rect x="30" y="74" width="36" height="36" rx="9" fill="#fff"/><text x="48" y="100" fill="var(--c)">B</text>' +
-      '<rect x="72" y="74" width="36" height="36" rx="9" fill="#fff" opacity=".82"/><text x="90" y="100" fill="var(--c)">E</text>' +
-      '<rect x="114" y="74" width="36" height="36" rx="9" fill="#fff"/><text x="132" y="100" fill="var(--c)">A</text>' +
-      '<rect x="156" y="74" width="36" height="36" rx="9" fill="none" stroke="#fff" stroke-width="3"/><text x="174" y="100" fill="#fff">T</text>' +
-    '</g>',
-
   /* TAP TRAIL: numbered breadcrumb nodes trailing smoothly into TRAIL */
   trail:
     '<path d="M40 30C68 10 92 48 124 28s46-12 62 10" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" opacity=".82"/>' +
@@ -127,28 +114,6 @@ const WORDMARKS = {
     '<circle cx="188" cy="54" r="4.5" fill="#fff"/><circle cx="32" cy="70" r="4.5" fill="#fff"/>' +
     '<rect x="74" y="66" width="128" height="40" rx="12" fill="none" stroke="#fff" stroke-width="3.2"/>' +
     '<text x="138" y="96" text-anchor="middle" fill="#fff" class="wmt" font-size="30" letter-spacing="2">PAIRS</text>',
-
-  /* SURE THING: tilted stamp pill with bold checkmark + THING */
-  sure:
-    '<g transform="rotate(-4 110 42)">' +
-      '<rect x="26" y="16" width="128" height="48" rx="14" fill="#fff"/>' +
-      '<text x="90" y="51" text-anchor="middle" fill="var(--c)" class="wmt" font-size="35" letter-spacing="1.5">SURE</text>' +
-      '<circle cx="176" cy="40" r="20" fill="none" stroke="#fff" stroke-width="3.8"/>' +
-      '<path d="M167 40l6.5 6.5 13-13.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '</g>' +
-    '<text x="110" y="104" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="3">THING</text>',
-
-  /* BEAT KEEPER: 4 vertical rhythm tile lanes hitting a bright bar above KEEPER */
-  beat:
-    '<g fill="#fff">' +
-      '<rect x="34" y="14" width="22" height="28" rx="6" opacity=".48"/>' +
-      '<rect x="78" y="8" width="22" height="36" rx="6" opacity=".88"/>' +
-      '<rect x="122" y="20" width="22" height="24" rx="6" opacity=".62"/>' +
-      '<rect x="166" y="10" width="22" height="34" rx="6"/>' +
-    '</g>' +
-    '<line x1="22" y1="54" x2="198" y2="54" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>' +
-    '<text x="110" y="80" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="2">BEAT</text>' +
-    '<text x="110" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="4" opacity=".9">KEEPER</text>',
 
   /* TURN IT: bold TURN + circular curved rotation arrow hugging a rotated IT square */
   rotate:

@@ -1,5 +1,5 @@
 'use strict';
-/* Number Locks — tap or drag digits into the slots until every clue is true at once */
+/* Number Locks — tap digits into the slots until every clue is true at once */
 IMPL.locks=function(el){
   /* digits in the lock and which kinds of clue can appear */
   const CFG=byDiff([{n:3,t:['sum2']},{n:3,t:['sum2','prod','sumall']},{n:3,t:['sum2','prod','diff','sumall']},
@@ -41,66 +41,56 @@ IMPL.locks=function(el){
     return {clues,sol};
   }
   const levels=[makeLevel(),makeLevel(),makeLevel()];
-  let li=0,v,sel=0,total=0,roll=null,prevOk=[],busy=false;
-  function start(){ v=new Array(CFG.n).fill(0); sel=0; busy=false; prevOk=levels[li].clues.map(cl=>cl[1](v)); draw(); }
-  function draw(msg,kind){
-    const L=levels[li];
-    const oks=L.clues.map(cl=>cl[1](v));
-    pips(li,levels.length);
-    el.innerHTML='<div class="gwrap">'+
-      L.clues.map((cl,i)=>{ const now=cl[2](v);
-        return '<div class="clue'+(oks[i]?' ok':'')+'"><span>'+cl[0]+'</span><span class="now num">'+(oks[i]?'<span class="'+(prevOk[i]?'':'a-pop')+'">✓</span>':now)+'</span></div>'; }).join('')+
-      '<div class="digits">'+[0,1,2,3,4,5,6,7,8,9].map(d=>'<button class="tac drg" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
-      '<div class="steppers'+(CFG.n>3?' n4':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>'<div class="stepper'+(sel===i&&!busy?' sel':'')+'" data-slot="'+i+'" role="group" aria-label="Slot '+n+(sel===i?', active':'')+'">'+
-        '<div class="eyebrow">'+n+'</div><div class="val num"><span class="'+(roll&&roll.i===i?(roll.d>0?'a-up':'a-down'):'')+'">'+v[i]+'</span></div>'+
+  let li=0,v,sel=0,total=0,hints=0,busy=false,clueEls,nowEls,slotEls,valEls;
+  function start(){ v=new Array(CFG.n).fill(0); sel=0; hints=0; busy=false; build(); }
+  /* the screen is built once per lock; after that only the numbers that change are touched, so quick taps never get lost */
+  function build(){
+    const L=levels[li]; pips(li,levels.length);
+    el.innerHTML='<div class="gwrap">'+L.clues.map(cl=>'<div class="clue"><span>'+cl[0]+'</span><span class="now num"></span></div>').join('')+
+      '<div class="digits">'+[1,2,3,4,5,6,7,8,9,0].map(d=>'<button class="tac" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
+      '<div class="steppers'+(CFG.n>3?' n4':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>'<div class="stepper" data-slot="'+i+'" role="group"><div class="eyebrow">'+n+'</div><div class="val num"></div>'+
         '<div class="pm"><button class="tac" data-s="'+i+',-1" aria-label="Decrease '+n+'">−</button><button class="tac" data-s="'+i+',1" aria-label="Increase '+n+'">+</button></div></div>').join('')+'</div>'+
-      gMsg(msg,kind)+
-      gBar([['reset','Reset',v.every(x=>x===0)||busy]])+'</div>';
-    prevOk=oks; roll=null;
+      '<div id="lkm">'+gMsg('')+'</div>'+gBar([['reset','Reset']])+'</div>';
+    clueEls=[...el.querySelectorAll('.clue')]; nowEls=[...el.querySelectorAll('.clue .now')]; slotEls=[...el.querySelectorAll('.stepper')]; valEls=[...el.querySelectorAll('.stepper .val')]; paint();
   }
-  function setDigit(i,nv,advance,dir){
+  function paint(){
+    levels[li].clues.forEach((cl,i)=>{ const ok=cl[1](v); clueEls[i].classList.toggle('ok',ok); nowEls[i].textContent=ok?'✓':cl[2](v); });
+    valEls.forEach((x,i)=>{ x.textContent=v[i]; slotEls[i].classList.toggle('sel',i===sel&&!busy); slotEls[i].setAttribute('aria-label','Slot '+NM[i]+', '+v[i]+(i===sel?', active':'')); });
+    el.querySelectorAll('.hintglow').forEach(x=>x.classList.remove('hintglow'));
+  }
+  function setDigit(i,nv,advance){
     if(busy) return;
-    if(nv!==v[i]){ const d=dir!=null?dir:(nv>v[i]?1:-1); roll={i,d}; v[i]=nv; tone(330+nv*30,.05); }
-    else sfx('tap');
-    if(advance) sel=(i+1)%CFG.n;
-    const L=levels[li];
-    if(L.clues.every(cl=>cl[1](v))){
-      const pts=34; busy=true;
-      draw('Unlocked!','ok');
-      gLater(()=>stageClear('🔓 Lock opened','+'+pts+' pts',()=>{
-        total+=pts; li++; if(li<levels.length) start(); else showResult(Math.min(100,total)); }),240);
+    v[i]=nv; tone(330+nv*30,.04); if(advance) sel=(i+1)%CFG.n;
+    if(levels[li].clues.every(cl=>cl[1](v))){
+      const pts=Math.max(10,100/3-hints*7); busy=true; paint(); $('#lkm').innerHTML=gMsg('Unlocked!','ok');
+      gLater(()=>stageClear('🔓 Lock opened',gPts(pts),()=>{ total+=pts; li++; if(li<levels.length) start(); else showResult(Math.round(total)); },380),60);
       return;
     }
-    draw();
+    paint();
   }
-  el.onclick=e=>{
-    if(busy) return;
-    const b=e.target.closest('button');
-    if(b){
-      if(b.dataset.r==='reset'){ v=new Array(CFG.n).fill(0); sel=0; sfx('tap'); draw(); return; }
-      if(b.dataset.d!=null){ setDigit(sel,+b.dataset.d,true); return; }
-      if(b.dataset.s){ const [i,d]=b.dataset.s.split(',').map(Number); sel=i; setDigit(i,(v[i]+d+10)%10,false,d); return; }
-      return;
-    }
-    const st=e.target.closest('.stepper');
-    if(st){ const i=+st.dataset.slot; if(sel!==i){ sel=i; sfx('tap'); draw(); } }
-  };
-  gDrag(el,{src:'.digits [data-d]',drop:'.stepper',touchLift:32,onDrop:(d,t)=>{
-    if(t&&!busy){ const i=+t.dataset.slot; sel=i; setDigit(i,+d.d,true); }
-  }});
+  function press(t){
+    if(busy) return; const b=t.closest('button'), st=t.closest('.stepper');
+    if(b&&b.dataset.d!=null) setDigit(sel,+b.dataset.d,true);
+    else if(b&&b.dataset.s){ const [i,d]=b.dataset.s.split(',').map(Number); sel=i; setDigit(i,(v[i]+d+10)%10,false); }
+    else if(b&&b.dataset.r==='reset'){ v=new Array(CFG.n).fill(0); sel=0; sfx('tap'); paint(); }
+    else if(st){ sel=+st.dataset.slot; sfx('tap'); paint(); }
+  }
+  /* every finger counts, the instant it lands: two thumbs can type at once */
+  el.onpointerdown=e=>{ if(e.button>0||gPaused) return; if(e.target.closest('button,.stepper')){ const b=e.target.closest('.tac,.abtn'); if(b){ b.classList.add('hit'); gLater(()=>b.classList.remove('hit'),90); } press(e.target); } };
+  el.onclick=e=>{ if(e.detail===0&&!gPaused) press(e.target); }; /* keyboard and screen readers; touches were handled above */
   const ses=gSession;
   function onKey(e){
     if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
     if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
     if(/^[0-9]$/.test(e.key)){ e.preventDefault(); setDigit(sel,+e.key,true); return; }
-    if(e.key==='ArrowLeft'){ e.preventDefault(); sel=(sel+CFG.n-1)%CFG.n; sfx('tap'); draw(); return; }
-    if(e.key==='ArrowRight'){ e.preventDefault(); sel=(sel+1)%CFG.n; sfx('tap'); draw(); return; }
-    if(e.key==='ArrowUp'){ e.preventDefault(); setDigit(sel,(v[sel]+1)%10,false,1); return; }
-    if(e.key==='ArrowDown'){ e.preventDefault(); setDigit(sel,(v[sel]+9)%10,false,-1); return; }
+    if(e.key==='ArrowLeft'){ e.preventDefault(); sel=(sel+CFG.n-1)%CFG.n; sfx('tap'); paint(); return; }
+    if(e.key==='ArrowRight'){ e.preventDefault(); sel=(sel+1)%CFG.n; sfx('tap'); paint(); return; }
+    if(e.key==='ArrowUp'){ e.preventDefault(); setDigit(sel,(v[sel]+1)%10,false); return; }
+    if(e.key==='ArrowDown'){ e.preventDefault(); setDigit(sel,(v[sel]+9)%10,false); return; }
     if(e.key==='Backspace'){
       e.preventDefault();
-      if(v[sel]!==0){ const prev=sel; sel=(sel+CFG.n-1)%CFG.n; setDigit(prev,0,false,-1); }
-      else { sel=(sel+CFG.n-1)%CFG.n; setDigit(sel,0,false,-1); }
+      if(v[sel]!==0){ const prev=sel; sel=(sel+CFG.n-1)%CFG.n; setDigit(prev,0,false); }
+      else { sel=(sel+CFG.n-1)%CFG.n; setDigit(sel,0,false); }
     }
   }
   document.addEventListener('keydown',onKey);
@@ -108,7 +98,7 @@ IMPL.locks=function(el){
     if(busy) return null; const s=levels[li].sol;
     const i=s.findIndex((x,k)=>v[k]!==x);
     if(i<0) return 'Lock is opening!';
-    return ()=>{ sel=i; draw(); hintShow(el,'Digit '+NM[i]+' is '+s[i],'.stepper[data-slot="'+i+'"],.digits [data-d="'+s[i]+'"]'); };
+    return ()=>{ hints++; sel=i; paint(); hintShow(el,'Digit '+NM[i]+' is '+s[i],'.stepper[data-slot="'+i+'"],.digits [data-d="'+s[i]+'"]'); };
   });
   start();
 };

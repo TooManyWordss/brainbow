@@ -88,7 +88,7 @@ IMPL.pairs=function(el){
     const R=rounds[ri]; if(busy||done[l]) return;
     if(R.ans[l]===r){ done[l]=r; lastMatch=l; sfx('good');
       if(Object.keys(done).length===R.left.length){ busy=true; const pts=Math.max(per*.3,per-wrong*per*.12); total+=pts; draw('All matched!','ok');
-        gLater(()=>stageClear('Matched!','+'+Math.round(pts)+' pts',()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),350); return; }
+        gLater(()=>stageClear('Matched!',gPts(pts),()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),350); return; }
       draw();
     } else {
       wrong++; sfx('bad');

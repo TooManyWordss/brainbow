@@ -78,7 +78,7 @@ IMPL.pipes=function(el){
       const pts=Math.max(per*.35,per*(1-over/(B.par*1.5))-hints*per*.1); total+=pts;
       sfx('good'); el.querySelector('.ppgrid').classList.add('ppdone');
       const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg ok'; m.innerHTML='<span class="a-fade">'+(over?'Flowing! '+moves+' moves (best '+B.par+')':'Flowing! Best possible moves')+'</span>'; }
-      gLater(()=>stageClear('✓ Flowing','+'+Math.round(pts)+' pts',()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),700);
+      gLater(()=>stageClear('✓ Flowing',gPts(pts),()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),700);
     }
   }
   el.onclick=e=>{ const b=e.target.closest('.ppc'); if(b) tap(+b.dataset.i); };

@@ -242,8 +242,8 @@ IMPL.trail=function(el){
           clearInterval(timerI);
           document.removeEventListener('keydown',onKey);
           const t=(gNow()-t0)/1000+penal;
-          const sc=Math.max(40,Math.min(100,Math.round(135-(t/N)/CFG.k*65)));
-          showResult(sc,t.toFixed(1)+'s · '+wrongN+' wrong'+(shufCount?' · '+shufCount+' shuffle'+(shufCount>1?'s':''):''));
+          const speed=(95-(t/N)/CFG.k*65)/60;
+          showResult(Math.max(40,100-wrongN*8),t.toFixed(1)+'s · '+wrongN+' wrong'+(shufCount?' · '+shufCount+' shuffle'+(shufCount>1?'s':''):''),speed);
           return;
         }
         if(untilShuf<=0){

@@ -70,7 +70,7 @@ IMPL.stack=function(el){
   function finish(){
     busy=true;
     const pts=Math.max(per*.3,per-wrong*per*.1-hints*per*.15); total+=pts;
-    gLater(()=>stageClear('✓ Stacked','+'+Math.round(pts)+' pts',()=>{ pi++; if(pi<pyr.length) start(); else showResult(Math.round(total)); }),500);
+    gLater(()=>stageClear('✓ Stacked',gPts(pts),()=>{ pi++; if(pi<pyr.length) start(); else showResult(Math.round(total)); }),500);
   }
   el.onclick=e=>{
     const k=e.target.closest('[data-k]'); if(k) return key(k.dataset.k);

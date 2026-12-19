@@ -1,12 +1,14 @@
 'use strict';
 /* Quick Catch — targets pop up around the field; tap them before they vanish. Don't tap the bombs. */
 IMPL.catch=function(el){
-  /* seconds, ms between pops, ms a target stays, share of bombs, target size px */
-  const CFG=byDiff([{sec:20,gap:900,life:1500,bomb:0,sz:64},{sec:20,gap:780,life:1250,bomb:.12,sz:58},{sec:20,gap:650,life:1050,bomb:.2,sz:52},{sec:20,gap:540,life:900,bomb:.25,sz:48},{sec:20,gap:440,life:760,bomb:.3,sz:48}]);
-  const SZ=Math.max(48,CFG.sz);
+  /* seconds, ms between pops, ms a target stays, share of bombs, target size px. Both times tighten by a further quarter by the final
+     second. Pops come 2.8x as often on Omega as on Easy and stay half as long, on smaller targets with more bombs. */
+  const CFG=byDiff([{sec:20,gap:880,life:1400,bomb:0,sz:66},{sec:20,gap:660,life:1120,bomb:.12,sz:60},{sec:20,gap:500,life:960,bomb:.2,sz:54},{sec:20,gap:390,life:810,bomb:.25,sz:50},{sec:20,gap:315,life:680,bomb:.3,sz:46}]);
+  const SZ=CFG.sz;
   const GOOD=['⭐','🍎','🎈','💎','🦋','🍩'];
   const ses=gSession;
-  let hits=0,miss=0,boom=0,spawned=0,running=false,started=false,id=0,tEnd=0,raf=0;
+  let hits=0,miss=0,boom=0,spawned=0,running=false,started=false,id=0,tEnd=0,raf=0,nextAt=0,quick=0;
+  const pace=()=>1-.25*Math.min(1,Math.max(0,1-(tEnd-gNow())/(CFG.sec*1000)));
   let hitsEl=null, timeEl=null, progEl=null, areaEl=null;
 
   function draw(){
@@ -29,7 +31,6 @@ IMPL.catch=function(el){
 
   function spawn(){
     if(!running) return;
-    if(gNow()+CFG.life*0.7>=tEnd) return;
     const A=areaEl; if(!A) return;
     const W=Math.max(0,A.clientWidth-SZ), H=Math.max(0,A.clientHeight-SZ), bomb=rand()<CFG.bomb, k=++id;
     const live=A.querySelectorAll('.ctgt:not([data-done])');
@@ -49,6 +50,7 @@ IMPL.catch=function(el){
     const b=document.createElement('button'); b.className='ctgt a-pop'+(bomb?' bomb':''); b.dataset.k=k; b.dataset.bomb=bomb?1:0;
     b.style.cssText='left:'+bx+'px;top:'+by+'px;width:'+SZ+'px;height:'+SZ+'px;font-size:'+Math.round(SZ*.55)+'px';
     b.textContent=bomb?'💣':pick(GOOD); A.appendChild(b); if(!bomb) spawned++;
+    const life=CFG.life*pace(); b.dataset.at=gNow(); b.dataset.life=life;
     gLater(()=>{
       if(b.isConnected&&!b.dataset.done){
         b.dataset.done=1;
@@ -56,16 +58,17 @@ IMPL.catch=function(el){
         b.classList.add('gone');
         gLater(()=>b.remove(),200);
       }
-    },CFG.life);
-    const delay=CFG.gap*(.75+rand()*.5);
-    if(gNow()+delay+CFG.life*0.7<tEnd) gLater(spawn,delay);
+    },life);
   }
 
   function loop(){
     if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
     if(!running) return;
     if(gPaused){ raf=requestAnimationFrame(loop); return; }
-    const rem=Math.max(0,tEnd-gNow());
+    /* pops never stop before the clock does, and an empty field refills almost at once */
+    const now=gNow(); if(!areaEl.querySelector('.ctgt:not([data-done])')) nextAt=Math.min(nextAt,now+90);
+    if(now>=nextAt&&now<tEnd){ spawn(); nextAt=now+CFG.gap*pace()*(.75+rand()*.5); }
+    const rem=Math.max(0,tEnd-now);
     if(progEl) progEl.style.width=(rem/(CFG.sec*1000)*100).toFixed(2)+'%';
     if(timeEl) timeEl.textContent=(rem/1000).toFixed(1)+'s';
     if(rem<=0){ end(); return; }
@@ -83,7 +86,8 @@ IMPL.catch=function(el){
       });
     }
     const sc=Math.max(0,Math.min(100,Math.round(100*hits/Math.max(1,spawned)-boom*10)));
-    showResult(sc,hits+' of '+spawned+' caught'+(boom?' · '+boom+' bomb'+(boom>1?'s':'')+' tapped':''));
+    showResult(sc,hits+' of '+spawned+' caught'+(boom?' · '+boom+' bomb'+(boom>1?'s':'')+' tapped':''),
+      hits?(1-quick/hits)/.4:0); /* speed points: how soon each one was caught after it appeared */
   }
 
   function startGame(){
@@ -92,8 +96,7 @@ IMPL.catch=function(el){
     const go=$('#cgo'); if(go) go.remove();
     running=true;
     tEnd=gNow()+CFG.sec*1000;
-    stat();
-    spawn();
+    stat(); nextAt=gNow();
     raf=requestAnimationFrame(loop);
   }
 
@@ -118,7 +121,7 @@ IMPL.catch=function(el){
         gLater(()=>fl.remove(),550);
       }
     } else {
-      hits++; tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit');
+      hits++; quick+=Math.min(1,(gNow()-b.dataset.at)/b.dataset.life); tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit');
     }
     stat(); gLater(()=>b.remove(),180);
   };

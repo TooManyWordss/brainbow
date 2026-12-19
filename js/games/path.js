@@ -197,7 +197,7 @@ IMPL.path=function(el){
     const empty=cellsTotal()-filled();
     if(empty>0){ sfx('bad'); patchGrid(empty+' empty square'+(empty>1?'s':'')+' left','bad',keepHints); return; }
     busy=true; patchGrid('Board filled!','ok',keepHints);
-    gLater(()=>stageClear('Board filled!','+50 pts',()=>{ total+=50; li++;
+    gLater(()=>stageClear('Board filled!',gPts(50),()=>{ total+=50; li++;
       if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
   }
   function canEnter(r,c){

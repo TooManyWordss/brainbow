@@ -17,8 +17,7 @@ const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" 
 
 /* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
 /* the board's game order: the up-next puzzle is lifted out into the featured tile, the rest flow through SHAPES */
-const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','beat',
-  'sure','echo','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
+const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
 /* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
    sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | wide + box | box + wide | box x3
    (24 tiles for 25 games; adding or removing a game means rebalancing this list) */
@@ -134,7 +133,7 @@ const BOARD_MAX=14;
 const BOARD_SEATS=(()=>{
   const kinds=PLAYABLE.map(k=>({ids:GAMES.filter(g=>g.intel===k).map(g=>g.id),q:1}));
   for(let left=Math.min(BOARD_MAX,GAMES.length)-kinds.length;left>0;left--)
-    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>a.q/a.ids.length-b.q/b.ids.length)[0].q++;
+    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>(a.q+1)/a.ids.length-(b.q+1)/b.ids.length)[0].q++;
   return kinds;
 })();
 function boardShuffle(a,seed){ a=a.slice(); let s=seed|0; for(let i=a.length-1;i>0;i--){ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; const j=((t^t>>>14)>>>0)%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }

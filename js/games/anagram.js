@@ -1,27 +1,25 @@
 'use strict';
 /* Letter Swap — tap or type scrambled letters into the slots to spell a word (any real word counts) */
 IMPL.anagram=function(el){
-  /* rounds, and extra letters that don't belong (harder levels) */
-  const CFG=byDiff([{r:4,x:0},{r:5,x:0},{r:5,x:1},{r:6,x:1},{r:6,x:2}]);
+  /* rounds, and letters in the word. Longer words come from SWAP_WORDS (anagram-data.js) with every other word their letters make */
+  const CFG=byDiff([{r:4,n:4},{r:4,n:5},{r:5,n:6},{r:5,n:7},{r:5,n:8}]), N=CFG.n, blank=()=>new Array(N).fill(null);
   const hasWord=w=>typeof WORD_DICT!=='undefined'?WORD_DICT.has(w):DICT.has(w);
   const safeText=s=>typeof esc==='function'?esc(s):String(s).replace(/[&<>"]/g,'');
-  const WORDS=[...DICT], AL='ABCDEFGHIKLMNOPRSTUW';
-  function makeRound(){
-    for(;;){ const w=pick(WORDS); let tiles=w.split('');
-      for(let i=0;i<CFG.x;i++) tiles.push(AL[rnd(AL.length)]);
-      tiles=shuffle(tiles); if(tiles.slice(0,4).join('')===w) continue;
-      return {w,tiles:tiles.map((c,i)=>({c,i}))}; }
+  const LIST=shuffle(N===4?[...DICT]:SWAP_WORDS[N].split(' ')).slice(0,CFG.r).map(x=>x.split('/'));
+  function makeRound(words){
+    for(;;){ const tiles=shuffle(words[0].split('')); if(words.includes(tiles.join(''))) continue;
+      return {w:words[0],ok:words,tiles:tiles.map((c,i)=>({c,i}))}; }
   }
-  const rounds=Array.from({length:CFG.r},makeRound);
+  const rounds=LIST.map(makeRound);
   let ri=0,slots,total=0,wrong=0,hints=0,busy=false,checking=false,badWord=false,reqId=0;
   const per=100/CFG.r;
   const tileById=id=>rounds[ri].tiles.find(x=>x.i===id);
   const used=id=>slots.includes(id);
-  function start(){ reqId++; slots=[null,null,null,null]; wrong=0; hints=0; busy=false; checking=false; badWord=false; draw(); }
+  function start(){ reqId++; slots=blank(); wrong=0; hints=0; busy=false; checking=false; badWord=false; draw(); }
   function draw(msg,kind){
     pips(ri,rounds.length);
     const R=rounds[ri], empty=slots.every(s=>s==null), dis=checking?' disabled':'';
-    el.innerHTML='<div class="gwrap">'+
+    el.innerHTML='<div class="gwrap n'+N+'" style="--n:'+N+'">'+
       '<div class="lslots'+(badWord?' shake':'')+(checking?' checking':'')+'">'+slots.map((id,i)=>{
         const t=id!=null?tileById(id):null;
         return '<button class="lslot tac'+(t?' full':'')+(badWord&&t?' bad':'')+'" data-slot="'+i+'"'+dis+' aria-label="Slot '+(i+1)+(t?', '+t.c:', empty')+'">'+(t?t.c:'')+'</button>';
@@ -35,7 +33,7 @@ IMPL.anagram=function(el){
   function acceptWord(word,learned){
     busy=true; badWord=false; const pts=Math.max(per*.3,per-wrong*per*.2-hints*per*.3); total+=pts;
     draw(learned?(word+' — learned & accepted!'):(word+' — nice!'),'ok');
-    gLater(()=>stageClear('✓ '+safeText(word),'+'+Math.round(pts)+' pts',()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),350);
+    gLater(()=>stageClear('✓ '+safeText(word),gPts(pts),()=>{ ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); }),350);
   }
   function rejectWord(word,offline){
     wrong++; badWord=true; sfx('bad');
@@ -43,7 +41,7 @@ IMPL.anagram=function(el){
   }
   function place(id,slot){
     if(busy||checking) return;
-    if(badWord){ slots=[null,null,null,null]; badWord=false; }
+    if(badWord){ slots=blank(); badWord=false; }
     if(used(id)) return;
     if(slot==null) slot=slots.indexOf(null); if(slot<0) return;
     slots[slot]=id; tone(500+slot*60,.05); check();
@@ -52,8 +50,8 @@ IMPL.anagram=function(el){
     const R=rounds[ri];
     if(slots.includes(null)){ draw(); return; }
     const word=slots.map(id=>tileById(id).c).join('');
-    if(hasWord(word)){ acceptWord(word,false); return; }
-    if(typeof WORD_DICT!=='undefined'&&typeof WORD_DICT.verify==='function'){
+    if(N===4?hasWord(word):R.ok.includes(word)){ acceptWord(word,false); return; }
+    if(N===4&&typeof WORD_DICT!=='undefined'&&typeof WORD_DICT.verify==='function'){
       checking=true; badWord=false;
       const rid=++reqId, ses=gSession;
       draw('Checking dictionaries for '+word+'…','');
@@ -69,7 +67,7 @@ IMPL.anagram=function(el){
   }
   function doClear(){
     if(busy||checking||slots.every(s=>s==null)) return;
-    reqId++; checking=false; badWord=false; slots=[null,null,null,null]; sfx('tap'); draw();
+    reqId++; checking=false; badWord=false; slots=blank(); sfx('tap'); draw();
   }
   function doShuffle(){
     if(busy||checking) return;
@@ -99,7 +97,7 @@ IMPL.anagram=function(el){
       const ch=e.key.toUpperCase(), R=rounds[ri];
       if(badWord){
         const has=R.tiles.find(x=>x.c===ch);
-        if(has){ e.preventDefault(); slots=[null,null,null,null]; badWord=false; place(has.i); }
+        if(has){ e.preventDefault(); slots=blank(); badWord=false; place(has.i); }
       } else {
         const t=R.tiles.find(x=>x.c===ch&&!used(x.i));
         if(t){ e.preventDefault(); place(t.i); }
