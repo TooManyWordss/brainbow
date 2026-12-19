@@ -370,10 +370,10 @@
 .rb:focus-visible{outline:none}
 .rb:focus-visible .rb-arc path{stroke:#fff;stroke-width:3}
 /* the wordmark rides the crown of its band */
-.rb-mark{position:absolute;left:50%;top:0;width:24%;height:var(--rbt);transform:translateX(-50%);
+.rb-mark{position:absolute;left:50%;top:0;width:44%;height:var(--rbt);transform:translateX(-50%);
   display:grid;place-items:center;pointer-events:none}
-/* bands are big, icons stay small and quiet on the crown */
-.rb-mark .wm-svg{width:100%;max-width:92px;max-height:62%;filter:none}
+/* each icon fills most of its band's crown */
+.rb-mark .wm-svg{width:100%;max-width:160px;max-height:88%;filter:none}
 .rb.solved .rb-mark{opacity:.62}
 /* gold stars badge sits on the band's right shoulder */
 .rb .ltok{top:44%;right:7%;pointer-events:none}
