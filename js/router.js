@@ -6,13 +6,13 @@ const VIEWS=['daily','live','profile'];
 function navIcon(v){
   if(v==='daily'){
     return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
-      '<rect x="3.5" y="8.5" width="16" height="16" rx="3.4" fill="currentColor"/>'+
-      '<circle cx="11.5" cy="6.2" r="3.1" fill="currentColor"/>'+
-      '<rect x="9.7" y="6.6" width="3.6" height="2.6" fill="currentColor"/>'+
-      '<circle cx="21.8" cy="16.5" r="3.1" fill="currentColor"/>'+
-      '<rect x="18.8" y="14.7" width="2.6" height="3.6" fill="currentColor"/>'+
-      '<circle cx="4.3" cy="16.5" r="2.6" fill="var(--nav-cut)"/>'+
-      '<circle cx="11.5" cy="23.7" r="2.6" fill="var(--nav-cut)"/>'+
+      '<rect x="2.2" y="8" width="17.8" height="17.8" rx="3.8" fill="currentColor"/>'+
+      '<circle cx="11.1" cy="5.4" r="3.4" fill="currentColor"/>'+
+      '<rect x="9.1" y="5.8" width="4" height="3" fill="currentColor"/>'+
+      '<circle cx="22.6" cy="16.9" r="3.4" fill="currentColor"/>'+
+      '<rect x="19.2" y="14.9" width="3" height="4" fill="currentColor"/>'+
+      '<circle cx="3.1" cy="16.9" r="2.9" fill="var(--nav-cut)"/>'+
+      '<circle cx="11.1" cy="24.9" r="2.9" fill="var(--nav-cut)"/>'+
     '</svg>';
   }
   if(v==='live'){
