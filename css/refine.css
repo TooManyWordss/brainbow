@@ -27,7 +27,6 @@
 .navbtn svg.nav-ic{width:26px;height:26px}
 .navbtn.on svg.nav-ic{transform:scale(1.04)}
 .navbtn:active svg.nav-ic{transform:scale(.86)}
-.nav-day{font-family:var(--f-display);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 @media (min-width:1024px){.navind{top:0}}
 
 /* in a game, Hint is a quiet control like Exit and Reset, so the puzzle stays the brightest thing on screen */

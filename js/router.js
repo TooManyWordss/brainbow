@@ -5,13 +5,14 @@ const VIEWS=['daily','live','profile'];
 /* chunky game-style bottom nav icons: solid silhouettes with crisp negative-space cutouts (--nav-cut) */
 function navIcon(v){
   if(v==='daily'){
-    const day=new Date().getDate();
     return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
-      '<rect x="8.4" y="2.2" width="3.2" height="5" rx="1.6" fill="currentColor"/>'+
-      '<rect x="16.4" y="2.2" width="3.2" height="5" rx="1.6" fill="currentColor"/>'+
-      '<rect x="3" y="5" width="22" height="20" rx="5.5" fill="currentColor"/>'+
-      '<rect x="5.4" y="10.4" width="17.2" height="12.2" rx="3" fill="var(--nav-cut)"/>'+
-      '<text x="14" y="19.8" text-anchor="middle" fill="currentColor" class="nav-day" font-size="10.2">'+day+'</text>'+
+      '<rect x="3.5" y="8.5" width="16" height="16" rx="3.4" fill="currentColor"/>'+
+      '<circle cx="11.5" cy="6.2" r="3.1" fill="currentColor"/>'+
+      '<rect x="9.7" y="6.6" width="3.6" height="2.6" fill="currentColor"/>'+
+      '<circle cx="21.8" cy="16.5" r="3.1" fill="currentColor"/>'+
+      '<rect x="18.8" y="14.7" width="2.6" height="3.6" fill="currentColor"/>'+
+      '<circle cx="4.3" cy="16.5" r="2.6" fill="var(--nav-cut)"/>'+
+      '<circle cx="11.5" cy="23.7" r="2.6" fill="var(--nav-cut)"/>'+
     '</svg>';
   }
   if(v==='live'){
