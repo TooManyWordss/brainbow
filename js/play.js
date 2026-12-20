@@ -80,6 +80,17 @@ function openHintAsk(){
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
+/* asks before a reset: it cannot be undone, so the sheet says what goes and offers a clear way out */
+function openResetAsk(board){
+  openSheet('<div class="hask" style="--c:'+curGame.c+'">'+
+    '<div class="hbulb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v5h5"/></svg></div>'+
+    '<b>Reset this puzzle?</b>'+
+    '<p class="muted">'+(board?'This board goes back to how it started.':'The puzzle starts again from the beginning.')+' The clock keeps running.</p>'+
+    '<button class="btn primary block" data-act="gresetgo">Reset puzzle</button>'+
+    '<button class="btn ghost block" data-act="closesheet">Keep playing</button></div>',
+    {center:true,onClose:()=>gResume()});
+}
+
 /* results: the headline, then one large panel (points · time · gold), Continue and Play again */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
