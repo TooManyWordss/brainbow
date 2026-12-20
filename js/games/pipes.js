@@ -7,10 +7,27 @@ IMPL.pipes=function(el){
   const deg=m=>(m&1)+(m>>1&1)+(m>>2&1)+(m>>3&1);
   const turnK=(m,k)=>{ for(let i=0;i<k;i++) m=turn(m); return m; };
   const CFG=byDiff([{s:[4,5]},{s:[5,6]},{s:[6]},{s:[7]},{s:[8]}]);
+  function checkMasks(n,src,getMask){
+    const total=n*n, seen=new Uint8Array(total), q=new Int32Array(total);
+    seen[src]=1; q[0]=src;
+    let h=0, t=1, open=false;
+    while(h<t){
+      const i=q[h++], r=(i/n)|0, c=i-r*n, m=getMask(i);
+      for(let d=0;d<4;d++){
+        const dir=DIRS[d]; if(!(m&dir[0])) continue;
+        const rr=r+dir[1], cc=c+dir[2];
+        if(rr<0||rr>=n||cc<0||cc>=n){ open=true; continue; }
+        const j=rr*n+cc;
+        if(!(getMask(j)&dir[3])){ open=true; continue; }
+        if(!seen[j]){ seen[j]=1; q[t++]=j; }
+      }
+    }
+    return {seen,solved:!open&&t===total};
+  }
   function make(n){
-    const sr=n>>1, sc=(n-1)>>1, sol=Array(n*n).fill(0), seen=new Set([sr*n+sc]);
+    const sr=n>>1, sc=(n-1)>>1, src=sr*n+sc, sol=Array(n*n).fill(0), seen=new Set([src]);
     const front=[]; const addF=i=>{ const r=(i/n)|0,c=i%n; for(const [b,dr,dc,o] of DIRS){ const rr=r+dr,cc=c+dc; if(rr>=0&&rr<n&&cc>=0&&cc<n) front.push([i,rr*n+cc,b,o]); } };
-    addF(sr*n+sc);
+    addF(src);
     while(seen.size<n*n){
       let k=rnd(front.length);
       /* tiles with three pipes already are less likely to grow a fourth: keeps the board twisty, not starry */
@@ -19,27 +36,30 @@ IMPL.pipes=function(el){
       if(seen.has(b)) continue;
       sol[a]|=bit; sol[b]|=opp; seen.add(b); addF(b);
     }
+    const calcPar=b=>b.reduce((a,m,i)=>{ let k=0; while(turnK(m,k)!==sol[i]) k++; return a+k; },0);
     /* scramble: every tile that can look different gets turned; par = taps to put each one back */
-    let base, par;
+    let base, par=0;
     for(let t=0;t<20;t++){
-      base=sol.map(m=>turnK(m,rnd(4)));
-      par=base.reduce((a,m,i)=>{ let k=0; while(turnK(m,k)!==sol[i]) k++; return a+k; },0);
-      if(par>=n*n*.6) break;
+      base=sol.map(m=>m===15?15:turnK(m,rnd(4)));
+      par=calcPar(base);
+      if(par>=n*n*.6&&!checkMasks(n,src,i=>base[i]).solved) break;
     }
-    return {n,src:sr*n+sc,sol,base,par};
+    /* guarantee the board is never already solved at start and par >= 1 */
+    if(par===0||checkMasks(n,src,i=>base[i]).solved){
+      const turnable=shuffle(sol.map((m,i)=>m!==15?i:-1).filter(i=>i>=0));
+      for(const i of turnable){
+        base[i]=turn(base[i]);
+        par=calcPar(base);
+        if(par>0&&!checkMasks(n,src,j=>base[j]).solved) break;
+      }
+    }
+    return {n,src,sol,base,par:Math.max(1,par)};
   }
   const boards=CFG.s.map(make);
   let bi=0, B, turns, moves, hints, total=0, busy=false;
+  let cells=[], gridEl=null, movesEl=null, msgEl=null;
   const per=100/boards.length;
-  const maskOf=i=>turnK(B.base[i],turns[i]%4);
-  function lit(){
-    const n=B.n, on=new Set([B.src]), q=[B.src]; let open=false;
-    while(q.length){ const i=q.shift(), r=(i/n)|0, c=i%n, m=maskOf(i);
-      for(const [b,dr,dc,o] of DIRS){ if(!(m&b)) continue; const rr=r+dr,cc=c+dc;
-        if(rr<0||rr>=n||cc<0||cc>=n||!(maskOf(rr*n+cc)&o)){ open=true; continue; }
-        const j=rr*n+cc; if(!on.has(j)){ on.add(j); q.push(j); } } }
-    return {on,solved:!open&&on.size===n*n};
-  }
+  const maskOf=i=>turnK(B.base[i],turns[i]&3);
   /* pipes are soft tubes: bends sweep round in a curve, ends finish in a round cap, and there is no box behind them */
   const BEND={3:'M50 4Q50 50 96 50',6:'M96 50Q50 50 50 96',12:'M50 96Q50 50 4 50',9:'M4 50Q50 50 50 4'}, ARM={1:'M50 50V4',2:'M50 50H96',4:'M50 50V96',8:'M50 50H4'};
   const arms=m=>[1,2,4,8].filter(b=>m&b).map(b=>ARM[b]).join('');
@@ -54,41 +74,68 @@ IMPL.pipes=function(el){
     B=boards[bi]; turns=B.base.map(()=>0); moves=0; hints=0; busy=false;
     pips(bi,boards.length);
     el.innerHTML='<div class="gwrap">'+head()+
-      '<div class="ppgrid" style="--n:'+B.n+'">'+B.base.map((m,i)=>'<button class="ppc" data-i="'+i+'" aria-label="Pipe tile, row '+(((i/B.n)|0)+1)+', column '+(i%B.n+1)+'">'+svg(m,i)+'</button>').join('')+'</div>'+
+      '<div class="ppgrid" style="--n:'+B.n+';touch-action:manipulation">'+B.base.map((m,i)=>{
+        const fixed=m===15;
+        return '<button class="ppc'+(fixed?' ppfixed':'')+'" data-i="'+i+'"'+(fixed?' disabled':'')+
+          ' style="touch-action:manipulation" aria-label="'+(fixed?'Four-way junction, fixed':'Pipe tile')+', row '+(((i/B.n)|0)+1)+', column '+(i%B.n+1)+'">'+svg(m,i)+'</button>';
+      }).join('')+'</div>'+
       gMsg('Tap a tile to turn it. Link every pipe to the pump.')+'</div>';
-    paint();
+    gridEl=el.querySelector('.ppgrid');
+    movesEl=el.querySelector('#ppm');
+    msgEl=el.querySelector('.gmsg');
+    cells=[...el.querySelectorAll('.ppc')].map(btn=>({btn,svg:btn.querySelector('svg'),on:false}));
+    syncFlow();
   }
-  function paint(){
-    const L=lit();
-    el.querySelectorAll('.ppc').forEach(b=>{ const i=+b.dataset.i;
-      b.classList.toggle('on',L.on.has(i));
-      b.querySelector('svg').style.transform='rotate('+(turns[i]*90)+'deg)'; });
-    const m=el.querySelector('#ppm'); if(m) m.textContent=moves;
+  function syncFlow(){
+    const L=checkMasks(B.n,B.src,maskOf);
+    for(let i=0;i<cells.length;i++){
+      const c=cells[i], isOn=!!L.seen[i];
+      if(c.on!==isOn){ c.on=isOn; c.btn.classList.toggle('on',isOn); }
+    }
     return L;
   }
   function tap(i){
-    if(busy) return;
+    if(busy||gPaused||B.base[i]===15) return;
     turns[i]++; moves++; sfx('tap');
-    check(paint());
+    cells[i].svg.style.transform='rotate('+(turns[i]*90)+'deg)';
+    if(movesEl) movesEl.textContent=moves;
+    check(syncFlow());
   }
   function check(L){
     if(L.solved){
       busy=true;
-      const over=Math.max(0,moves-B.par);
-      const pts=Math.max(per*.35,per*(1-over/(B.par*1.5))-hints*per*.1); total+=pts;
-      sfx('good'); el.querySelector('.ppgrid').classList.add('ppdone');
-      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg ok'; m.innerHTML='<span class="a-fade">'+(over?'Flowing! '+moves+' moves (best '+B.par+')':'Flowing! Best possible moves')+'</span>'; }
-      gLater(()=>stageClear('✓ Flowing','+'+Math.round(pts)+' pts',()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),700);
+      const par=Math.max(1,B.par);
+      const over=Math.max(0,moves-par);
+      const pts=Math.max(per*.35,per*(1-over/(par*1.5))-hints*per*.1); total+=pts;
+      sfx('good'); if(gridEl) gridEl.classList.add('ppdone');
+      if(msgEl){ msgEl.className='gmsg ok'; msgEl.innerHTML='<span class="a-fade">'+(over?'Flowing! '+moves+' moves (best '+par+')':'Flowing! Best possible moves')+'</span>'; }
+      gLater(()=>stageClear('✓ Flowing',gPts(pts),()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),380);
     }
   }
-  el.onclick=e=>{ const b=e.target.closest('.ppc'); if(b) tap(+b.dataset.i); };
+  el.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary||gPaused||busy) return;
+    const b=e.target.closest('.ppc'); if(!b||b.disabled) return;
+    e.preventDefault();
+    tap(+b.dataset.i);
+  };
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused||busy) return;
+    const b=e.target.closest('.ppc'); if(b&&!b.disabled) tap(+b.dataset.i);
+  };
   /* a hint turns one wrong tile into place (it doesn't count as moves) */
   gHint(()=>{
-    if(busy) return null;
-    const bad=B.sol.map((s,i)=>i).filter(i=>maskOf(i)!==B.sol[i]);
+    if(busy||gPaused) return null;
+    const bad=B.sol.map((s,i)=>i).filter(i=>B.base[i]!==15&&maskOf(i)!==B.sol[i]);
     if(!bad.length) return null;
-    return ()=>{ hints++; const i=pick(bad); let k=0; while(turnK(B.base[i],(turns[i]+k)%4)!==B.sol[i]) k++; turns[i]+=k;
-      const L=paint(); hintShow(el,'This tile is turned the right way now.','.ppc[data-i="'+i+'"]'); check(L); };
+    return ()=>{
+      if(busy) return;
+      hints++; const i=pick(bad); let k=0; while(turnK(B.base[i],(turns[i]+k)&3)!==B.sol[i]) k++;
+      turns[i]+=k;
+      cells[i].svg.style.transform='rotate('+(turns[i]*90)+'deg)';
+      const L=syncFlow();
+      hintShow(el,'This tile is turned the right way now.','.ppc[data-i="'+i+'"]');
+      check(L);
+    };
   });
   startBoard();
 };

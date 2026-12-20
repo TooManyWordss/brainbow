@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { pool } from '../db/pool.js';
 import { BASE_FOUR_LETTER_WORDS } from '../shared/dictionary-words.js';
@@ -7,6 +8,58 @@ const SAME4_RE = /^(.)\1{3}$/;
 const LOOKUP_TIMEOUT_MS = 3500;
 const NEGATIVE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_NEGATIVE_ENTRIES = 5_000;
+const LEARNED_WORD_TTL_MS = 5 * 60 * 1000;
+const MAX_LEARNED_WORD_ENTRIES = 5_000;
+const LEARNED_LIST_TTL_MS = 60_000;
+const LOOKUP_FLUSH_INTERVAL_MS = 10_000;
+const MAX_CONCURRENT_ONLINE_LOOKUPS = 20;
+
+class AsyncSemaphore {
+  private active = 0;
+  private readonly queue: Array<() => void> = [];
+
+  constructor(private readonly maxConcurrent: number) {}
+
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.maxConcurrent) {
+      await new Promise<void>((resolve) => this.queue.push(resolve));
+    }
+    this.active += 1;
+    try {
+      return await fn();
+    } finally {
+      this.active -= 1;
+      const next = this.queue.shift();
+      if (next) next();
+    }
+  }
+}
+
+function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  if (ifNoneMatch.trim() === '*') return true;
+  return ifNoneMatch
+    .split(',')
+    .map((part) => part.trim().replace(/^W\//i, ''))
+    .includes(etag);
+}
+
+interface CachedLearnedWord {
+  word: string;
+  partOfSpeech: string;
+  definition: string;
+  sources: string[];
+  expiresAt: number;
+}
+
+interface CachedLearnedList {
+  body: {
+    count: number;
+    words: Array<{ word: string; partOfSpeech: string; definition: string }>;
+  };
+  etag: string;
+  expiresAt: number;
+}
 
 const ALLOWED_POS = new Set([
   'noun',
@@ -252,7 +305,21 @@ export async function verifyWordOnline(word: string): Promise<OnlineVerifyResult
 export function createDictionaryRoutes(): Hono {
   const app = new Hono();
   const negativeCache = new Map<string, number>();
+  const learnedWordCache = new Map<string, CachedLearnedWord>();
   const inFlight = new Map<string, Promise<OnlineVerifyResult>>();
+  const onlineLookupSemaphore = new AsyncSemaphore(MAX_CONCURRENT_ONLINE_LOOKUPS);
+
+  let learnedListCache: CachedLearnedList | null = null;
+  let learnedListInFlight: Promise<CachedLearnedList> | null = null;
+  let learnedListGeneration = 0;
+
+  const pendingLookupIncrements = new Map<string, number>();
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function invalidateLearnedListCache(): void {
+    learnedListGeneration += 1;
+    learnedListCache = null;
+  }
 
   function pruneNegativeCache(now: number): void {
     if (negativeCache.size <= MAX_NEGATIVE_ENTRIES) return;
@@ -260,8 +327,134 @@ export function createDictionaryRoutes(): Hono {
       if (now - ts >= NEGATIVE_TTL_MS) negativeCache.delete(k);
     }
     if (negativeCache.size > MAX_NEGATIVE_ENTRIES) {
-      negativeCache.clear();
+      const evictCount = Math.max(
+        negativeCache.size - MAX_NEGATIVE_ENTRIES,
+        Math.ceil(MAX_NEGATIVE_ENTRIES * 0.1),
+      );
+      let evicted = 0;
+      for (const k of negativeCache.keys()) {
+        if (evicted >= evictCount) break;
+        negativeCache.delete(k);
+        evicted += 1;
+      }
     }
+  }
+
+  function cacheLearnedWord(entry: Omit<CachedLearnedWord, 'expiresAt'>): void {
+    const now = Date.now();
+    learnedWordCache.delete(entry.word);
+    learnedWordCache.set(entry.word, { ...entry, expiresAt: now + LEARNED_WORD_TTL_MS });
+
+    if (learnedWordCache.size <= MAX_LEARNED_WORD_ENTRIES) return;
+    for (const [k, v] of learnedWordCache) {
+      if (v.expiresAt <= now) learnedWordCache.delete(k);
+    }
+    if (learnedWordCache.size > MAX_LEARNED_WORD_ENTRIES) {
+      const evictCount = Math.max(
+        learnedWordCache.size - MAX_LEARNED_WORD_ENTRIES,
+        Math.ceil(MAX_LEARNED_WORD_ENTRIES * 0.1),
+      );
+      let evicted = 0;
+      for (const k of learnedWordCache.keys()) {
+        if (evicted >= evictCount) break;
+        if (k === entry.word) continue;
+        learnedWordCache.delete(k);
+        evicted += 1;
+      }
+    }
+  }
+
+  async function flushLookupIncrements(): Promise<void> {
+    if (pendingLookupIncrements.size === 0) return;
+    const batch = [...pendingLookupIncrements.entries()];
+    pendingLookupIncrements.clear();
+    const words = batch.map(([w]) => w);
+    const counts = batch.map(([, inc]) => inc);
+    try {
+      await pool.query(
+        `UPDATE learned_words lw
+         SET lookup_count = lw.lookup_count + v.inc,
+             updated_at = now()
+         FROM (
+           SELECT unnest($1::text[]) AS word, unnest($2::int[]) AS inc
+         ) v
+         WHERE lw.word = v.word`,
+        [words, counts],
+      );
+    } catch {
+      // Non-critical telemetry; ignore transient DB errors or pool shutdown
+    }
+  }
+
+  function queueLookupIncrement(word: string): void {
+    pendingLookupIncrements.set(word, (pendingLookupIncrements.get(word) ?? 0) + 1);
+    if (pendingLookupIncrements.size >= 100) {
+      if (flushTimer) {
+        clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      void flushLookupIncrements();
+      return;
+    }
+    if (!flushTimer) {
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        void flushLookupIncrements();
+      }, LOOKUP_FLUSH_INTERVAL_MS);
+      flushTimer.unref();
+    }
+  }
+
+  async function loadLearnedList(): Promise<CachedLearnedList> {
+    const now = Date.now();
+    if (learnedListCache && learnedListCache.expiresAt > now) {
+      return learnedListCache;
+    }
+    if (learnedListInFlight) {
+      return learnedListInFlight;
+    }
+
+    const gen = learnedListGeneration;
+    const loader = (async (): Promise<CachedLearnedList> => {
+      const res = await pool.query<{
+        word: string;
+        part_of_speech: string;
+        definition: string;
+      }>(
+        `SELECT word, part_of_speech, definition
+         FROM learned_words
+         ORDER BY lookup_count DESC, updated_at DESC
+         LIMIT 2000`,
+      );
+      const body = {
+        count: res.rows.length,
+        words: res.rows.map((r) => ({
+          word: r.word,
+          partOfSpeech: r.part_of_speech,
+          definition: r.definition,
+        })),
+      };
+      const hash = createHash('sha1')
+        .update(JSON.stringify(body))
+        .digest('base64url')
+        .slice(0, 16);
+      const snapshot: CachedLearnedList = {
+        body,
+        etag: `"learned-${hash}"`,
+        expiresAt: Date.now() + LEARNED_LIST_TTL_MS,
+      };
+      if (gen === learnedListGeneration) {
+        learnedListCache = snapshot;
+      }
+      return snapshot;
+    })().finally(() => {
+      if (learnedListInFlight === loader) {
+        learnedListInFlight = null;
+      }
+    });
+
+    learnedListInFlight = loader;
+    return loader;
   }
 
   // Check whether a 4-letter English word is valid; consults online dictionaries & learns new words into PostgreSQL
@@ -293,7 +486,29 @@ export function createDictionaryRoutes(): Hono {
       });
     }
 
-    // 2. Check PostgreSQL community-learned words table
+    const now = Date.now();
+
+    // 2a. Fast in-memory learned word cache (avoids synchronous DB row locks on hot words)
+    const cachedLearned = learnedWordCache.get(raw);
+    if (cachedLearned && cachedLearned.expiresAt > now) {
+      // Refresh LRU position
+      learnedWordCache.delete(raw);
+      learnedWordCache.set(raw, cachedLearned);
+      queueLookupIncrement(raw);
+      c.header('Cache-Control', 'public, max-age=3600');
+      return c.json({
+        word: cachedLearned.word,
+        valid: true,
+        learned: false,
+        offline: false,
+        source: 'learned',
+        partOfSpeech: cachedLearned.partOfSpeech,
+        definition: cachedLearned.definition,
+        sources: cachedLearned.sources,
+      });
+    }
+
+    // 2b. Read-only lookup in PostgreSQL community-learned words table (debounced lookup_count increment)
     try {
       const existing = await pool.query<{
         word: string;
@@ -301,14 +516,20 @@ export function createDictionaryRoutes(): Hono {
         definition: string;
         sources: string[];
       }>(
-        `UPDATE learned_words
-         SET lookup_count = lookup_count + 1, updated_at = now()
-         WHERE word = $1
-         RETURNING word, part_of_speech, definition, sources`,
+        `SELECT word, part_of_speech, definition, sources
+         FROM learned_words
+         WHERE word = $1`,
         [raw],
       );
       const row = existing.rows[0];
       if (row) {
+        cacheLearnedWord({
+          word: row.word,
+          partOfSpeech: row.part_of_speech,
+          definition: row.definition,
+          sources: row.sources,
+        });
+        queueLookupIncrement(row.word);
         c.header('Cache-Control', 'public, max-age=3600');
         return c.json({
           word: row.word,
@@ -327,17 +548,18 @@ export function createDictionaryRoutes(): Hono {
     }
 
     // 3. Fast in-memory negative cache
-    const now = Date.now();
     const negTs = negativeCache.get(raw);
     if (negTs && now - negTs < NEGATIVE_TTL_MS) {
       return c.json({ word: raw, valid: false, offline: false, source: 'cached' });
     }
 
-    // 4. Live multi-book online dictionary verification (deduplicated per word)
+    // 4. Live multi-book online dictionary verification (singleflight per word + concurrency semaphore)
     let pending = inFlight.get(raw);
     if (!pending) {
-      pending = verifyWordOnline(raw).finally(() => {
-        inFlight.delete(raw);
+      pending = onlineLookupSemaphore.run(() => verifyWordOnline(raw)).finally(() => {
+        if (inFlight.get(raw) === pending) {
+          inFlight.delete(raw);
+        }
       });
       inFlight.set(raw, pending);
     }
@@ -345,6 +567,8 @@ export function createDictionaryRoutes(): Hono {
 
     if (result.valid) {
       negativeCache.delete(raw);
+      const pos = result.partOfSpeech.slice(0, 32) || 'word';
+      const def = result.definition.slice(0, 240);
       try {
         await pool.query(
           `INSERT INTO learned_words (word, part_of_speech, definition, sources, lookup_count)
@@ -355,13 +579,15 @@ export function createDictionaryRoutes(): Hono {
              definition = CASE WHEN learned_words.definition = '' THEN EXCLUDED.definition ELSE learned_words.definition END,
              sources = CASE WHEN array_length(learned_words.sources, 1) IS NULL THEN EXCLUDED.sources ELSE learned_words.sources END,
              updated_at = now()`,
-          [
-            raw,
-            result.partOfSpeech.slice(0, 32) || 'word',
-            result.definition.slice(0, 240),
-            result.sources,
-          ],
+          [raw, pos, def, result.sources],
         );
+        cacheLearnedWord({
+          word: raw,
+          partOfSpeech: pos,
+          definition: def,
+          sources: result.sources,
+        });
+        invalidateLearnedListCache();
       } catch (err) {
         console.warn('[dictionary] Failed to persist learned word:', err);
       }
@@ -380,6 +606,7 @@ export function createDictionaryRoutes(): Hono {
 
     if (!result.offline) {
       pruneNegativeCache(now);
+      negativeCache.delete(raw);
       negativeCache.set(raw, now);
     }
 
@@ -391,28 +618,16 @@ export function createDictionaryRoutes(): Hono {
     });
   });
 
-  // Public list of community-learned 4-letter words so web/mobile clients sync them locally
+  // Public list of community-learned 4-letter words (60s singleflight cache + ETag/304)
   app.get('/v1/dictionary/learned', async (c) => {
     try {
-      const res = await pool.query<{
-        word: string;
-        part_of_speech: string;
-        definition: string;
-      }>(
-        `SELECT word, part_of_speech, definition
-         FROM learned_words
-         ORDER BY lookup_count DESC, updated_at DESC
-         LIMIT 2000`,
-      );
-      c.header('Cache-Control', 'public, max-age=120');
-      return c.json({
-        count: res.rows.length,
-        words: res.rows.map((r) => ({
-          word: r.word,
-          partOfSpeech: r.part_of_speech,
-          definition: r.definition,
-        })),
-      });
+      const cached = await loadLearnedList();
+      c.header('ETag', cached.etag);
+      c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+      if (etagMatches(c.req.header('If-None-Match'), cached.etag)) {
+        return c.body(null, 304);
+      }
+      return c.json(cached.body);
     } catch (err) {
       console.warn('[dictionary] learned_words list failed:', err);
       return c.json({ count: 0, words: [] });

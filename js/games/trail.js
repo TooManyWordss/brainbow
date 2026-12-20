@@ -103,7 +103,8 @@ IMPL.trail=function(el){
   let phase='look'; /* 'look' | 'count' | 'run' */
   let slots=shuffle(ITEMS);
   let next=0, t0=0, penal=0, wrongN=0, shufCount=0, untilShuf=CFG.shuf, lastShufAt=0;
-  let timerI=null, lookTok=0, flashMsg='', flashKind='';
+  let timerI=null, lookTok=0, flashMsg='', flashKind='', lastClockStr='';
+  let countSpanEl=null, clockEl=null, lastEl=null, cntEl=null, shufEl=null, progEl=null, msgEl=null, tileBtns=[];
 
   function shuffleDifferent(list){
     const prevIds=list.map(x=>x.id).join(',');
@@ -144,8 +145,9 @@ IMPL.trail=function(el){
       body='<div class="tcountwrap">'+renderGrid('count')+
         '<div class="tcountovl"><span class="a-pop">'+countN+'</span></div></div>';
     } else {
+      lastClockStr=((gNow()-t0)/1000+penal).toFixed(1)+'s';
       body='<div class="tclockrow">'+
-          '<div class="clock num" id="trailclock">'+((gNow()-t0)/1000+penal).toFixed(1)+'s</div>'+
+          '<div class="clock num" id="trailclock">'+lastClockStr+'</div>'+
           '<span class="gpill num" id="traillast"'+(next?'':' hidden')+'>'+(next?'Last: '+esc(CFG.targets[next-1]):'')+'</span>'+
           '<span class="gpill num" id="trailcnt">'+next+'/'+N+'</span>'+
           '<span class="gpill num'+(untilShuf===1?' gold':'')+'" id="trailshuf">'+shufLabel()+'</span>'+
@@ -159,12 +161,24 @@ IMPL.trail=function(el){
       body+
       gMsg(flashMsg,flashKind)+
     '</div>';
+    countSpanEl=phase==='count'?el.querySelector('.tcountovl span'):null;
+    clockEl=phase==='run'?$('#trailclock'):null;
+    lastEl=phase==='run'?$('#traillast'):null;
+    cntEl=phase==='run'?$('#trailcnt'):null;
+    shufEl=phase==='run'?$('#trailshuf'):null;
+    progEl=phase==='run'?$('#trailprog'):null;
+    msgEl=el.querySelector('.gmsg');
+    tileBtns=phase==='run'?Array.from(el.querySelectorAll('.trailgrid .tac')):[];
   }
 
   function tick(){
     if(gPaused||phase!=='run') return;
     const t=(gNow()-t0)/1000+penal;
-    const c=$('#trailclock'); if(c) c.textContent=t.toFixed(1)+'s';
+    const str=t.toFixed(1)+'s';
+    if(str!==lastClockStr){
+      lastClockStr=str;
+      if(clockEl) clockEl.textContent=str;
+    }
   }
 
   function startCountdown(){
@@ -176,7 +190,11 @@ IMPL.trail=function(el){
     tone(440,.075);
     [2,1].forEach((n,i)=>gLater(()=>{
       if(phase!=='count') return;
-      draw(n);
+      if(countSpanEl){
+        countSpanEl.textContent=String(n);
+        countSpanEl.classList.remove('a-pop');
+        requestAnimationFrame(()=>{ if(ses===gSession&&phase==='count'&&countSpanEl) countSpanEl.classList.add('a-pop'); });
+      }
       tone(440+(i+1)*90,.075);
     },(i+1)*330));
     gLater(()=>{
@@ -197,15 +215,15 @@ IMPL.trail=function(el){
     phase='run';
     slots=shuffleDifferent(slots);
     next=0; penal=0; wrongN=0; shufCount=0; untilShuf=CFG.shuf; lastShufAt=gNow();
-    flashMsg=''; flashKind='';
+    flashMsg=''; flashKind=''; lastClockStr='';
     t0=gNow();
     draw();
     clearInterval(timerI);
-    timerI=setInterval(()=>{ if(ses!==gSession){ clearInterval(timerI); return; } tick(); },100);
+    timerI=setInterval(()=>{ if(ses!==gSession){ clearInterval(timerI); timerI=null; return; } if(gPaused) return; tick(); },100);
   }
 
   function reshuffleRemaining(){
-    /* shuffle all active (non-completed) tiles across the non-completed slots */
+    /* shuffle all active (non-completed) tiles across the non-completed slots and patch tiles in place */
     const activePos=[], activeItems=[];
     for(let i=0;i<slots.length;i++){
       const it=slots[i];
@@ -213,68 +231,104 @@ IMPL.trail=function(el){
       if(!done){ activePos.push(i); activeItems.push(it); }
     }
     const mixed=shuffleDifferent(activeItems);
-    for(let i=0;i<activePos.length;i++) slots[activePos[i]]=mixed[i];
+    for(let i=0;i<activePos.length;i++){
+      const pos=activePos[i], item=mixed[i];
+      slots[pos]=item;
+      const btn=tileBtns[pos];
+      if(btn){
+        btn.dataset.id=item.id;
+        btn.dataset.idx=String(item.idx);
+        btn.textContent=item.lbl;
+        btn.disabled=false;
+        btn.classList.remove('done','hintglow','shake','tpop');
+      }
+    }
     lastShufAt=gNow();
     shufCount++;
     flashMsg='Shuffled!'; flashKind='';
     sfx('nav');
-    draw();
-    el.querySelectorAll('.trailgrid .tac:not(.done)').forEach(b=>b.classList.add('tpop'));
+    if(shufEl){
+      shufEl.textContent=shufLabel();
+      shufEl.classList.toggle('gold',untilShuf===1);
+    }
+    if(msgEl){
+      msgEl.className='gmsg';
+      msgEl.innerHTML='<span class="a-fade">Shuffled!</span>';
+    }
+    requestAnimationFrame(()=>{
+      if(ses!==gSession||phase!=='run') return;
+      for(let i=0;i<activePos.length;i++){
+        const btn=tileBtns[activePos[i]];
+        if(btn&&!btn.disabled) btn.classList.add('tpop');
+      }
+    });
   }
 
-  el.onpointerdown=e=>{
-    if(e.button>0||gPaused) return;
-    const b=e.target.closest('button'); if(!b||b.disabled) return;
-    if(b.dataset.r==='skip'){ e.preventDefault(); skipLook(); return; }
+  function handleTap(b){
+    if(!b||b.disabled||gPaused) return;
+    if(b.dataset.r==='skip'){ skipLook(); return; }
     if(phase==='run' && b.dataset.idx!=null){
-      e.preventDefault();
       b.classList.remove('hintglow');
       const idx=+b.dataset.idx;
       if(idx===next){
         b.classList.add('done'); b.disabled=true;
         next++; untilShuf--;
         tone(380+next*22,.055);
-        const p=$('#trailprog'); if(p) p.style.width=(next/N*100)+'%';
-        const cnt=$('#trailcnt'); if(cnt) cnt.textContent=next+'/'+N;
-        const last=$('#traillast'); if(last){ last.textContent='Last: '+CFG.targets[next-1]; last.hidden=false; }
-        const m=el.querySelector('.gmsg'); if(m && m.textContent){ m.className='gmsg'; m.innerHTML=''; flashMsg=''; flashKind=''; }
+        if(progEl) progEl.style.width=(next/N*100)+'%';
+        if(cntEl) cntEl.textContent=next+'/'+N;
+        if(lastEl){ lastEl.textContent='Last: '+CFG.targets[next-1]; lastEl.hidden=false; }
+        if(msgEl && msgEl.textContent){ msgEl.className='gmsg'; msgEl.innerHTML=''; flashMsg=''; flashKind=''; }
         if(next>=N){
-          clearInterval(timerI);
-          document.removeEventListener('keydown',onKey);
+          clearInterval(timerI); timerI=null;
           const t=(gNow()-t0)/1000+penal;
-          const sc=Math.max(40,Math.min(100,Math.round(135-(t/N)/CFG.k*65)));
-          showResult(sc,t.toFixed(1)+'s · '+wrongN+' wrong'+(shufCount?' · '+shufCount+' shuffle'+(shufCount>1?'s':''):''));
+          const speed=(95-(t/N)/CFG.k*65)/60;
+          showResult(Math.max(40,100-wrongN*8),t.toFixed(1)+'s · '+wrongN+' wrong'+(shufCount?' · '+shufCount+' shuffle'+(shufCount>1?'s':''):''),speed);
           return;
         }
         if(untilShuf<=0){
           untilShuf=CFG.shuf;
           reshuffleRemaining();
-        } else {
-          const sh=$('#trailshuf');
-          if(sh){
-            sh.textContent=shufLabel();
-            sh.classList.toggle('gold',untilShuf===1);
-          }
+        } else if(shufEl){
+          shufEl.textContent=shufLabel();
+          shufEl.classList.toggle('gold',untilShuf===1);
         }
       } else {
         if(gNow()-lastShufAt<180) return;
         penal+=1.5; wrongN++;
+        tick();
         sfx('bad');
-        b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
-        const c=$('#trailclock'); if(c){ c.classList.add('bad'); gLater(()=>c.classList.remove('bad'),360); }
-        const m=el.querySelector('.gmsg');
+        if(b.classList.contains('shake')){
+          b.classList.remove('shake');
+          requestAnimationFrame(()=>{ if(ses===gSession&&b.isConnected) b.classList.add('shake'); });
+        } else {
+          b.classList.add('shake');
+        }
+        if(clockEl){ clockEl.classList.add('bad'); gLater(()=>{ if(clockEl) clockEl.classList.remove('bad'); },360); }
         const msg=idx===-1?'Decoy · +1.5s':'Wrong order · +1.5s';
-        if(m){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">'+msg+'</span>'; }
+        if(msgEl){ msgEl.className='gmsg bad'; msgEl.innerHTML='<span class="a-fade">'+msg+'</span>'; }
       }
     }
+  }
+
+  el.onpointerdown=e=>{
+    if(e.button>0||gPaused) return;
+    const b=e.target.closest('button'); if(!b||b.disabled) return;
+    e.preventDefault();
+    handleTap(b);
+  };
+
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused) return;
+    const b=e.target.closest('button'); if(!b||b.disabled) return;
+    handleTap(b);
   };
 
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
     if(gPaused||e.repeat) return;
     if(phase==='look'&&(e.key===' '||e.key==='Enter')){ e.preventDefault(); skipLook(); }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
+  gClean(()=>{ clearInterval(timerI); timerI=null; });
 
   gHint(()=>{
     if(phase!=='run'||next>=N) return 'Wait until the randomized board starts';

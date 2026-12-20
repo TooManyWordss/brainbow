@@ -305,7 +305,7 @@ test('Brainbow backend production hardening, security & Phase 2.5 suite', async 
     const cfg = await jsonReq('/v1/config');
     assert.equal(cfg.status, 200);
     assert.equal(cfg.data.features.freeArchiveDays, 7);
-    assert.equal(cfg.data.features.totalGames, 25);
+    assert.equal(cfg.data.features.totalGames, 22);
     assert.equal(cfg.data.contentPacks[testPackKey].version, 1);
 
     // Fetch content pack + verify ETag 304
@@ -345,5 +345,68 @@ test('Brainbow backend production hardening, security & Phase 2.5 suite', async 
     assert.equal(revRes.status, 200);
     assert.ok(revRes.data.breakdown.length >= 1);
     assert.ok(revRes.data.recentTransactions.length >= 1);
+  });
+
+  await t.test('6. Traffic-spike hardening: streamed 413 body limit, leaderboard country guard & ETag 304', async () => {
+    // Oversized body WITHOUT Content-Length header (chunked/streamed bypass) must still return 413
+    const oversizedPayload = JSON.stringify({ displayName: 'x'.repeat(270 * 1024) });
+    const streamedBig = await app.request('/v1/auth/anonymous', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: oversizedPayload,
+    });
+    assert.equal(streamedBig.status, 413);
+    const bigBody = (await streamedBig.json()) as { error?: string };
+    assert.equal(bigBody.error, 'payload_too_large');
+
+    // Spoofing leftmost X-Forwarded-For must NOT reset rate-limit bucket for the same rightmost client IP
+    const fixedRightIp = `203.0.113.${Math.floor(Math.random() * 200) + 10}`;
+    const r1 = await app.request('/v1/config', {
+      headers: { 'X-Forwarded-For': `198.51.100.1, ${fixedRightIp}` },
+    });
+    assert.equal(r1.status, 200);
+    const rem1 = Number(r1.headers.get('X-RateLimit-Remaining'));
+    const r2 = await app.request('/v1/config', {
+      headers: { 'X-Forwarded-For': `198.51.100.2, ${fixedRightIp}` },
+    });
+    assert.equal(r2.status, 200);
+    const rem2 = Number(r2.headers.get('X-RateLimit-Remaining'));
+    assert.equal(rem2, rem1 - 1);
+
+    // /v1/config ETag + 304 Not Modified
+    const cfgEtag = r1.headers.get('ETag');
+    assert.ok(cfgEtag, 'Expected ETag on /v1/config');
+    const cfg304 = await app.request('/v1/config', {
+      headers: { 'If-None-Match': cfgEtag! },
+    });
+    assert.equal(cfg304.status, 304);
+
+    // /v1/dictionary/learned ETag + 304 Not Modified
+    const learnedRes = await app.request('/v1/dictionary/learned');
+    assert.equal(learnedRes.status, 200);
+    const learnedEtag = learnedRes.headers.get('ETag');
+    assert.ok(learnedEtag, 'Expected ETag on /v1/dictionary/learned');
+    const learned304 = await app.request('/v1/dictionary/learned', {
+      headers: { 'If-None-Match': learnedEtag! },
+    });
+    assert.equal(learned304.status, 304);
+
+    // Invalid country filter rejected before touching leaderboard cache
+    const badCountry = await jsonReq('/v1/leaderboard?scope=country&country=evil_cache_polluter');
+    assert.equal(badCountry.status, 400);
+    assert.equal(badCountry.data.error, 'validation_error');
+
+    // Public vs personalized Cache-Control headers on /v1/leaderboard
+    const pubLb = await jsonReq('/v1/leaderboard?scope=global&limit=10');
+    assert.equal(pubLb.status, 200);
+    assert.equal(
+      pubLb.headers.get('Cache-Control'),
+      'public, max-age=15, stale-while-revalidate=30',
+    );
+    const privLb = await jsonReq('/v1/leaderboard?scope=global&limit=10', {
+      token: createdUsers[0]!.token,
+    });
+    assert.equal(privLb.status, 200);
+    assert.equal(privLb.headers.get('Cache-Control'), 'private, max-age=10');
   });
 });

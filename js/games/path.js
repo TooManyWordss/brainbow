@@ -5,6 +5,38 @@ IMPL.path=function(el){
   /* grid size and number of pairs; bigger boards with long winding paths are harder */
   const CFG=byDiff([{N:5,k:4},{N:6,k:5},{N:7,k:6},{N:8,k:7},{N:9,k:8}]);
   const N=CFG.N, D=[[1,0],[-1,0],[0,1],[0,-1]], same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+  const mdist=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
+  /* partition path p into k segments each with length >= 3 and endpoint Manhattan distance >= 2 */
+  function partitionPath(p,k){
+    const len=p.length, out=[], memo=new Set();
+    const rec=(at,rem)=>{
+      if(rem===1){
+        const L=len-at;
+        if(L>=3&&mdist(p[at],p[len-1])>=2){ out.push(L); return true; }
+        return false;
+      }
+      const key=at+','+rem;
+      if(memo.has(key)) return false;
+      const maxL=len-at-3*(rem-1);
+      const ideal=Math.round((len-at)/rem);
+      const cands=[];
+      for(let d=0;d<=maxL;d++){
+        const a=ideal+d, b=ideal-d;
+        if(a>=3&&a<=maxL) cands.push(a);
+        if(d>0&&b>=3&&b<=maxL) cands.push(b);
+      }
+      for(let i=0;i<cands.length;i++){
+        const L=cands[i];
+        if(mdist(p[at],p[at+L-1])<2) continue;
+        out.push(L);
+        if(rec(at+L,rem-1)) return true;
+        out.pop();
+      }
+      memo.add(key);
+      return false;
+    };
+    return rec(0,k)?out:null;
+  }
   /* One random path through every square (a snake reshaped by "backbite" moves), cut into k pieces.
      The pieces' ends become the dots, so the puzzle always has a full-board answer. */
   function makeLevel(){
@@ -26,14 +58,16 @@ IMPL.path=function(el){
       const pairs={}, sol={}; let at=0, ok=true;
       names.forEach((nm,i)=>{ const seg=p.slice(at,at+lens[i]); at+=lens[i];
         const a=seg[0], z=seg[seg.length-1];
-        if(Math.abs(a[0]-z[0])+Math.abs(a[1]-z[1])<2) ok=false;
+        if(mdist(a,z)<2) ok=false;
         pairs[nm]=[a,z]; sol[nm]=seg; });
       if(ok) return {pairs,sol,blocks:[]};
     }
-    /* deterministic serpentine fallback */
+    /* deterministic serpentine fallback with guaranteed endpoint distance >= 2 */
     const p=[]; for(let r=0;r<N;r++) for(let c=0;c<N;c++) p.push([r,r%2?N-1-c:c]);
-    const base=Math.floor((N*N)/names.length), rem=(N*N)%names.length;
-    const lens=names.map((_,i)=>base+(i<rem?1:0));
+    const lens=partitionPath(p,names.length)||(()=>{
+      const base=Math.floor((N*N)/names.length), rem=(N*N)%names.length;
+      return names.map((_,i)=>base+(i<rem?1:0));
+    })();
     const pairs={}, sol={}; let at=0;
     names.forEach((nm,i)=>{ const seg=p.slice(at,at+lens[i]); at+=lens[i]; pairs[nm]=[seg[0],seg[seg.length-1]]; sol[nm]=seg; });
     return {pairs,sol,blocks:[]};
@@ -42,7 +76,12 @@ IMPL.path=function(el){
   let li=0,paths,active=null,hist=[],total=0,freshRC=null,busy=false;
   let gridEl=null,pairsEl=null,leftEl=null,msgEl=null,undoBtn=null,resetBtn=null;
   let cellEls=[],dotEls=[],epMap=[],blkSet=new Set();
-  let traceSnap=null,traceDoneCol=null,traceClearSingle=null,lastTraceAt=0;
+  let traceSnap=null,traceDoneCol=null,traceClearSingle=null;
+  let shakeRaf=0,popRaf=0;
+  gClean(()=>{
+    if(shakeRaf){ cancelAnimationFrame(shakeRaf); shakeRaf=0; }
+    if(popRaf){ cancelAnimationFrame(popRaf); popRaf=0; }
+  });
 
   function clonePaths(){
     const o={}; for(const k in paths) o[k]=paths[k].map(x=>x.slice()); return o;
@@ -70,8 +109,8 @@ IMPL.path=function(el){
   function shakeGrid(){
     if(!gridEl) return;
     gridEl.classList.remove('shake');
-    void gridEl.offsetWidth;
-    gridEl.classList.add('shake');
+    if(shakeRaf) cancelAnimationFrame(shakeRaf);
+    shakeRaf=requestAnimationFrame(()=>{ shakeRaf=0; if(gridEl&&gridEl.isConnected) gridEl.classList.add('shake'); });
   }
   function patchHudAndBar(){
     const keys=Object.keys(levels[li].pairs);
@@ -117,6 +156,7 @@ IMPL.path=function(el){
       }
     }
     const freshIdx=freshRC?freshRC[0]*N+freshRC[1]:-1;
+    let rePopCell=null;
     for(let idx=0;idx<totalCells;idx++){
       const cell=cellEls[idx]; if(!cell) continue;
       const own=ownArr[idx], mask=dirArr[idx], ep=epMap[idx];
@@ -133,16 +173,24 @@ IMPL.path=function(el){
         cell.style.removeProperty('--pc');
       }
       if(idx===freshIdx){
-        cell.classList.remove('a-pop');
-        void cell.offsetWidth;
-        cell.classList.add('a-pop');
-      } else {
+        if(cell.classList.contains('a-pop')){
+          cell.classList.remove('a-pop');
+          rePopCell=cell;
+        } else {
+          cell.classList.add('a-pop');
+        }
+      } else if(cell.classList.contains('a-pop')){
         cell.classList.remove('a-pop');
       }
       const dot=dotEls[idx];
       if(dot) dot.classList.toggle('act',active===ep);
       const lbl=ep?ep+' endpoint':own?own+' path':'Empty square';
       if(cell.getAttribute('aria-label')!==lbl) cell.setAttribute('aria-label',lbl);
+    }
+    if(rePopCell){
+      if(popRaf) cancelAnimationFrame(popRaf);
+      const target=rePopCell;
+      popRaf=requestAnimationFrame(()=>{ popRaf=0; if(target.isConnected) target.classList.add('a-pop'); });
     }
     freshRC=null;
     patchHudAndBar();
@@ -197,8 +245,8 @@ IMPL.path=function(el){
     const empty=cellsTotal()-filled();
     if(empty>0){ sfx('bad'); patchGrid(empty+' empty square'+(empty>1?'s':'')+' left','bad',keepHints); return; }
     busy=true; patchGrid('Board filled!','ok',keepHints);
-    gLater(()=>stageClear('Board filled!','+50 pts',()=>{ total+=50; li++;
-      if(li<levels.length) start(); else showResult(Math.min(100,total)); }),400);
+    gLater(()=>stageClear('Board filled!',gPts(50),()=>{ total+=50; li++;
+      if(li<levels.length) start(); else showResult(Math.min(100,total)); },480),220);
   }
   function canEnter(r,c){
     if(r<0||r>=N||c<0||c>=N||blkSet.has(r+','+c)) return false;
@@ -277,7 +325,7 @@ IMPL.path=function(el){
     }
   }
   function endTrace(moved){
-    lastTraceAt=Date.now();
+    if(typeof swallowClick==='function') swallowClick();
     if(busy){ traceSnap=null; traceDoneCol=null; traceClearSingle=null; return; }
     if(!moved&&traceDoneCol){
       paths[traceDoneCol]=[]; active=null;
@@ -301,15 +349,15 @@ IMPL.path=function(el){
     patchGrid();
   }
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||b.disabled||busy) return;
+    const b=e.target.closest('button'); if(!b||b.disabled||busy||gPaused) return;
     if(b.dataset.r==='undo'){ undo(); return; }
     if(b.dataset.r==='reset'){
       if(filled()>0){ hist.push(clonePaths()); Object.keys(paths).forEach(k=>paths[k]=[]); active=null; sfx('tap'); patchGrid(); }
       return;
     }
     if(!b.dataset.rc) return;
-    /* keyboard activation fallback (pointer taps are handled cleanly by gTrace) */
-    if(Date.now()-lastTraceAt<350) return;
+    /* keyboard activation fallback only (pointer taps/drags are handled cleanly by gTrace) */
+    if(e.detail!==0) return;
     const [r,c]=b.dataset.rc.split(',').map(Number);
     startTrace(r,c);
     endTrace(false);
@@ -319,6 +367,13 @@ IMPL.path=function(el){
     const [r,c]=cell.dataset.rc.split(',').map(Number);
     if(first) startTrace(r,c); else moveTrace(r,c);
   },moved=>endTrace(moved));
+  function onKey(e){
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key==='Backspace'||e.key==='z'||e.key==='Z'){
+      if(hist.length){ e.preventDefault(); undo(); }
+    }
+  }
+  gOn(document,'keydown',onKey);
   /* hint: lay down the answer's route for one color, clearing anything in its way */
   const samePath=(a,b)=>a.length===b.length&&(a.every((x,i)=>same(x,b[i]))||a.every((x,i)=>same(x,b[b.length-1-i])));
   gHint(()=>{

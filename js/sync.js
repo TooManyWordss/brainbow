@@ -79,18 +79,20 @@ const REST_CLOUD={
     let body=o.body;
     if(body!==undefined&&typeof body!=='string'){ headers['Content-Type']='application/json'; body=JSON.stringify(body); }
     /* never hang: a stalled server or dropped Wi-Fi fails in 12s instead of leaving a spinner forever */
-    const ctl=typeof AbortController==='function'?new AbortController():null;
+    const ctl=(typeof AbortController==='function'&&!o.keepalive)?new AbortController():null;
     const killT=ctl?setTimeout(()=>ctl.abort(),o.timeoutMs||12000):0;
     let res;
-    try{ res=await fetch(base+path,{method:o.method||'GET',headers,body,signal:ctl?ctl.signal:undefined}); }
+    try{ res=await fetch(base+path,{method:o.method||'GET',headers,body,keepalive:!!o.keepalive,signal:ctl?ctl.signal:undefined}); }
     catch(e){ throw (e&&e.name==='AbortError')?{code:'timeout',message:'The server took too long to respond'}:{code:'unavailable',message:'Can’t reach the Brainbow server'}; }
     finally{ clearTimeout(killT); }
     let data=null;
     const ct=(res.headers&&res.headers.get('content-type'))||'';
     if(res.status!==204&&ct.indexOf('application/json')>=0){ try{ data=await res.json(); }catch(e){} }
     if(!res.ok){
-      const code=res.status===401?'unauthenticated':res.status===403?'permission-denied':res.status===400?'invalid-argument':'http-'+res.status;
-      throw {code,status:res.status,error:(data&&data.error)||null,message:(data&&(data.message||data.error))||res.statusText||'Request failed'};
+      const code=res.status===401?'unauthenticated':res.status===403?'permission-denied':res.status===400?'invalid-argument':res.status===429?'rate-limited':'http-'+res.status;
+      const ra=res.headers&&res.headers.get('retry-after');
+      const raSec=ra&&/^\d+$/.test(ra.trim())?Number(ra.trim()):0;
+      throw {code,status:res.status,retryAfterMs:raSec>0?raSec*1000:0,error:(data&&data.error)||null,message:(data&&(data.message||data.error))||res.statusText||'Request failed'};
     }
     return data||{};
   },
@@ -124,19 +126,20 @@ const REST_CLOUD={
   getArchive(month){
     return this.req('/v1/me/archive?month='+encodeURIComponent(String(month||'')));
   },
-  flush(events){
+  flush(events,opts){
     const flat=(events||[]).map(ev=>Object.assign({},ev.payload||{},{
       id:ev.idempotencyKey,
       idempotencyKey:ev.idempotencyKey,
       type:ev.type,
       occurredAt:ev.occurredAt
     }));
-    return this.req('/v1/sync/events',{method:'POST',body:{events:flat}});
+    return this.req('/v1/sync/events',{method:'POST',body:{events:flat},keepalive:!!(opts&&opts.keepalive)});
   },
   watchTop(n,onRows,onErr,scopeOpt){
-    let stopped=false, timer=null;
+    let stopped=false, timer=null, inFlight=false, errCount=0, lastAt=0, backoffMs=0;
     const limit=Math.max(1,Math.min(100,Number(n)||100));
     const scope=['global','country','weekly'].includes(scopeOpt||lbScope)?(scopeOpt||lbScope):'global';
+    const isVisibleBoard=()=>!stopped&&!document.hidden&&navigator.onLine!==false&&(typeof cur==='undefined'||cur==='live')&&(typeof gStage==='undefined'||gStage==='off');
     const lbUrl=()=>{
       if(scope==='country') return '/v1/leaderboard?scope=country&country='+encodeURIComponent((typeof S!=='undefined'&&S&&S.flag)||'🌐')+'&limit='+limit;
       if(scope==='weekly') return '/v1/leaderboard?scope=weekly&limit='+limit;
@@ -152,11 +155,23 @@ const REST_CLOUD={
       premium:!!(r.is_plus!=null?r.is_plus:(r.isPlus!=null?r.isPlus:r.premium)),
       rank:r.rank!=null?Number(r.rank):undefined
     });
-    const fetchOnce=async()=>{
-      if(stopped||document.hidden||navigator.onLine===false) return;
+    const stopTimer=()=>{ if(timer){ clearTimeout(timer); timer=null; } };
+    const scheduleNext=delayMs=>{
+      stopTimer();
+      if(!isVisibleBoard()) return;
+      const base=delayMs!=null?delayMs:Math.max(30000,backoffMs);
+      const jitter=Math.round(base*(0.92+Math.random()*0.16));
+      timer=setTimeout(fetchOnce,jitter);
+    };
+    const fetchOnce=async(force)=>{
+      if(inFlight||!isVisibleBoard()) return;
+      if(!force&&lastAt&&Date.now()-lastAt<15000){ scheduleNext(30000-(Date.now()-lastAt)); return; }
+      stopTimer();
+      inFlight=true;
       try{
         const res=await inTime(this.req(lbUrl()));
         if(stopped) return;
+        errCount=0; backoffMs=0; lastAt=Date.now();
         const list=Array.isArray(res)?res:(res.rows||res.entries||res.leaderboard||[]);
         if(res&&res.me&&typeof res.me==='object'){
           lbMe=Object.assign(normRow(res.me),{rank:Number(res.me.rank||0)});
@@ -164,16 +179,26 @@ const REST_CLOUD={
           lbMe=null;
         }
         onRows(list.map(normRow),true);
+        scheduleNext(30000);
       }catch(e){
-        if(!stopped) onErr(String((e&&e.code)||'error'));
+        if(!stopped){
+          errCount++;
+          const ra=e&&e.retryAfterMs?e.retryAfterMs:0;
+          backoffMs=Math.max(ra,Math.min(180000,30000*Math.pow(2,Math.min(3,errCount-1))));
+          onErr(String((e&&e.code)||'error'));
+          if(!e||(e.status!==401&&e.status!==403)) scheduleNext(backoffMs);
+        }
+      }finally{
+        inFlight=false;
       }
     };
-    const startTimer=()=>{ if(stopped||timer) return; timer=setInterval(fetchOnce,30000); };
-    const stopTimer=()=>{ if(timer){ clearInterval(timer); timer=null; } };
-    const onVis=()=>{ if(stopped) return; if(document.hidden) stopTimer(); else { fetchOnce(); startTimer(); } };
+    const onVis=()=>{ if(stopped) return; if(!isVisibleBoard()) stopTimer(); else fetchOnce(false); };
     document.addEventListener('visibilitychange',onVis);
-    if(!document.hidden){ fetchOnce(); startTimer(); }
-    return ()=>{ stopped=true; stopTimer(); document.removeEventListener('visibilitychange',onVis); };
+    if(isVisibleBoard()) fetchOnce(true);
+    const stop=()=>{ stopped=true; stopTimer(); document.removeEventListener('visibilitychange',onVis); };
+    stop.poke=force=>{ if(isVisibleBoard()) fetchOnce(!!force); else stopTimer(); };
+    stop.pause=stopTimer;
+    return stop;
   },
   async remove(){
     try{ if(this.getToken()) await inTime(this.req('/v1/me',{method:'DELETE'}),8000); }catch(e){}
@@ -435,9 +460,23 @@ function saveDoc(){ return {v:1,name:S.name,flag:S.flag,avatar:S.avatar,premium:
 /* enqueue an offline-first idempotent event (consumed by REST_CLOUD.flush; kept locally in S.syncQueue, max 500) */
 function queueSyncEvent(type,payload){
   if(!S.syncQueue||!Array.isArray(S.syncQueue)) S.syncQueue=[];
-  const idempotencyKey=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
-  S.syncQueue.push({idempotencyKey,type,payload:payload||{},occurredAt:Date.now()});
-  if(S.syncQueue.length>500) S.syncQueue=S.syncQueue.slice(-500);
+  const p=payload||{};
+  const now=Date.now();
+  const idempotencyKey=now.toString(36)+'-'+Math.random().toString(36).slice(2,10);
+  /* coalesce rapid redundant events (avatar/profile edits, repeated time_logged on same date) to prevent sync storms */
+  const last=S.syncQueue.length?S.syncQueue[S.syncQueue.length-1]:null;
+  if(type==='profile_updated'&&last&&last.type==='profile_updated'){
+    last.idempotencyKey=idempotencyKey;
+    last.payload=Object.assign({},last.payload,p);
+    last.occurredAt=now;
+  } else if(type==='time_logged'&&last&&last.type==='time_logged'&&last.payload&&last.payload.playDate===p.playDate){
+    last.idempotencyKey=idempotencyKey;
+    last.payload={playDate:p.playDate,seconds:Math.min(7200,(Number(last.payload.seconds)||0)+(Number(p.seconds)||0))};
+    last.occurredAt=now;
+  } else {
+    S.syncQueue.push({idempotencyKey,type,payload:p,occurredAt:now});
+    if(S.syncQueue.length>500) S.syncQueue=S.syncQueue.slice(-500);
+  }
   storeLocal();
   syncUp();
   return idempotencyKey;
@@ -680,13 +719,13 @@ async function pull(){
 }
 
 /* flush pending REST syncQueue batches (up to 50 events per request) and reconcile server state */
-async function flushRestQueue(){
+async function flushRestQueue(opts){
   if(!Array.isArray(S.syncQueue)||!S.syncQueue.length) return true;
   const reqUid=UID;
   while(S.syncQueue.length>0){
     if(UID!==reqUid||wiping) return false;
     const batch=S.syncQueue.slice(0,50);
-    const res=await inTime(CLOUD.rest.flush(batch));
+    const res=await inTime(CLOUD.rest.flush(batch,opts));
     if(UID!==reqUid||wiping) return false;
     const extractKeys=arr=>Array.isArray(arr)?arr.map(x=>typeof x==='string'?x:(x&&(x.id||x.idempotencyKey)||(x&&typeof x.index==='number'&&batch[x.index]?batch[x.index].idempotencyKey:null))).filter(Boolean):[];
     const keys=extractKeys(res&&res.processedKeys).concat(extractKeys(res&&res.acceptedKeys),extractKeys(res&&res.processed));
@@ -704,31 +743,37 @@ async function flushRestQueue(){
 }
 
 /* write what changed; called after a short pause in changes, or at once when the page is being left */
-async function flush(){
+async function flush(opts){
   clearTimeout(syncT); clearTimeout(retryT);
   if(wiping||!DBNS||!UID) return;
   if(busy){ again=true; return; }
   busy=true; again=false;
-  let failed=false;
+  let failed=false, stopRetry=false, retryAfterMs=0;
   if(CLOUD.mode==='rest'){
     if(navigator.onLine===false){
       failed=true;
     } else {
-      try{
-        /* flush queued offline events before bootstrap pull so local plays are reconciled server-side first */
-        if(Array.isArray(S.syncQueue)&&S.syncQueue.length>0){
-          const ok=await flushRestQueue();
-          if(!ok) failed=true;
+      const hadQueue=Array.isArray(S.syncQueue)&&S.syncQueue.length>0;
+      if(!hadQueue&&pulled){
+        dirty=false;
+      } else {
+        try{
+          /* flush queued offline events before bootstrap pull so local plays are reconciled server-side first */
+          if(hadQueue){
+            const ok=await flushRestQueue(opts);
+            if(!ok) failed=true;
+          }
+          if(!failed&&!pulled){
+            if(!(await pull())) failed=true;
+          } else if(!failed&&hadQueue){
+            dirty=false; S.syncedAt=Date.now(); storeLocal();
+            renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
+          }
+        }catch(e){
+          if(e&&(e.status===401||e.status===403)){ syncBlocked=true; stopRetry=true; if(cur==='live') renderView(); }
+          if(e&&e.retryAfterMs) retryAfterMs=e.retryAfterMs;
+          failed=true;
         }
-        if(!failed&&!pulled){
-          if(!(await pull())) failed=true;
-        } else if(!failed){
-          dirty=false; S.syncedAt=Date.now(); storeLocal();
-          renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
-        }
-      }catch(e){
-        if(e&&e.status===401){ syncBlocked=true; if(cur==='live') renderView(); }
-        failed=true;
       }
     }
   } else {
@@ -740,24 +785,29 @@ async function flush(){
       /* the leaderboard row appears with the first solve, not for every visitor */
       if(!syncBlocked&&(onBoard||S.solved>0)){ const d=playerDoc(), j=JSON.stringify(d);
         if(j!==lastP){ try{ await inTime(CLOUD.setPlayer(UID,d)); lastP=j; onBoard=true; }
-          catch(e){ if(refused(e)){ syncBlocked=true; if(cur==='live') renderView(); } else failed=true; } } }
+          catch(e){ if(refused(e)){ syncBlocked=true; stopRetry=true; if(cur==='live') renderView(); } else failed=true; } } }
       if(failed) dirty=true; else { S.syncedAt=Date.now(); storeLocal(); }
     }
   }
   busy=false; syncErr=failed;
-  if(failed){ retryMs=Math.min(120000,(retryMs||4000)*2); retryT=setTimeout(flush,retryMs); }
-  else { retryMs=0; if(again) flush(); }
+  if(failed&&!stopRetry){
+    const nextBase=Math.min(120000,(retryMs||4000)*2);
+    retryMs=nextBase;
+    const waitMs=Math.max(retryAfterMs,Math.round(nextBase*(0.75+Math.random()*0.5)));
+    retryT=setTimeout(flush,waitMs);
+  }
+  else { retryMs=0; if(again&&!stopRetry) flush(); }
 }
 /* every save() lands here: mark dirty and write once changes settle (at once if the page is going away) */
 function syncUp(){ dirty=true; if(!DBNS||!UID||wiping) return; clearTimeout(syncT);
-  if(document.hidden) flush(); else syncT=setTimeout(flush,1200); }
+  if(document.hidden) flush({keepalive:true}); else syncT=setTimeout(flush,1200); }
 window.addEventListener('online',()=>{
   if(apiBase()&&!DBNS&&!wiping){ initSync(); return; }
-  flush(); if(cur==='live') renderView();
+  flush(); if(cur==='live'){ if(lbUnsub&&lbUnsub.poke) lbUnsub.poke(false); renderView(); }
 });
 window.addEventListener('offline',()=>{ if(cur==='live') renderView(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush(); } else if(!pulled||dirty||(S.syncQueue&&S.syncQueue.length)) flush(); });
-window.addEventListener('pagehide',()=>{ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush({keepalive:true}); } else if(!pulled||dirty||(S.syncQueue&&S.syncQueue.length)) flush(); });
+window.addEventListener('pagehide',()=>{ if(dirty||(S.syncQueue&&S.syncQueue.length)) flush({keepalive:true}); });
 
 /* for the Profile settings card */
 function syncState(){
@@ -779,7 +829,9 @@ async function deleteMyData(){
   location.reload();
 }
 
-function startLB(){ if(lbUnsub||!DBNS) return;
+function startLB(){
+  if(lbUnsub||!DBNS) return;
+  if(CLOUD.mode==='rest'&&cur!=='live') return; /* don't poll leaderboard until user actually opens Ranks */
   clearTimeout(lbSlowT);
   lbSlowT=setTimeout(()=>{ if(!lbLoaded){ lbErr='slow'; if(cur==='live')renderView(); } },10000);
   try{
@@ -788,6 +840,15 @@ function startLB(){ if(lbUnsub||!DBNS) return;
       if(cur==='live')renderView();
     }, code=>{ lbErr=code; lbLive=false; clearTimeout(lbSlowT); if(cur==='live')renderView(); }, lbScope);
   }catch(e){ lbErr='error'; clearTimeout(lbSlowT); }
+}
+function onEnterLeaderboard(){
+  if(!DBNS) return;
+  if(!lbUnsub) startLB();
+  else if(lbUnsub.poke) lbUnsub.poke(!lbLoaded);
+}
+function onLeaveLeaderboard(){
+  clearTimeout(lbSlowT);
+  if(lbUnsub&&lbUnsub.pause) lbUnsub.pause();
 }
 function setLeaderboardScope(nextScope){
   if(!['global','country','weekly'].includes(nextScope)) return;

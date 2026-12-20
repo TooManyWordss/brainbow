@@ -66,11 +66,6 @@ const WORDMARKS = {
     wmT(110,72,17,'NUMBER',{k:1,w:86})+
     wmT(110,104,32,'LOCKS',{k:1,w:132}),
 
-  /* ECHO BEAT: ECHO sends out two sound waves; BEAT is the four pads, the last one still to repeat */
-  echo:
-    wmT(18,54,44,'ECHO',{a:'start',w:122})+
-    '<path d="M156 23q11 13 0 26M174 13q20 23 0 46"'+WM_LINE+' stroke-width="6"/>'+
-    wmTile(38,91,40,'B',26)+wmTile(86,91,40,'E',26)+wmTile(134,91,40,'A',26)+wmTile(182,91,40,'T',26,{out:1}),
 
   /* TAP TRAIL: numbered stops joined in order, over a TAP tag and TRAIL */
   trail:
@@ -91,19 +86,7 @@ const WORDMARKS = {
     '<path d="M36 54V75Q36 91 52 91H86"'+WM_LINE+' stroke-width="7"/>'+
     wmTag(86,70,116,42,'PAIRS',27,92),
 
-  /* SURE THING: a SURE tag stamped with a tick, over THING */
-  sure:
-    wmTag(18,12,128,44,'SURE',30,92)+
-    '<circle cx="178" cy="34" r="22" fill="#fff"/>'+
-    '<path d="M167 34l7 7 13-14" fill="none" stroke="var(--c)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'+
-    wmT(110,108,44,'THING',{w:184}),
 
-  /* BEAT KEEPER: notes falling down four lanes onto the hit line, beside BEAT; the KEEPER tag below */
-  beat:
-    '<g fill="#fff"><rect x="18" y="30" width="16" height="20" rx="5"/><rect x="39" y="12" width="16" height="20" rx="5"/><rect x="60" y="34" width="16" height="16" rx="5"/><rect x="81" y="20" width="16" height="20" rx="5"/></g>'+
-    '<path d="M18 57H97"'+WM_LINE+' stroke-width="5"/>'+
-    wmT(108,56,44,'BEAT',{a:'start',w:94})+
-    wmTag(18,70,184,42,'KEEPER',27,136),
 
   /* TURN IT: TURN over an IT tile caught mid-turn between two turning arrows */
   rotate:

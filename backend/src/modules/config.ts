@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
@@ -10,16 +11,47 @@ import {
 import { requireAdminKey } from './admin.js';
 
 const PACK_KEY_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
+const CONFIG_CACHE_TTL_MS = 60_000;
 
 const publishPackSchema = z.object({
   payload: z.record(z.unknown()).or(z.array(z.unknown())),
 });
 
-export function createConfigRoutes(): Hono {
-  const app = new Hono();
+interface CachedConfig {
+  body: Record<string, unknown>;
+  etag: string;
+  expiresAt: number;
+}
 
-  // Public remote app config (edge/browser cacheable for 5 min)
-  app.get('/v1/config', async (c) => {
+function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  if (ifNoneMatch.trim() === '*') return true;
+  return ifNoneMatch
+    .split(',')
+    .map((part) => part.trim().replace(/^W\//i, ''))
+    .includes(etag);
+}
+
+let configCache: CachedConfig | null = null;
+let configInFlight: Promise<CachedConfig> | null = null;
+let configGeneration = 0;
+
+export function invalidateConfigCache(): void {
+  configGeneration += 1;
+  configCache = null;
+}
+
+async function loadConfigSnapshot(): Promise<CachedConfig> {
+  const now = Date.now();
+  if (configCache && configCache.expiresAt > now) {
+    return configCache;
+  }
+  if (configInFlight) {
+    return configInFlight;
+  }
+
+  const gen = configGeneration;
+  const loader = (async (): Promise<CachedConfig> => {
     const packsRes = await pool.query<{
       pack_key: string;
       version: number;
@@ -34,8 +66,7 @@ export function createConfigRoutes(): Hono {
       };
     }
 
-    c.header('Cache-Control', 'public, max-age=300');
-    return c.json({
+    const body: Record<string, unknown> = {
       minAppVersion: process.env.MIN_APP_VERSION?.trim() || '1.0.0',
       latestAppVersion: process.env.LATEST_APP_VERSION?.trim() || '1.2.0',
       features: {
@@ -68,7 +99,43 @@ export function createConfigRoutes(): Hono {
         accountDeletionUrl: '/legal/account-deletion',
       },
       contentPacks,
-    });
+    };
+
+    const hash = createHash('sha1').update(JSON.stringify(body)).digest('base64url').slice(0, 16);
+    const snapshot: CachedConfig = {
+      body,
+      etag: `"cfg-${hash}"`,
+      expiresAt: Date.now() + CONFIG_CACHE_TTL_MS,
+    };
+
+    if (gen === configGeneration) {
+      configCache = snapshot;
+    }
+    return snapshot;
+  })().finally(() => {
+    if (configInFlight === loader) {
+      configInFlight = null;
+    }
+  });
+
+  configInFlight = loader;
+  return loader;
+}
+
+export function createConfigRoutes(): Hono {
+  const app = new Hono();
+
+  // Public remote app config (60s in-memory cache with singleflight + ETag/304)
+  app.get('/v1/config', async (c) => {
+    const cached = await loadConfigSnapshot();
+
+    c.header('ETag', cached.etag);
+    c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    if (etagMatches(c.req.header('If-None-Match'), cached.etag)) {
+      return c.body(null, 304);
+    }
+
+    return c.json(cached.body);
   });
 
   // Public remote content pack loader with ETag caching (for OTA puzzle expansion)
@@ -96,7 +163,9 @@ export function createConfigRoutes(): Hono {
     }
 
     const etag = `"${row.pack_key}-v${row.version}"`;
-    if (c.req.header('If-None-Match') === etag) {
+    if (etagMatches(c.req.header('If-None-Match'), etag)) {
+      c.header('ETag', etag);
+      c.header('Cache-Control', 'public, max-age=300');
       return c.body(null, 304);
     }
 
@@ -146,6 +215,8 @@ export function createConfigRoutes(): Hono {
        RETURNING pack_key, version, updated_at`,
       [packKey, JSON.stringify(parsed.data.payload)],
     );
+
+    invalidateConfigCache();
 
     const row = res.rows[0]!;
     return c.json({

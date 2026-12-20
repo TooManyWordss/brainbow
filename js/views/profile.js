@@ -259,6 +259,7 @@ function vProfile(){
       '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
     accountSectionHTML()+
     '<div class="secthead">Gold and Plus</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
+    adminSectionHTML()+
     settingsHTML();
 }
 function wireProfile(){

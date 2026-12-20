@@ -71,12 +71,14 @@ IMPL.chain=function(el){
     return ['FIRE','ALARM','CLOCK','WORK','SHOP','FRONT','DOOR','BELL','BOY'].slice(0,CFG.g+1);
   }
   const words=build();
-  let cur=1, letters=[], shown=1, wrong=0, hints=0, total=0, over=false;
+  let cur=1, letters=[], shown=1, wrong=0, hints=0, total=0, over=false, busy=false, shakeT=null;
   const per=100/CFG.g, BLANK='\u200b'; /* every box holds this invisible mark, so Delete on an empty box still reaches us on Android */
   const isFine=()=>!!(window.matchMedia&&matchMedia('(pointer:fine)').matches);
+  const usedBefore=w=>words.slice(0,cur).includes(w);
 
-  /* any word that links the previous word to this one (and on to the next) counts, so fair alternatives are accepted */
+  /* any unused word that links the previous word to this one (and on to the next) counts, so fair alternatives are accepted */
   function accepts(w){
+    if(usedBefore(w)) return false;
     const want=words[cur]; if(w===want) return true;
     if(!chainLinked(words[cur-1],w)) return false;
     return cur+1>=words.length||chainLinked(w,words[cur+1]);
@@ -106,28 +108,52 @@ IMPL.chain=function(el){
     el.innerHTML='<div class="gwrap chwrap">'+gMsg('')+'<div class="chlist">'+words.map((w,i)=>
       '<div class="chrow '+(i?'later':'given')+'" data-w="'+i+'">'+(i?'<span class="chdot"></span>':tiles(w))+'</div>').join('')+'</div></div>';
     shown=Math.min(CFG.show,words[1].length-1); openRow(); ask();
-    if(isFine()) focusBox(boxes()[0]);
+    /* defer past startPlay()'s .blur() so desktop players can start typing right away */
+    gLater(()=>{ if(!over&&!busy&&!gPaused&&isFine()) focusBox(boxes()[0]); },20);
   }
   function check(){
     const w=letters.join(''), prev=words[cur-1], row=el.querySelector('.chrow.now'), held=row.contains(document.activeElement);
-    if(!accepts(w)){
-      wrong++; sfx('bad'); say(esc(prev)+' + '+esc(w)+' isn’t a pair we know','bad');
-      row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
-      boxes().forEach(b=>put(b,'')); if(held) focusBox(boxes()[0]);
+    const repeat=usedBefore(w);
+    if(repeat||!accepts(w)){
+      busy=true; wrong++; sfx('bad');
+      say(repeat?'Already used — try a different word':esc(prev)+' + '+esc(w)+' isn’t a pair we know','bad');
+      row.classList.remove('shake','bad'); void row.offsetWidth; row.classList.add('shake','bad');
+      gCancel(shakeT);
+      shakeT=gLater(()=>{
+        shakeT=null; busy=false;
+        row.classList.remove('bad','shake');
+        boxes().forEach(b=>put(b,''));
+        if(held||isFine()) focusBox(boxes()[0]);
+      },450);
       return;
     }
     total+=Math.max(per*.3,per-wrong*per*.2-hints*per*.25);
     words[cur]=w; cur++; wrong=0; hints=0; sfx('good');
     /* open the next row before this one loses its boxes: the focus moves straight across and the keyboard never drops */
-    if(cur<words.length){ shown=Math.min(CFG.show,words[cur].length-1); openRow(); if(held) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
+    if(cur<words.length){ shown=Math.min(CFG.show,words[cur].length-1); openRow(); if(held||isFine()) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
     else { over=true; if(held) document.activeElement.blur(); }
     row.className='chrow done a-pop'; row.removeAttribute('aria-label'); row.innerHTML=tiles(w);
     say(esc(prev)+' + '+esc(w)+' ✓','ok');
-    if(over) gLater(()=>stageClear('All aboard!','+'+Math.round(total)+' pts',()=>showResult(Math.round(total))),650);
+    if(over) gLater(()=>stageClear('All aboard!',gPts(total),()=>showResult(Math.round(total))),500);
+  }
+  function applyRun(b,fresh,isPaste){
+    const all=boxes(), at=all.indexOf(b);
+    const prefix=words[cur].slice(0,shown);
+    /* if a pasted/swiped full word includes the locked prefix, strip that duplicate prefix once; otherwise keep all letters */
+    const dupPrefix=fresh.length>all.length&&fresh.startsWith(prefix);
+    const run=dupPrefix?fresh.slice(shown):fresh;
+    const from=(dupPrefix||(isPaste&&fresh.length>=all.length))?0:at;
+    run.split('').forEach((c,k)=>{ if(all[from+k]) put(all[from+k],c); });
+    sfx('tap');
+    if(all.every(x=>letters[+x.dataset.i])){ check(); return; }
+    const next=Math.min(all.length,from+run.length);
+    focusBox(all.slice(next).concat(all).find(x=>!letters[+x.dataset.i]));
   }
   el.oninput=e=>{
-    const b=e.target.closest('.chin'); if(!b||over) return;
-    const all=boxes(), at=all.indexOf(b), had=letters[+b.dataset.i];
+    const b=e.target.closest('.chin'); if(!b) return;
+    const had=letters[+b.dataset.i];
+    if(over||busy||gPaused){ put(b,had); caretEnd(b); return; }
+    const all=boxes(), at=all.indexOf(b);
     const got=b.value.toUpperCase().replace(/[^A-Z]/g,'');
     if(!got){ /* deleted: clear this box, or step back from an empty one */
       const back=!had&&at>0&&b.value!==BLANK;
@@ -136,27 +162,66 @@ IMPL.chain=function(el){
     }
     /* typing over a filled box replaces its letter */
     const fresh=had&&got.length>1?(got.startsWith(had)?got.slice(had.length):got.slice(0,-had.length)):got;
-    /* a swiped or pasted word fills the boxes from here, or from the start if it is the whole word */
-    const whole=fresh.length===words[cur].length&&fresh.startsWith(words[cur].slice(0,shown));
-    const run=whole?fresh.slice(shown):fresh, from=whole?0:at;
-    put(b,had); run.split('').forEach((c,k)=>{ if(all[from+k]) put(all[from+k],c); });
-    sfx('tap');
-    if(all.every(x=>letters[+x.dataset.i])){ check(); return; }
-    const next=Math.min(all.length,from+run.length);
-    focusBox(all.slice(next).concat(all).find(x=>!letters[+x.dataset.i]));
+    put(b,had);
+    applyRun(b,fresh,false);
   };
   el.onfocusin=e=>{ const b=e.target.closest('.chin'); if(b) caretEnd(b); };
   el.onkeydown=e=>{
     const b=e.target.closest('.chin'); if(!b) return;
+    if(gPaused||over||busy){ if(e.key.length===1||e.key==='Backspace'||e.key==='Delete'||e.key==='Enter') e.preventDefault(); return; }
     const all=boxes(), at=all.indexOf(b);
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ e.preventDefault(); focusBox(all[at+(e.key==='ArrowRight'?1:-1)]); }
-    else if(e.key==='Enter'||e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); b.blur(); }
+    if(e.key==='Backspace'){
+      e.preventDefault();
+      const had=letters[+b.dataset.i];
+      if(had){ put(b,''); caretEnd(b); }
+      else if(at>0){ put(all[at-1],''); focusBox(all[at-1]); }
+      else { put(b,''); caretEnd(b); }
+    } else if(e.key==='Delete'){
+      e.preventDefault();
+      put(b,''); caretEnd(b);
+    } else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      focusBox(all[at+(e.key==='ArrowRight'?1:-1)]);
+    } else if(e.key==='Enter'||e.key==='Escape'){
+      e.preventDefault(); e.stopPropagation(); b.blur();
+    }
   };
-  /* a hint gives one more letter of the next word */
+  gOn(el,'paste',e=>{
+    const b=e.target.closest('.chin'); if(!b) return;
+    e.preventDefault();
+    if(over||busy||gPaused) return;
+    const clip=(e.clipboardData||window.clipboardData)?.getData('text')||'';
+    const raw=clip.toUpperCase().replace(/[^A-Z]/g,'');
+    if(raw) applyRun(b,raw,true);
+  });
+  /* desktop convenience: typing a letter when focus drifted to body puts it into the first open box */
+  gOn(document,'keydown',e=>{
+    if(gPaused||over||busy||e.metaKey||e.ctrlKey||e.altKey||!isFine()) return;
+    if(!/^[a-zA-Z]$/.test(e.key)) return;
+    const a=document.activeElement;
+    if(a&&(a.classList?.contains('chin')||a.tagName==='INPUT'||a.tagName==='TEXTAREA')) return;
+    const target=boxes().find(x=>!letters[+x.dataset.i])||boxes()[0];
+    if(!target) return;
+    e.preventDefault();
+    applyRun(target,e.key.toUpperCase(),false);
+  });
+  /* a hint gives one more letter of the next word, preserving already-typed matching letters */
   gHint(()=>{
-    if(over) return null;
+    if(over||busy||gPaused) return null;
     if(shown>=words[cur].length-1) return 'Only the last letter is left. It goes with '+words[cur-1]+'.';
-    return ()=>{ hints++; shown++; openRow(); hintShow(el,'Next letter: '+words[cur][shown-1],'.chrow.now .lead:nth-child('+shown+')'); };
+    return ()=>{
+      if(over||busy) return;
+      const prevLetters=letters.slice();
+      hints++; shown++; openRow();
+      const all=boxes();
+      for(const b of all){
+        const idx=+b.dataset.i;
+        if(prevLetters[idx]&&prevLetters[idx]===words[cur][idx]) put(b,prevLetters[idx]);
+      }
+      hintShow(el,'Next letter: '+words[cur][shown-1],'.chrow.now .lead:nth-child('+shown+')');
+      if(all.every(x=>letters[+x.dataset.i])){ check(); return; }
+      if(isFine()) focusBox(all.find(x=>!letters[+x.dataset.i])||all[0]);
+    };
   });
   draw();
 };

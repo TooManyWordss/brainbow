@@ -763,6 +763,9 @@ export function createAuthRoutes(): Hono {
     const defaultDisplayName = requestedDisplayName || 'Player';
     const defaultCountryFlag = requestedFlag || '🌐';
 
+    // Compute scrypt hash before opening a DB transaction so connections/locks aren't held during hashing
+    const passwordHash = await hashPassword(parsed.data.password);
+
     let result:
       | { conflict: true }
       | {
@@ -784,8 +787,6 @@ export function createAuthRoutes(): Hono {
         if ((existingEmailRes.rowCount ?? 0) > 0) {
           return { conflict: true as const };
         }
-
-        const passwordHash = await hashPassword(parsed.data.password);
 
         if (currentUserId) {
           const currentRes = await client.query<{ id: string; auth_provider: string }>(
