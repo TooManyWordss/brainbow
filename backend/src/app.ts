@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { getPoolStats, pool } from './db/pool.js';
 import { createAdminRoutes } from './modules/admin.js';
@@ -41,6 +42,43 @@ interface RateBucket {
   resetAt: number;
 }
 
+const RATE_LIMIT_PRUNE_THRESHOLD = 5_000;
+const RATE_LIMIT_MAX_BUCKETS = 15_000;
+
+function extractClientIp(c: Context): string {
+  // Prefer single-IP headers injected by trusted edge/reverse proxies
+  const directIp =
+    c.req.header('cf-connecting-ip')?.trim() ||
+    c.req.header('fly-client-ip')?.trim() ||
+    c.req.header('x-vercel-forwarded-for')?.split(',').pop()?.trim();
+  if (directIp) return directIp.slice(0, 64);
+
+  // Never trust spoofable leftmost X-Forwarded-For hop; take the rightmost proxy-appended client IP
+  // (or Nth from right when TRUSTED_PROXY_HOPS > 1). Single-IP headers (including tests) resolve to hops[0].
+  const xff = c.req.header('x-forwarded-for');
+  if (xff) {
+    const hops = xff
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (hops.length > 0) {
+      const parsedHops = Number.parseInt(process.env.TRUSTED_PROXY_HOPS || '1', 10);
+      const trustedHops = Number.isFinite(parsedHops) && parsedHops >= 1 ? parsedHops : 1;
+      const idx = Math.max(0, hops.length - trustedHops);
+      return hops[idx]!.slice(0, 64);
+    }
+  }
+
+  const realIp = c.req.header('x-real-ip')?.trim();
+  if (realIp) return realIp.slice(0, 64);
+
+  const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
+  const socketIp = env?.incoming?.socket?.remoteAddress?.trim();
+  if (socketIp) return socketIp.slice(0, 64);
+
+  return 'local';
+}
+
 function createRateLimiter(opts: {
   scope: string;
   windowMs: number;
@@ -50,17 +88,16 @@ function createRateLimiter(opts: {
 
   return async (c, next) => {
     const now = Date.now();
-    const ip =
-      c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
-      c.req.header('x-real-ip') ||
-      'local';
+    const ip = extractClientIp(c);
     const key = `${ip}:${opts.scope}`;
 
     let bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= now) {
       bucket = { count: 0, resetAt: now + opts.windowMs };
-      buckets.set(key, bucket);
     }
+    // Refresh LRU order (oldest entries stay at the front of the Map)
+    buckets.delete(key);
+    buckets.set(key, bucket);
 
     bucket.count += 1;
     const remaining = Math.max(0, opts.max - bucket.count);
@@ -70,13 +107,23 @@ function createRateLimiter(opts: {
     c.header('X-RateLimit-Remaining', String(remaining));
     c.header('X-RateLimit-Reset', String(resetSec));
 
-    if (buckets.size > 5_000) {
+    if (buckets.size > RATE_LIMIT_PRUNE_THRESHOLD) {
       for (const [k, b] of buckets) {
         if (b.resetAt <= now) buckets.delete(k);
       }
-      // Hard cap safety if flooded with unique IPs
-      if (buckets.size > 15_000) {
-        buckets.clear();
+      // Bounded LRU eviction if flooded with unique IPs (never globally wipe active buckets)
+      if (buckets.size > RATE_LIMIT_MAX_BUCKETS) {
+        const evictCount = Math.max(
+          buckets.size - RATE_LIMIT_MAX_BUCKETS,
+          Math.ceil(RATE_LIMIT_MAX_BUCKETS * 0.1),
+        );
+        let evicted = 0;
+        for (const k of buckets.keys()) {
+          if (evicted >= evictCount) break;
+          if (k === key) continue;
+          buckets.delete(k);
+          evicted += 1;
+        }
       }
     }
 
@@ -169,7 +216,7 @@ export function createApp(): Hono {
     }),
   );
 
-  // Body size protection on API routes
+  // Body size protection on API routes (checks both Content-Length header and actual streamed bytes)
   app.use('/v1/*', async (c, next) => {
     const contentLength = Number(c.req.header('content-length') ?? '0');
     if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
@@ -180,6 +227,17 @@ export function createApp(): Hono {
     }
     await next();
   });
+  app.use(
+    '/v1/*',
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) =>
+        c.json(
+          { error: 'payload_too_large', message: 'Request body exceeds 256 KB limit' },
+          413,
+        ),
+    }),
+  );
 
   // Tiered rate limiters
   app.use('/v1/auth/*', createRateLimiter({ scope: 'auth', windowMs: 60_000, max: 60 }));

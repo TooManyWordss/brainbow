@@ -31,16 +31,30 @@ if (!rawConnectionString) {
 
 const { url: connectionString, isLocal: isLocalDb } = normalizeDatabaseUrl(rawConnectionString);
 
-const maxConnections = Number(process.env.DB_POOL_MAX || 10);
-const statementTimeoutMs = Number(process.env.DB_STATEMENT_TIMEOUT_MS || 10_000);
+const rawMaxConnections = Number(process.env.DB_POOL_MAX || 10);
+const maxConnections =
+  Number.isFinite(rawMaxConnections) && rawMaxConnections > 0
+    ? Math.min(50, Math.max(1, Math.floor(rawMaxConnections)))
+    : 10;
+const rawStatementTimeoutMs = Number(process.env.DB_STATEMENT_TIMEOUT_MS || 10_000);
+const statementTimeoutMs =
+  Number.isFinite(rawStatementTimeoutMs) && rawStatementTimeoutMs > 0
+    ? Math.floor(rawStatementTimeoutMs)
+    : 10_000;
+const rawQueryTimeoutMs = Number(process.env.DB_QUERY_TIMEOUT_MS || 12_000);
+const queryTimeoutMs =
+  Number.isFinite(rawQueryTimeoutMs) && rawQueryTimeoutMs > 0
+    ? Math.floor(rawQueryTimeoutMs)
+    : 12_000;
 
 export const pool = new Pool({
   connectionString,
   ssl: isLocalDb ? false : { rejectUnauthorized: true },
-  max: Number.isFinite(maxConnections) && maxConnections > 0 ? maxConnections : 10,
+  max: maxConnections,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
-  statement_timeout: Number.isFinite(statementTimeoutMs) ? statementTimeoutMs : 10_000,
+  statement_timeout: statementTimeoutMs,
+  query_timeout: queryTimeoutMs,
 });
 
 pool.on('error', (err) => {

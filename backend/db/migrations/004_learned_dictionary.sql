@@ -12,3 +12,6 @@ CREATE TABLE IF NOT EXISTS learned_words (
 
 CREATE INDEX IF NOT EXISTS idx_learned_words_updated_at
   ON learned_words (updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_learned_words_rank
+  ON learned_words (lookup_count DESC, updated_at DESC);

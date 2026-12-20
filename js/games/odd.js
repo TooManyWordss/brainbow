@@ -23,7 +23,7 @@ IMPL.odd=function(el){
       t:[['🌿','Fern','A fern reproduces with spores and never flowers'],['🍄','Mushroom','A mushroom is a fungus, not a flowering plant'],['🌵','Barrel cactus','A cactus body is a stem, not a flower'],['🌲','Pine cone','Pine trees make cones instead of flowers']],e:[['🐬','Dolphin'],['🧀','Cheese'],['🚌','Bus']]},
     {g:'ocean invertebrates',m:[['🐙','Octopus'],['🦑','Squid'],['🪼','Jellyfish'],['🦀','Crab'],['🦞','Lobster'],['🦐','Shrimp'],['🦪','Oyster'],['🪸','Coral']],
       t:[['🦈','Shark','A shark is a fish with an internal skeleton'],['🐋','Whale','A whale is a mammal with a backbone'],['🐢','Sea turtle','A sea turtle is a reptile with a spine'],['🐟','Clownfish','A clownfish is a bony fish']],e:[['🌳','Oak'],['🍎','Apple'],['🦅','Eagle']]},
-    {g:'root vegetables',m:[['🥕','Carrot'],['🍠','Sweet potato'],['🫚','Parsnip'],['🥗','Radish'],['🟣','Beetroot'],['🥔','Turnip'],['🍠','Yam']],
+    {g:'root vegetables',m:[['🥕','Carrot'],['🍠','Sweet potato'],['🫚','Parsnip'],['🥗','Radish'],['🟣','Beetroot'],['🫜','Turnip'],['🍠','Yam']],
       t:[['🥔','White potato','A white potato is a stem tuber, not a root'],['🧅','Onion','An onion is a layered bulb'],['🥦','Broccoli','Broccoli is a cluster of flower buds'],['🥬','Spinach','Spinach is an edible leaf']],e:[['🐝','Bee'],['🌈','Rainbow'],['🐬','Dolphin']]},
     {g:'wild cats',m:[['🦁','Lion'],['🐅','Tiger'],['🐆','Leopard'],['🐆','Cheetah'],['🐈‍⬛','Panther'],['🐅','Jaguar'],['🦁','Cougar']],
       t:[['🐺','Wolf','A wolf belongs to the dog family, not cats'],['🦊','Fox','A fox is a canine, not a cat'],['🐻','Bear','A bear belongs to its own ursid family'],['🦝','Raccoon','A raccoon is not a cat']],e:[['🍌','Banana'],['🌲','Pine'],['🦀','Crab']]},
@@ -63,43 +63,71 @@ IMPL.odd=function(el){
   /* rounds, items shown, use tricky outsiders */
   const CFG=byDiff([{r:5,n:4,t:0},{r:6,n:4,t:.5},{r:6,n:5,t:1},{r:7,n:6,t:1},{r:7,n:7,t:1}]);
   const rounds=shuffle(SETS.filter(s=>s.m.length>=CFG.n-1)).slice(0,CFG.r).map(S=>{
-    const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2], odd=tricky?pick(S.t.filter(x=>x[2])):(()=>{ const e=pick(S.e), nm=e[1].toLowerCase(); return [e[0],e[1],(/^[aeiou]/.test(nm)?'An ':'A ')+nm+' isn’t one of the '+S.g]; })();
+    const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2], odd=tricky?pick(S.t.filter(x=>x[2])):(()=>{ const e=pick(S.e); return [e[0],e[1],e[1]+(S.g==='weather'?' isn’t a type of weather':' is the odd one out — the others are '+S.g)]; })();
     return {g:S.g,odd,items:shuffle(shuffle(S.m).slice(0,CFG.n-1).concat([odd]))}; });
-  let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false;
+  let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
+  let wrapEl=null, msgEl=null, itemBtns=[];
   const per=100/CFG.r;
+  const groupPhrase=g=>g==='weather'?'types of weather':g;
   function draw(){
     pips(ri,rounds.length);
     const Q=rounds[ri], cols=Q.items.length<=4?2:3;
-    el.innerHTML='<div class="gwrap'+(busy?' busy':'')+'">'+
+    el.innerHTML='<div class="gwrap">'+
       '<div class="gcue">Tap the odd one out</div>'+
-      '<div class="oddgrid" style="grid-template-columns:repeat('+cols+',1fr)">'+Q.items.map((it,i)=>{ let c='';
-        if(picked!=null){ if(it===Q.odd) c=' good'+(i===picked?' a-pop':''); else if(i===picked) c=' bad shake'; }
-        return '<button class="tac oddb'+c+'" data-i="'+i+'"'+(busy?' disabled style="pointer-events:none"':'')+'><span class="em">'+it[0]+'</span><span>'+it[1]+'</span></button>'; }).join('')+'</div>'+
-      gMsg(picked!=null?(Q.odd[2]+'.'):(hinted?Q.g:''),picked!=null?(Q.items[picked]===Q.odd?'ok':'bad'):(hinted?'hint':''))+'</div>';
+      '<div class="oddgrid" style="grid-template-columns:repeat('+cols+',1fr)">'+Q.items.map((it,i)=>
+        '<button class="tac oddb" data-i="'+i+'"><span class="em">'+it[0]+'</span><span>'+it[1]+'</span></button>'
+      ).join('')+'</div>'+
+      gMsg('')+'</div>';
+    wrapEl=el.querySelector('.gwrap');
+    msgEl=el.querySelector('.gmsg');
+    itemBtns=Array.from(el.querySelectorAll('.oddb'));
   }
   function advance(){
     if(!busy) return;
+    gCancel(skipT); gCancel(advT); skipT=null; advT=null;
     advTok++; canAdvance=false; ri++; picked=null; busy=false; hinted=false;
     if(ri<rounds.length) draw(); else showResult(Math.round(total));
   }
   function pickItem(idx){
-    const Q=rounds[ri]; if(busy||idx<0||idx>=Q.items.length) return;
+    const Q=rounds[ri]; if(busy||gPaused||idx<0||idx>=Q.items.length) return;
     busy=true; picked=idx; canAdvance=false;
     const ok=Q.items[picked]===Q.odd;
     if(ok){ total+=hinted?per*.6:per; sfx('good'); } else sfx('bad');
-    draw();
+    if(wrapEl) wrapEl.classList.add('busy');
+    for(let i=0;i<itemBtns.length;i++){
+      const b=itemBtns[i], it=Q.items[i];
+      b.classList.remove('hintglow');
+      b.disabled=true;
+      b.style.pointerEvents='none';
+      if(it===Q.odd){
+        b.classList.add('good','ok');
+        if(i===picked) b.classList.add('a-pop');
+      } else if(i===picked){
+        b.classList.add('bad','shake');
+      } else {
+        b.classList.add('dim');
+      }
+    }
+    if(msgEl){
+      msgEl.className='gmsg '+(ok?'ok':'bad');
+      msgEl.innerHTML='<span class="a-fade">'+esc(Q.odd[2])+'.</span>';
+    }
     const myTok=++advTok;
-    gLater(()=>{ if(myTok===advTok) canAdvance=true; },320);
-    gLater(()=>{ if(myTok===advTok) advance(); },ok?1100:1900);
+    skipT=gLater(()=>{ if(myTok===advTok) canAdvance=true; },180);
+    advT=gLater(()=>{ if(myTok===advTok) advance(); },ok?720:1300);
   }
+  el.onpointerdown=e=>{
+    if(e.button>0||gPaused) return;
+    if(busy){ if(canAdvance){ e.preventDefault(); advance(); } return; }
+    const b=e.target.closest('.oddb'); if(b&&!b.disabled){ e.preventDefault(); pickItem(+b.dataset.i); }
+  };
   el.onclick=e=>{
+    if(e.detail!==0||gPaused) return;
     if(busy){ if(canAdvance) advance(); return; }
     const b=e.target.closest('.oddb'); if(b&&!b.disabled) pickItem(+b.dataset.i);
   };
-  const ses=gSession;
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
-    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(gPaused||e.repeat||e.metaKey||e.ctrlKey||e.altKey) return;
     if(busy){
       if(canAdvance&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); advance(); }
       return;
@@ -109,7 +137,18 @@ IMPL.odd=function(el){
       if(idx<rounds[ri].items.length){ e.preventDefault(); pickItem(idx); }
     }
   }
-  document.addEventListener('keydown',onKey);
-  gHint(()=>{ if(busy||hinted) return hinted?'They’re mostly '+rounds[ri].g:null; return ()=>{ hinted=true; draw(); hintShow(el,'Most of these are '+rounds[ri].g); }; });
+  gOn(document,'keydown',onKey);
+  gHint(()=>{
+    if(busy||hinted) return hinted?'They’re mostly '+groupPhrase(rounds[ri].g):null;
+    return ()=>{
+      hinted=true;
+      const Q=rounds[ri];
+      let shown=0;
+      for(let i=0;i<Q.items.length&&shown<2;i++){
+        if(Q.items[i]!==Q.odd&&itemBtns[i]){ itemBtns[i].classList.add('hintglow'); shown++; }
+      }
+      hintShow(el,'Most of these are '+groupPhrase(Q.g));
+    };
+  });
   draw();
 };

@@ -43,6 +43,11 @@ const WORD_DICT = (function(){
   const rejectedCache = Object.create(null);
   /* word -> Promise (deduplicates concurrent lookups) */
   const inFlight = new Map();
+  let syncLearnedPromise = null;
+  let lastSyncLearnedAt = 0;
+  const SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+  let persistLearnedT = null;
+  let persistRejectedT = null;
 
   function loadStorage(){
     try {
@@ -84,7 +89,8 @@ const WORD_DICT = (function(){
     } catch (e) {}
   }
 
-  function persistLearned(){
+  function persistLearnedNow(){
+    clearTimeout(persistLearnedT); persistLearnedT = null;
     try {
       const keys = Object.keys(learnedMeta);
       if (keys.length > MAX_LEARNED) {
@@ -98,19 +104,35 @@ const WORD_DICT = (function(){
       localStorage.setItem(LEARNED_KEY, JSON.stringify(learnedMeta));
     } catch (e) {}
   }
+  function persistLearned(){
+    clearTimeout(persistLearnedT);
+    persistLearnedT = setTimeout(persistLearnedNow, 300);
+  }
 
-  function persistRejected(){
+  function persistRejectedNow(){
+    clearTimeout(persistRejectedT); persistRejectedT = null;
     try {
       const now = Date.now();
-      const keys = Object.keys(rejectedCache).filter(k => now - rejectedCache[k] < REJECT_TTL);
-      if (keys.length > MAX_REJECT) {
-        keys.sort((a, b) => rejectedCache[b] - rejectedCache[a]);
-        keys.length = MAX_REJECT;
+      const allKeys = Object.keys(rejectedCache);
+      const validKeys = [];
+      for (let i = 0; i < allKeys.length; i++) {
+        const k = allKeys[i];
+        if (now - rejectedCache[k] < REJECT_TTL) validKeys.push(k);
+        else delete rejectedCache[k];
+      }
+      if (validKeys.length > MAX_REJECT) {
+        validKeys.sort((a, b) => rejectedCache[b] - rejectedCache[a]);
+        for (let i = MAX_REJECT; i < validKeys.length; i++) delete rejectedCache[validKeys[i]];
+        validKeys.length = MAX_REJECT;
       }
       const out = Object.create(null);
-      for (let i = 0; i < keys.length; i++) out[keys[i]] = rejectedCache[keys[i]];
+      for (let i = 0; i < validKeys.length; i++) out[validKeys[i]] = rejectedCache[validKeys[i]];
       localStorage.setItem(REJECT_KEY, JSON.stringify(out));
     } catch (e) {}
+  }
+  function persistRejected(){
+    clearTimeout(persistRejectedT);
+    persistRejectedT = setTimeout(persistRejectedNow, 300);
   }
 
   function normWord(word){
@@ -238,6 +260,7 @@ const WORD_DICT = (function(){
     const base = apiBase();
     if (!base) return null;
     const r = await fetchJsonWithTimeout(base + '/v1/dictionary/check?word=' + encodeURIComponent(W), LOOKUP_MS);
+    if (r.status === 429) return { rateLimited: true };
     if (!r.ok || !r.data || typeof r.data.valid !== 'boolean') return null;
     return r.data;
   }
@@ -338,6 +361,9 @@ const WORD_DICT = (function(){
         /* 1. Try Brainbow backend dictionary service first (globally shared learning) */
         const remote = await checkBackend(W);
         if (remote) {
+          if (remote.rateLimited) {
+            return { valid: false, learned: false, offline: true, rateLimited: true };
+          }
           if (remote.valid) {
             learn(W, {
               def: remote.definition || '',
@@ -387,40 +413,54 @@ const WORD_DICT = (function(){
     return p;
   }
 
-  /* Pull community-learned words from backend silently on boot / reconnect */
-  async function syncLearned(){
+  /* Pull community-learned words from backend silently on boot / reconnect (deduplicated + 5-min cooldown) */
+  async function syncLearned(force){
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
     if (typeof apiBase !== 'function') return 0;
     const base = apiBase();
     if (!base) return 0;
-    const r = await fetchJsonWithTimeout(base + '/v1/dictionary/learned', 6000);
-    if (!r.ok || !r.data || !Array.isArray(r.data.words)) return 0;
-    let added = 0;
-    for (let i = 0; i < r.data.words.length; i++) {
-      const entry = r.data.words[i];
-      const w = typeof entry === 'string' ? normWord(entry) : normWord(entry && entry.word);
-      if (!VALID_RE.test(w) || SAME4_RE.test(w)) continue;
-      if (!allWords.has(w)) {
-        allWords.add(w);
-        added++;
+    if (syncLearnedPromise) return syncLearnedPromise;
+    if (!force && lastSyncLearnedAt && Date.now() - lastSyncLearnedAt < SYNC_COOLDOWN_MS) return 0;
+    syncLearnedPromise = (async () => {
+      try {
+        const r = await fetchJsonWithTimeout(base + '/v1/dictionary/learned', 6000);
+        if (!r.ok || !r.data || !Array.isArray(r.data.words)) return 0;
+        lastSyncLearnedAt = Date.now();
+        let added = 0;
+        for (let i = 0; i < r.data.words.length; i++) {
+          const entry = r.data.words[i];
+          const w = typeof entry === 'string' ? normWord(entry) : normWord(entry && entry.word);
+          if (!VALID_RE.test(w) || SAME4_RE.test(w)) continue;
+          if (!allWords.has(w)) {
+            allWords.add(w);
+            added++;
+          }
+          if (!baseWords.has(w) && !learnedMeta[w]) {
+            learnedMeta[w] = {
+              def: (entry && typeof entry.definition === 'string') ? entry.definition.slice(0, 140) : '',
+              pos: (entry && typeof entry.partOfSpeech === 'string') ? entry.partOfSpeech.slice(0, 24) : '',
+              src: 'community',
+              at:  Date.now()
+            };
+          }
+        }
+        if (added > 0) persistLearned();
+        return added;
+      } finally {
+        syncLearnedPromise = null;
       }
-      if (!baseWords.has(w) && !learnedMeta[w]) {
-        learnedMeta[w] = {
-          def: (entry && typeof entry.definition === 'string') ? entry.definition.slice(0, 140) : '',
-          pos: (entry && typeof entry.partOfSpeech === 'string') ? entry.partOfSpeech.slice(0, 24) : '',
-          src: 'community',
-          at:  Date.now()
-        };
-      }
-    }
-    if (added > 0) persistLearned();
-    return added;
+    })();
+    return syncLearnedPromise;
   }
 
   loadStorage();
 
   if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('online', () => { syncLearned().catch(() => {}); });
+    window.addEventListener('online', () => { syncLearned(false).catch(() => {}); });
+    window.addEventListener('pagehide', () => {
+      if (persistLearnedT) persistLearnedNow();
+      if (persistRejectedT) persistRejectedNow();
+    });
   }
 
   return {

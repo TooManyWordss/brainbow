@@ -72,7 +72,7 @@ function settingsHTML(){
     '</div>';
 }
 /* the backup line changes on its own (a save lands, the network drops): keep it current while Profile is open */
-setInterval(()=>{ const el=$('#syncline'); if(!el) return; const h=syncLine(); if(el.innerHTML!==h) el.innerHTML=h; },2000);
+setInterval(()=>{ if(document.hidden||(typeof cur!=='undefined'&&cur!=='profile')) return; const el=$('#syncline'); if(!el) return; const h=syncLine(); if(el.innerHTML!==h) el.innerHTML=h; },2000);
 
 const RESET_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg>';
 function openResetAsk(){
@@ -92,11 +92,13 @@ async function resetAll(btn){
 }
 
 onAct({
-  theme:d=>{ if(!['system','light','dark'].includes(d.k)) return; S.prefs.theme=d.k; save(); applyTheme();
+  theme:d=>{ if(!['system','light','dark'].includes(d.k)) return; S.prefs.theme=d.k; storeLocal(); applyTheme();
     $$('#setcard [data-act="theme"]').forEach(b=>{ const on=b.dataset.k===d.k; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }); },
   pref:(d,el)=>{ const k=d.k;
+    if(k==='adminAll'){ if(!isAdmin()) return; S.prefs.adminAll=!S.prefs.adminAll; storeLocal(); el.setAttribute('aria-checked',S.prefs.adminAll); sfx('tap');
+      toast(S.prefs.adminAll?'Today shows all '+GAMES.length+' games':'Today shows the daily '+BOARD_MAX); return; }
     if(k!=='sound'&&k!=='haptics') return;
-    S.prefs[k]=!S.prefs[k]; save(); el.setAttribute('aria-checked',S.prefs[k]);
+    S.prefs[k]=!S.prefs[k]; storeLocal(); el.setAttribute('aria-checked',S.prefs[k]);
     /* a little sample of what was just switched on */
     if(!S.prefs[k]) return;
     if(k==='haptics') haptic('tap'); else if(typeof sfx==='function') sfx('tap'); },

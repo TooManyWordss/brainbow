@@ -72,8 +72,26 @@ IMPL.link=function(el){
   const rounds=shuffle(POOL).slice(0,NR).map(P=>({
     cards:shuffle(P.c.map(x=>[x[0],x[1],1]).concat(shuffle(P.d).slice(0,ND).map(x=>[x[0],x[1],0]))),
     opts:shuffle([P.a].concat(shuffle(P.w).slice(0,NO-1))), ans:P.a }));
-  const LOCKP=Math.round(55/NR), ANSP=Math.round(45/NR);
+  const LOCKP=Math.round(55/NR), ANSP=Math.round(45/NR), MAXP=NR*(LOCKP+ANSP);
   let ri=0,sel=[],stage=1,total=0,roundPts=0,busy=false,locked=false,picked=null,enter=true;
+  let advFn=null,advCanSkip=false,advT1=null,advT2=null;
+  function clearAdvance(){
+    gCancel(advT1); gCancel(advT2);
+    advT1=null; advT2=null; advFn=null; advCanSkip=false;
+  }
+  function triggerAdvance(){
+    if(!advFn) return;
+    const fn=advFn;
+    clearAdvance();
+    fn();
+  }
+  function waitAdvance(fn,ms){
+    clearAdvance();
+    advFn=fn; advCanSkip=false;
+    const wrap=el.querySelector('.gwrap'); if(wrap) wrap.classList.add('busy');
+    advT1=gLater(()=>{ advCanSkip=true; },180);
+    advT2=gLater(triggerAdvance,ms||600);
+  }
   function card(c){ return (EMO?'<span class="em">'+c[0]+'</span>':'')+'<span class="lw">'+c[1]+'</span>'; }
   function setMsg(msg,kind){
     const m=el.querySelector('.gmsg'); if(!m) return;
@@ -83,7 +101,7 @@ IMPL.link=function(el){
   function draw(msg,kind){
     pips(ri,rounds.length);
     const R=rounds[ri];
-    let h='<div class="gwrap">';
+    let h='<div class="gwrap'+(busy?' busy':'')+'">';
     if(stage===1){
       h+='<div class="ghud"><span class="gcue">Pick the 3 linked clues</span><span class="gpill'+(sel.length===3?' gold':'')+'" data-cnt>'+sel.length+' / 3 selected</span></div>';
       if(locked){
@@ -133,7 +151,7 @@ IMPL.link=function(el){
     const R=rounds[ri]; const right=R.cards.every((c,i)=>(c[2]===1)===sel.includes(i));
     roundPts+=right?LOCKP:0; locked=true; busy=true;
     sfx(right?'good':'bad'); draw(right?'Spot on — that’s the trio':'The decoy fooled you',right?'ok':'bad');
-    gLater(()=>{ stage=2; locked=false; busy=false; draw(); },1000);
+    waitAdvance(()=>{ stage=2; locked=false; busy=false; draw(); },600);
   }
   function answer(o){
     if(busy||stage!==2||picked) return;
@@ -145,20 +163,33 @@ IMPL.link=function(el){
       else if(b.dataset.o===picked) b.classList.add('bad','shake');
     });
     setMsg(right?'Linked! It was '+R.ans:'It was '+R.ans,right?'ok':'bad');
-    gLater(nextRound,1100);
+    waitAdvance(nextRound,600);
   }
-  function nextRound(){ total+=roundPts; roundPts=0; ri++; sel=[]; stage=1; locked=false; picked=null; busy=false; enter=true;
-    if(ri<rounds.length) draw(); else showResult(Math.min(100,total+100-NR*(LOCKP+ANSP))); }
+  function nextRound(){
+    clearAdvance();
+    total+=roundPts; roundPts=0; ri++; sel=[]; stage=1; locked=false; picked=null; busy=false; enter=true;
+    if(ri<rounds.length) draw();
+    else showResult(MAXP>0?Math.min(100,Math.round(total*100/MAXP)):0);
+  }
+  el.onpointerdown=e=>{
+    if(gPaused||!busy||!advCanSkip||e.button!==0||!e.isPrimary) return;
+    e.preventDefault();
+    triggerAdvance();
+  };
   el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||busy||b.disabled) return;
+    if(gPaused) return;
+    if(busy){ if(advCanSkip) triggerAdvance(); return; }
+    const b=e.target.closest('button'); if(!b||b.disabled) return;
     if(b.dataset.i!=null && stage===1){ toggle(+b.dataset.i); return; }
     if(b.dataset.r==='lockcards'){ lockCards(); return; }
     if(b.dataset.o) answer(b.dataset.o);
   };
-  const ses=gSession;
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
-    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(busy){
+      if(advCanSkip&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); triggerAdvance(); }
+      return;
+    }
     if(e.key>='1'&&e.key<='6'){
       const idx=+e.key-1, R=rounds[ri];
       if(stage===1&&idx<R.cards.length){ e.preventDefault(); toggle(idx); }
@@ -167,11 +198,16 @@ IMPL.link=function(el){
       e.preventDefault(); lockCards();
     }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
   gHint(()=>{
     if(busy) return null; const R=rounds[ri];
-    if(stage===1){ const ds=R.cards.map((c,i)=>c[2]?-1:i).filter(i=>i>=0);
-      return ()=>{ sel=sel.filter(i=>!ds.includes(i)); draw(); hintShow(el,ds.map(i=>R.cards[i][1]).join(' and ')+(ds.length>1?' are decoys':' is the decoy')+' — the other three share the link',ds.map(i=>'[data-i="'+i+'"]').join(',')); }; }
+    if(stage===1){
+      if(sel.length===3&&R.cards.every((c,i)=>(c[2]===1)===sel.includes(i))){
+        return 'All 3 selected are already the linked trio — tap Confirm 3!';
+      }
+      const ds=R.cards.map((c,i)=>c[2]?-1:i).filter(i=>i>=0);
+      return ()=>{ sel=sel.filter(i=>!ds.includes(i)); draw(); hintShow(el,ds.map(i=>R.cards[i][1]).join(' and ')+(ds.length>1?' are decoys':' is the decoy')+' — the other three share the link',ds.map(i=>'[data-i="'+i+'"]').join(',')); };
+    }
     if(!picked) return ()=>{ hintShow(el,'The link is '+R.ans,'[data-o="'+R.ans+'"]'); };
     return null;
   });

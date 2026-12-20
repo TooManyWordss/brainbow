@@ -184,7 +184,7 @@ function vDaily(){
   freshToday();
   const today=todayStr();
   const done=dayDone(playDate);
-  const board=dayBoard(playDate);
+  const board=adminAll()?allGamesBoard():dayBoard(playDate);
   const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
@@ -208,6 +208,7 @@ function vDaily(){
         DAY_ICONS.cal+'<span class="dtlbl">'+esc(dateLabel)+'</span><span class="dtchv">'+DAY_ICONS.chev+'</span>'+
       '</button>'+
       '<div class="daymeta">'+
+        (adminAll()?'<button class="btn sm" data-act="nav" data-v="profile" aria-label="Admin view: all '+board.length+' games. Change in Profile">Admin · all '+board.length+'</button>':'')+
         (isToday()?'':'<button class="btn sm backtoday" data-act="godate" data-d="'+today+'">Today</button>')+
         /* today's stars and solved count live on Profile now: the Today screen keeps only the games */
       '</div>'+

@@ -162,11 +162,16 @@ IMPL.beat=function(el){
       note(buf,'lead',n[3],t,d,.2,{hold:1,a:.008}); note(buf,'sine',n[3]*2,t,d*.6,.06); });
     const e=Math.round(beatS*.75*SR); for(let i=e;i<LEN;i++) buf[i]+=buf[i-e]*.2; /* soft echo */
   }
-  /* worked out one bar at a time with a breather in between, so the screen never freezes */
-  (function compose(){
+  /* worked out one bar at a time with a breather in between, so the screen never freezes.
+     Skipped entirely when muted so muted players start in 0ms; started lazily if unmuted mid-track. */
+  let composing=false, composeT=0;
+  function startCompose(){
+    if(song||composing||!soundOn()||ses!==gSession) return;
+    composing=true;
     const band=new Float32Array(LEN), tune=new Float32Array(LEN); let bar=-1;
     (function next(){
-      if(ses!==gSession) return;
+      composeT=0;
+      if(ses!==gSession||!soundOn()){ composing=false; return; }
       if(bar<0){ /* count-in: four stick clicks, then a drum pick-up into the first bar */
         for(let b=-4;b<0;b++){ note(band,'pluck',b===-4?1250:930,at(b),.07,.3); hat(band,at(b),.12); }
         [-1,-.5,-.25].forEach((b,i)=>snare(band,at(b),.11+i*.05));
@@ -174,17 +179,19 @@ IMPL.beat=function(el){
       else { /* land on the home chord and let it ring */
         const end=at(track.beats), home=track.chords[0]; kick(band,end,.5); noise(band,end,1.3,.15,.6,1);
         home.concat(track.bass[0],home[0]*2).forEach(f=>note(band,'pad',f,end,1.5,.07));
-        leadPart(tune); song=[band,tune]; return;
+        leadPart(tune); song=[band,tune]; composing=false; return;
       }
-      bar++; setTimeout(next,0);
+      bar++; composeT=setTimeout(next,0);
     })();
-  })();
+  }
+  if(soundOn()) startCompose();
 
   function stopSong(){ if(!playing) return; const p=playing; playing=null; p.src.forEach(s=>{ try{ s.stop(); }catch(e){} s.disconnect(); }); p.g.forEach(g=>g.disconnect()); }
   /* called every frame with the track position (ms, negative during the count-in): starts the song, and puts it back in step
      after a pause, a stutter or the sound being switched on. Speaker delay (Bluetooth) is allowed for. */
   function syncSong(now){
-    if(!soundOn()||!song){ stopSong(); return; }
+    if(!soundOn()){ stopSong(); return; }
+    if(!song){ startCompose(); stopSong(); return; }
     const c=audioCtx(); if(!c||c.state!=='running'){ stopSong(); return; }
     if(song[0] instanceof Float32Array) song=song.map(d=>{ const b=c.createBuffer(1,LEN,SR); b.getChannelData(0).set(d); return b; });
     const pos=now/1000+COUNT_IN*beatS+Math.min(0.35,c.outputLatency||0);
@@ -200,11 +207,23 @@ IMPL.beat=function(el){
   function playHit(freq,perfect){ chime(freq*2,0.09,'sine',perfect?0.07:0.045); if(perfect) chime(freq*4,0.06,'sine',0.02); }
   function playMiss(){ chime(135,0.06,'triangle',0.055,95); }
 
-  let phase='idle', raf=0, tStart=0, beatMs=TRACK_MS/track.beats, notes=[], beatLines=[], lastCount=0, lastBeatLed=-1, lastSecIdx=-1;
+  let phase='idle', raf=0, pauseT=0, tStart=0, beatMs=TRACK_MS/track.beats, notes=[], beatLines=[];
+  let lastCount=0, lastBeatLed=-1, lastSecIdx=-1, lastTimeStr='14.0s', lastSecName='Theme', lastComboStr='', lastGuideLane=-1, lastGuideNote=null;
+  let stageH=320;
   let roundPts=0, roundHits=0, combo=0, maxCombo=0, guideOn=false, judgeT=0;
   let stageEl=null, tilesEl=null, linesEl=null, timeEl=null, secEl=null, comboEl=null, judgeEl=null, beatDots=null, secTabs=null, secsBarEl=null;
   let tabEls=[null,null,null,null], laneEls=[null,null,null,null];
   const tabTok=[0,0,0,0], laneTok=[0,0,0,0];
+
+  function updateStageH(){
+    if(stageEl&&stageEl.clientHeight) stageH=stageEl.clientHeight;
+  }
+
+  function setCombo(str){
+    if(str===lastComboStr) return;
+    lastComboStr=str;
+    if(comboEl) comboEl.textContent=str;
+  }
 
   function sectionAt(tr,beat){
     let cur=tr.sections[0];
@@ -258,6 +277,7 @@ IMPL.beat=function(el){
     secTabs=el.querySelectorAll('#bksecs .bksectab');
     tabEls=[0,1,2,3].map(l=>el.querySelector('.bktab[data-l="'+l+'"]'));
     laneEls=[0,1,2,3].map(l=>el.querySelector('.bklane[data-l="'+l+'"]'));
+    updateStageH();
   }
 
   function showJudge(text,cls){
@@ -272,23 +292,39 @@ IMPL.beat=function(el){
     const tab=tabEls[lane], col=laneEls[lane];
     if(tab){
       const t=++tabTok[lane];
-      tab.classList.remove('press','hit','miss'); void tab.offsetWidth; tab.classList.add('press',cls);
+      tab.classList.remove('hit','miss');
+      tab.classList.add('press',cls);
       gLater(()=>{ if(tabTok[lane]===t&&tab) tab.classList.remove('press','hit','miss'); },150);
     }
     if(col&&cls==='hit'){
       const lt=++laneTok[lane];
-      col.classList.remove('flash'); void col.offsetWidth; col.classList.add('flash');
+      if(col.classList.contains('flash')){
+        col.classList.remove('flash');
+        requestAnimationFrame(()=>{ if(ses===gSession&&laneTok[lane]===lt&&col) col.classList.add('flash'); });
+      } else {
+        col.classList.add('flash');
+      }
       gLater(()=>{ if(laneTok[lane]===lt&&col) col.classList.remove('flash'); },220);
     }
   }
 
   function startTrack(){
+    if(phase!=='idle') return;
+    if(typeof unlockAudio==='function') unlockAudio();
+    if(soundOn()&&!song) startCompose();
     phase='play'; guideOn=false;
     beatMs=TRACK_MS/track.beats;
-    roundPts=0; roundHits=0; combo=0; maxCombo=0; lastCount=0; lastBeatLed=-1; lastSecIdx=-1;
-    buildStage();
+    roundPts=0; roundHits=0; combo=0; maxCombo=0;
+    lastCount=0; lastBeatLed=-1; lastSecIdx=-1; lastTimeStr='14.0s'; lastSecName='Theme'; lastComboStr=''; lastGuideLane=-1; lastGuideNote=null;
 
-    /* build note objects and DOM tiles */
+    /* remove Start overlay in place instead of rebuilding the whole stage */
+    const ovl=$('#bkovl'); if(ovl) ovl.remove();
+    updateStageH();
+    if(tilesEl) tilesEl.textContent='';
+    if(linesEl) linesEl.textContent='';
+
+    /* build note objects and DOM tiles in one batch */
+    const tileFrag=document.createDocumentFragment();
     notes=track.notes.map((n,idx)=>{
       const beat=n[0], lane=n[1], lbl=n[2], freq=n[3];
       const sec=sectionAt(track,beat);
@@ -298,23 +334,27 @@ IMPL.beat=function(el){
       elN.dataset.l=lane;
       elN.style.cssText='--lc:'+LANE_COLORS[lane]+';left:'+(lane*25)+'%;display:none';
       elN.innerHTML='<span class="bktile-in"><span class="bktile-lbl">'+esc(lbl)+'</span>'+(isBrk?'<i class="bktile-dot" aria-hidden="true"></i>':'')+'</span>';
-      tilesEl.appendChild(elN);
-      return {idx,beat,t:beat*beatMs,lane,lbl,freq,isBrk,state:'wait',node:elN};
+      tileFrag.appendChild(elN);
+      return {idx,beat,t:beat*beatMs,lane,lbl,freq,isBrk,state:'wait',shown:false,node:elN};
     });
+    if(tilesEl) tilesEl.appendChild(tileFrag);
 
     /* build horizontal beat grid lines (one per beat across the 14s track) */
+    const lineFrag=document.createDocumentFragment();
     beatLines=[];
     for(let b=0;b<=track.beats;b++){
       const ln=document.createElement('div');
       ln.className='bkline'+(b%4===0?' bar':'');
       ln.style.display='none';
-      linesEl.appendChild(ln);
-      beatLines.push({t:b*beatMs,node:ln});
+      lineFrag.appendChild(ln);
+      beatLines.push({t:b*beatMs,shown:false,node:ln});
     }
+    if(linesEl) linesEl.appendChild(lineFrag);
 
     /* 4-beat count-in before t=0 so the first tiles scroll in smoothly */
     tStart=gNow()+4*beatMs;
     cancelAnimationFrame(raf);
+    clearTimeout(pauseT); pauseT=0;
     raf=requestAnimationFrame(loop);
   }
 
@@ -343,13 +383,13 @@ IMPL.beat=function(el){
       playHit(best.freq,isPerf); leadTo(LEAD_VOL);
       flashTab(lane,'hit');
       showJudge(isPerf?'Perfect!':'Good',isPerf?'perf':'good');
-      if(comboEl) comboEl.textContent=combo>=2?combo+'×':'';
+      setCombo(combo>=2?combo+'×':'');
       if(typeof haptic==='function') haptic('tap');
     } else if(now>-beatMs*0.4){
       /* empty-lane tap penalty (light so accidental double-taps aren't fatal, stops mashing) */
       roundPts=Math.max(0,roundPts-0.25);
       combo=0;
-      if(comboEl) comboEl.textContent='';
+      setCombo('');
       playMiss();
       flashTab(lane,'miss');
     }
@@ -357,26 +397,38 @@ IMPL.beat=function(el){
 
   function finishTrack(){
     phase='done';
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); raf=0;
+    clearTimeout(pauseT); pauseT=0;
     for(let l=0;l<4;l++) if(tabEls[l]) tabEls[l].classList.remove('guide');
     const nTotal=notes.length;
     const sc=Math.max(0,Math.min(100,Math.round((roundPts/Math.max(1,nTotal))*100)));
-    if(timeEl) timeEl.textContent='0.0s';
+    if(timeEl&&lastTimeStr!=='0.0s'){ lastTimeStr='0.0s'; timeEl.textContent='0.0s'; }
     if(secTabs) secTabs.forEach(t=>{ t.classList.add('done'); t.classList.remove('now'); });
     showJudge(sc+'%',sc>=70?'perf':'miss');
     sfx(sc>=60?'good':'bad');
     gLater(()=>{
       showResult(sc,roundHits+' of '+nTotal+' beats · '+track.name+(maxCombo>=2?' · best streak '+maxCombo:''));
-    },1250);
+    },750);
+  }
+
+  function checkResume(){
+    pauseT=0;
+    if(ses!==gSession||phase!=='play') return;
+    if(gPaused){ pauseT=setTimeout(checkResume,120); return; }
+    raf=requestAnimationFrame(loop);
   }
 
   function loop(){
+    raf=0;
     if(ses!==gSession){ stopSong(); return; }
     if(phase!=='play') return;
-    if(gPaused){ stopSong(); raf=requestAnimationFrame(loop); return; }
+    if(gPaused){
+      stopSong();
+      if(!pauseT) pauseT=setTimeout(checkResume,120);
+      return;
+    }
 
     const now=gNow()-tStart;
-    const stageH=stageEl?stageEl.clientHeight:320;
     const hitY=stageH*0.84;
     const lead=CFG.lead;
     const mult=guideOn?1.35:1;
@@ -389,7 +441,8 @@ IMPL.beat=function(el){
     /* update HUD: 14.0s countdown, 14-second tab strip, section badge, beat LEDs */
     if(now>=0){
       const clamped=Math.min(TRACK_MS,now);
-      if(timeEl) timeEl.textContent=(Math.max(0,TRACK_MS-clamped)/1000).toFixed(1)+'s';
+      const tStr=(Math.max(0,TRACK_MS-clamped)/1000).toFixed(1)+'s';
+      if(tStr!==lastTimeStr){ lastTimeStr=tStr; if(timeEl) timeEl.textContent=tStr; }
       const secIdx=Math.min(SEC_COUNT-1,Math.floor(clamped/1000));
       if(secIdx!==lastSecIdx && secTabs){
         secTabs.forEach((tab,i)=>{
@@ -401,20 +454,25 @@ IMPL.beat=function(el){
       }
       const beatNow=now/beatMs;
       const sec=sectionAt(track,beatNow);
-      if(secEl && secEl.textContent!==sec.name){
-        secEl.textContent=sec.name;
-        secEl.classList.toggle('isbrk',sec.name==='Breakdown');
-        secEl.classList.toggle('isdrop',sec.name==='Drop');
+      if(sec.name!==lastSecName){
+        lastSecName=sec.name;
+        if(secEl){
+          secEl.textContent=sec.name;
+          secEl.classList.toggle('isbrk',sec.name==='Breakdown');
+          secEl.classList.toggle('isdrop',sec.name==='Drop');
+        }
       }
       const led=Math.floor(beatNow)%4;
       if(led!==lastBeatLed && beatDots){
-        beatDots.forEach((d,i)=>d.classList.toggle('on',i===led));
+        if(lastBeatLed>=0&&beatDots[lastBeatLed]) beatDots[lastBeatLed].classList.remove('on');
+        if(beatDots[led]) beatDots[led].classList.add('on');
         lastBeatLed=led;
       }
     } else {
       const cBeat=(((Math.floor((now+4*beatMs)/beatMs))%4)+4)%4;
       if(cBeat!==lastBeatLed && beatDots){
-        beatDots.forEach((d,i)=>d.classList.toggle('on',i===cBeat));
+        if(lastBeatLed>=0&&beatDots[lastBeatLed]) beatDots[lastBeatLed].classList.remove('on');
+        if(beatDots[cBeat]) beatDots[cBeat].classList.add('on');
         lastBeatLed=cBeat;
       }
     }
@@ -422,9 +480,12 @@ IMPL.beat=function(el){
     /* position horizontal beat lines */
     for(let i=0;i<beatLines.length;i++){
       const bl=beatLines[i], dt=bl.t-now;
-      if(dt>lead || dt<-300){ bl.node.style.display='none'; continue; }
+      if(dt>lead || dt<-300){
+        if(bl.shown){ bl.shown=false; bl.node.style.display='none'; }
+        continue;
+      }
       const y=hitY*(1-dt/lead);
-      bl.node.style.display='block';
+      if(!bl.shown){ bl.shown=true; bl.node.style.display='block'; }
       bl.node.style.transform='translate3d(0,'+y.toFixed(1)+'px,0)';
     }
 
@@ -436,22 +497,30 @@ IMPL.beat=function(el){
         n.state='miss';
         n.node.classList.add('miss');
         combo=0;
-        if(comboEl) comboEl.textContent='';
+        setCombo('');
         leadTo(0.14);
         showJudge('Miss','miss');
       }
       if(guideOn && n.state==='wait' && !nextGuide && dt>-goodW && dt<beatMs*1.5) nextGuide=n;
       if(dt>lead+80 || dt<-360){
-        n.node.style.display='none';
+        if(n.shown){ n.shown=false; n.node.style.display='none'; }
         continue;
       }
       const y=hitY*(1-dt/lead);
-      n.node.style.display='block';
+      if(!n.shown){ n.shown=true; n.node.style.display='block'; }
       n.node.style.transform='translate3d(0,'+y.toFixed(1)+'px,0)';
-      n.node.classList.toggle('guide',n===nextGuide);
+    }
+    if(nextGuide!==lastGuideNote){
+      if(lastGuideNote) lastGuideNote.node.classList.remove('guide');
+      if(nextGuide) nextGuide.node.classList.add('guide');
+      lastGuideNote=nextGuide;
     }
     const gLane=guideOn&&nextGuide?nextGuide.lane:-1;
-    for(let l=0;l<4;l++) if(tabEls[l]) tabEls[l].classList.toggle('guide',l===gLane);
+    if(gLane!==lastGuideLane){
+      if(lastGuideLane>=0&&tabEls[lastGuideLane]) tabEls[lastGuideLane].classList.remove('guide');
+      if(gLane>=0&&tabEls[gLane]) tabEls[gLane].classList.add('guide');
+      lastGuideLane=gLane;
+    }
 
     if(now>=TRACK_MS+260){
       finishTrack();
@@ -468,13 +537,39 @@ IMPL.beat=function(el){
     if(tab && phase==='play'){ e.preventDefault(); hitLane(+tab.dataset.l); }
   };
 
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused) return;
+    const go=e.target.closest('[data-r="go"], #bkovl');
+    if(go){ if(phase==='idle') startTrack(); return; }
+    const tab=e.target.closest('[data-l]');
+    if(tab && phase==='play') hitLane(+tab.dataset.l);
+  };
+
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
     if(gPaused||e.repeat) return;
     if(phase==='idle'&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); startTrack(); return; }
     if(phase==='play' && KEY_MAP[e.key]!=null){ e.preventDefault(); hitLane(KEY_MAP[e.key]); }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
+  gOn(window,'resize',updateStageH);
+  gOn(document,'click',()=>{
+    if(pauseT){
+      setTimeout(()=>{
+        if(ses===gSession&&phase==='play'&&!gPaused&&pauseT){
+          clearTimeout(pauseT); pauseT=0;
+          if(!raf) raf=requestAnimationFrame(loop);
+        }
+      },0);
+    }
+  });
+  gClean(()=>{
+    cancelAnimationFrame(raf); raf=0;
+    clearTimeout(pauseT); pauseT=0;
+    clearTimeout(composeT); composeT=0;
+    composing=false;
+    stopSong();
+    song=null;
+  });
 
   gHint(()=>{
     if(phase!=='play') return 'Start the melody first';

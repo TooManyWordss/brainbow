@@ -8,21 +8,84 @@ IMPL.rotate=function(el){
   const rot=cs=>cs.map(([x,y])=>[y,-x]);
   const flip=cs=>cs.map(([x,y])=>[-x,y]);
   const rots=cs=>{ const out=[cs]; for(let i=0;i<3;i++) out.push(rot(out[out.length-1])); return out.map(norm); };
-  function poly(k){
-    for(;;){ const cs=[[0,0]], has=new Set(['0,0']);
-      while(cs.length<k){ const [x,y]=pick(cs), d=pick([[1,0],[-1,0],[0,1],[0,-1]]), n=[x+d[0],y+d[1]]; if(has.has(n+'')) continue; has.add(n+''); cs.push(n); }
-      /* must look different from its own mirror image, or the question has no answer */
-      const R=rots(cs).map(key), M=rots(flip(cs)).map(key); if(M.some(m=>R.includes(m))) continue;
-      /* and must change under a half-turn (no S/Z shapes): otherwise the "turned" answer can look identical to the original */
-      if(R[2]===R[0]) continue;
-      return cs; }
+  const rotKey=cs=>rots(cs).map(key).sort()[0];
+  const freeKey=cs=>rots(cs).concat(rots(flip(cs))).map(key).sort()[0];
+  /* deterministic verified chiral non-half-turn-symmetric fallbacks per cell count */
+  const FALLBACKS={
+    4:[
+      [[0,0],[0,1],[0,2],[1,2]]
+    ],
+    5:[
+      [[1,0],[2,0],[0,1],[1,1],[1,2]],
+      [[0,0],[0,1],[0,2],[0,3],[1,3]],
+      [[1,0],[1,1],[0,1],[0,2],[0,3]],
+      [[0,0],[1,0],[0,1],[1,1],[0,2]],
+      [[0,0],[0,1],[1,1],[0,2],[0,3]]
+    ],
+    6:[
+      [[0,0],[0,1],[0,2],[0,3],[0,4],[1,4]],
+      [[0,0],[1,0],[0,1],[1,1],[0,2],[0,3]],
+      [[0,0],[0,1],[1,1],[0,2],[0,3],[0,4]],
+      [[1,0],[2,0],[0,1],[1,1],[1,2],[1,3]],
+      [[1,0],[1,1],[0,1],[0,2],[0,3],[0,4]],
+      [[0,0],[1,0],[1,1],[1,2],[2,2],[0,2]],
+      [[0,0],[1,0],[0,1],[0,2],[1,2],[1,3]]
+    ],
+    7:[
+      [[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[1,5]],
+      [[0,0],[1,0],[0,1],[1,1],[0,2],[0,3],[0,4]],
+      [[0,0],[0,1],[1,1],[0,2],[0,3],[0,4],[0,5]],
+      [[1,0],[2,0],[0,1],[1,1],[1,2],[1,3],[1,4]],
+      [[1,0],[1,1],[0,1],[0,2],[0,3],[0,4],[0,5]],
+      [[0,0],[1,0],[0,1],[1,1],[1,2],[2,2],[2,3]],
+      [[0,0],[0,1],[1,1],[1,2],[2,2],[2,3],[0,2]]
+    ]
+  };
+  function isValidPoly(cs){
+    const R=rots(cs).map(key), M=rots(flip(cs)).map(key);
+    /* must look different from its own mirror image and change under a half-turn */
+    return !M.some(m=>R.includes(m)) && R[2]!==R[0];
   }
-  const rounds=Array.from({length:CFG.r},()=>{
-    const base=poly(CFG.k), R=rots(base), M=rots(flip(base));
+  function poly(k,usedFree,usedRot){
+    const maxTries=240, maxGrow=k*20;
+    let firstValid=null, firstRotUnique=null;
+    for(let attempt=0;attempt<maxTries;attempt++){
+      const cs=[[0,0]], has=new Set(['0,0']);
+      for(let g=0;g<maxGrow&&cs.length<k;g++){
+        const [x,y]=pick(cs), d=pick([[1,0],[-1,0],[0,1],[0,-1]]), n=[x+d[0],y+d[1]], nk=n[0]+','+n[1];
+        if(has.has(nk)) continue;
+        has.add(nk); cs.push(n);
+      }
+      if(cs.length<k||!isValidPoly(cs)) continue;
+      const fk=freeKey(cs), rk=rotKey(cs);
+      if(!usedFree.has(fk)){ usedFree.add(fk); usedRot.add(rk); return cs; }
+      if(!firstRotUnique&&!usedRot.has(rk)) firstRotUnique=cs;
+      if(!firstValid) firstValid=cs;
+    }
+    const fb=shuffle(FALLBACKS[k]||FALLBACKS[5]);
+    for(const f of fb){
+      const fk=freeKey(f), rk=rotKey(f);
+      if(!usedFree.has(fk)){ usedFree.add(fk); usedRot.add(rk); return f; }
+    }
+    if(firstRotUnique){ usedRot.add(rotKey(firstRotUnique)); return firstRotUnique; }
+    for(const f of fb){
+      const mir=flip(f);
+      if(!usedRot.has(rotKey(f))){ usedRot.add(rotKey(f)); return f; }
+      if(!usedRot.has(rotKey(mir))){ usedRot.add(rotKey(mir)); return mir; }
+    }
+    const fallback=firstValid||fb[0];
+    usedFree.add(freeKey(fallback)); usedRot.add(rotKey(fallback));
+    return fallback;
+  }
+  const usedFree=new Set(), usedRot=new Set();
+  const rounds=Array.from({length:CFG.r},(_,idx)=>{
+    /* Easy mode mixes 4-cell (round 1) and 5-cell shapes so every round has a distinct silhouette */
+    const k=(CFG.k===4&&idx>0)?5:CFG.k;
+    const base=poly(k,usedFree,usedRot), R=rots(base), M=rots(flip(base));
     const ans=R[1+rnd(3)], wrong=shuffle([...new Map(M.map(m=>[key(m),m])).values()]).slice(0,CFG.o-1);
     const opts=shuffle([{cs:ans,ok:true}].concat(wrong.map(cs=>({cs,ok:false}))));
     return {base:R[0],opts}; });
-  let ri=0,total=0,busy=false,picked=null,tok=0,hint=false;
+  let ri=0,total=0,busy=false,picked=null,tok=0,hint=false,canSkip=false,advT=null,skipT=null;
   const per=100/CFG.r;
   function shapeHTML(cs,cls){
     const n=norm(cs), w=Math.max(...n.map(c=>c[0]))+1, h=Math.max(...n.map(c=>c[1]))+1, S=Math.max(w,h);
@@ -44,9 +107,15 @@ IMPL.rotate=function(el){
       gMsg('')+'</div>';
   }
   function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose(-1); },CFG.sec*1000); }
+  function advance(){
+    if(!busy) return;
+    gCancel(advT); gCancel(skipT); advT=null; skipT=null;
+    canSkip=false; ri++; picked=null; busy=false; hint=false;
+    if(ri<rounds.length) begin(); else showResult(Math.round(total));
+  }
   function choose(i){
-    if(busy) return;
-    busy=true; tok++; picked=i;
+    if(busy||gPaused) return;
+    busy=true; tok++; picked=i; canSkip=false;
     const Q=rounds[ri], ok=i>=0&&Q.opts[i].ok;
     const bar=el.querySelector('.moodclock i');
     if(bar) bar.style.animationPlayState='paused';
@@ -60,14 +129,33 @@ IMPL.rotate=function(el){
       if(i===-1){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">Out of time</span>'; }
       else if(!ok){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">That one is flipped</span>'; }
     }
-    if(ok){ total+=hint?per*.5:per; sfx('good'); } else sfx('bad');
-    gLater(()=>{ ri++; picked=null; busy=false; hint=false; if(ri<rounds.length) begin(); else showResult(Math.round(total)); },ok?650:1200);
+    if(ok){ total+=hint?per*.5:per; sfx('good'); }
+    else {
+      sfx('bad');
+      const wrap=el.querySelector('.gwrap');
+      if(wrap) wrap.classList.add('busy');
+      skipT=gLater(()=>{ canSkip=true; },180);
+    }
+    advT=gLater(advance,ok?350:950);
   }
-  el.onclick=e=>{ const b=e.target.closest('.shpopt'); if(b&&!b.disabled) choose(+b.dataset.i); };
-  const ses=gSession;
+  el.onpointerdown=e=>{
+    if(e.button>0||gPaused) return;
+    if(busy){ if(canSkip){ e.preventDefault(); advance(); } return; }
+    const b=e.target.closest('.shpopt');
+    if(b&&!b.disabled){ e.preventDefault(); choose(+b.dataset.i); }
+  };
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused) return;
+    if(busy){ if(canSkip) advance(); return; }
+    const b=e.target.closest('.shpopt');
+    if(b&&!b.disabled) choose(+b.dataset.i);
+  };
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
-    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(gPaused||e.repeat||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(busy){
+      if(canSkip&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); advance(); }
+      return;
+    }
     if(/^[1-5]$/.test(e.key)){
       const idx=+e.key-1;
       if(idx<rounds[ri].opts.length){
@@ -76,7 +164,7 @@ IMPL.rotate=function(el){
       }
     }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
   gHint(()=>{
     if(busy) return null;
     if(hint) return 'Flipped pieces already ruled out';

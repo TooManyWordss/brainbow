@@ -513,13 +513,13 @@
 .plq{display:grid;place-items:center;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 20%,transparent)}
 .plq b{position:relative;z-index:2;pointer-events:none;font:800 clamp(17px,5.4vw,22px)/1 var(--f-display);color:var(--ink)}
 .plr{position:absolute;inset:0}
-.plp{position:absolute;padding:2px}
-.plp::before{content:"";display:block;width:100%;height:100%;border-radius:9px;border:2.5px dashed color-mix(in srgb,var(--ink) 65%,transparent);background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.plp{position:absolute;padding:2px;box-sizing:border-box}
+.plp::before{content:"";display:block;width:100%;height:100%;box-sizing:border-box;border-radius:9px;border:2.5px dashed color-mix(in srgb,var(--ink) 65%,transparent);background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .plp.ok::before{border:2.5px solid color-mix(in srgb,var(--k) 62%,#1E1832);background:var(--k)}
 .plp.new{animation:plnew .18s ease-out}
 @keyframes plnew{from{transform:scale(.94);opacity:.4}}
 .plp.hintglow{outline:none!important}.plp.hintglow::before{box-shadow:0 0 0 4px #FFD43B}
-.pld{position:absolute;z-index:3;border-radius:10px;border:3px solid var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent);pointer-events:none}
+.pld{position:absolute;z-index:3;box-sizing:border-box;border-radius:10px;border:3px solid var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent);pointer-events:none}
 .pld.ok{border-color:#1E9E57;background:rgba(48,196,110,.35)}
 .pld.no{border-color:#E5484D;background:rgba(229,72,77,.25)}
 .pld span{position:absolute;left:50%;top:-13px;transform:translateX(-50%);min-width:26px;padding:2px 7px;border-radius:99px;background:#1E1832;color:#fff;font:800 14px/20px var(--f-display);text-align:center}
@@ -562,3 +562,14 @@
 .llmix svg{width:24px;height:24px}
 @media (max-height:640px){.llg{--g:3px}#gbody>.llwrap{gap:5px}.llwheel{width:min(164px,52vw);margin-bottom:6px}.lll{font-size:22px}.llmix{width:36px;height:36px}.llword{min-height:32px;font-size:19px;line-height:32px}.llq{border-radius:6px}}
 @media (prefers-reduced-motion:reduce){.sft,.slk,.lll{transition:none}.slx svg,.llq.seen,.plp.new{animation:none}}
+
+/* Fast-response & QoL polish across puzzles */
+.digits,.steppers,.stepper,.stepper .pm .tac,.ppgrid,.ppc,.skpyr,.skpad,.skb,.skk,.sppal,.spk,.oddb{touch-action:manipulation}
+.digits .tac.cur{border-color:#FFD43B;box-shadow:0 3px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 2px rgba(255,212,59,.45)}
+.digits .tac.pressed,.stepper .pm .tac.pressed{transform:translateY(2px);box-shadow:0 1px 0 var(--lipn)}
+.chrow.now.bad .chin.filled{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.ppc.ppfixed{cursor:default}
+.skb{font-size:clamp(12px,3.6vw,17px)}
+#cprog{transform-origin:left center;will-change:transform}
+.oddb.dim{opacity:.42}
+.oddb.ok{border-color:var(--good)}

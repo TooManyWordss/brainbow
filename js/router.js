@@ -38,7 +38,9 @@ function renderHeader(){
 function setView(v){ if(!VIEWS.includes(v)) v='daily';
   if(v!==cur&&typeof sfx==='function') sfx('nav');
   if(v!=='profile'&&typeof avLeave==='function') avLeave();
+  if(cur==='live'&&v!=='live'&&typeof onLeaveLeaderboard==='function') onLeaveLeaderboard();
   cur=v;
+  if(v==='live'&&typeof onEnterLeaderboard==='function') onEnterLeaderboard();
   if(('#'+v)!==location.hash){ try{ location.hash=v; }catch(e){} }
   /* scroll first, so the new view's scroll triggers measure from the top */
   renderNav(); window.scrollTo(0,0); renderView(true); }

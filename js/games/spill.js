@@ -5,67 +5,191 @@ IMPL.spill=function(el){
   const PAL=[['#E5484D','●'],['#F5A524','▲'],['#2FA84F','■'],['#2F7CF6','◆'],['#8E4EC6','★'],['#0FB5AE','✚']];
   /* n = board size, k = colours, slack = spare moves over the target */
   const CFG=byDiff([{n:8,k:4,slack:5},{n:10,k:5,slack:4},{n:12,k:5,slack:3},{n:12,k:6,slack:2},{n:14,k:6,slack:1}]);
-  const n=CFG.n, K=CFG.k;
-  const start=Array.from({length:n*n},()=>rnd(K));
-  /* the cells joined to the corner: flood region of the corner colour */
-  function region(g){
-    const c=g[0], seen=new Uint8Array(n*n), q=[0]; seen[0]=1;
-    for(let h=0;h<q.length;h++){ const i=q[h], r=(i/n)|0, cc=i%n;
-      for(const j of [r>0?i-n:-1,r<n-1?i+n:-1,cc>0?i-1:-1,cc<n-1?i+1:-1]) if(j>=0&&!seen[j]&&g[j]===c){ seen[j]=1; q.push(j); } }
-    return q;
+  const n=CFG.n, K=CFG.k, N=n*n;
+  const start=new Uint8Array(N);
+  for(let i=0;i<N;i++) start[i]=rnd(K);
+
+  /* reusable buffers for allocation-free 4-neighbor flood fills */
+  const stackA=new Int32Array(N);
+  const seenA=new Uint8Array(N), seen1=new Uint8Array(N), seen2=new Uint8Array(N);
+  const work1=new Uint8Array(N), work2=new Uint8Array(N), solveBuf=new Uint8Array(N);
+
+  function flood(g,seen,stack){
+    seen.fill(0);
+    const c=g[0];
+    seen[0]=1; stack[0]=0;
+    let top=1, count=0;
+    while(top>0){
+      const i=stack[--top];
+      count++;
+      const r=(i/n)|0, cc=i-r*n;
+      if(r>0){ const j=i-n; if(!seen[j]&&g[j]===c){ seen[j]=1; stack[top++]=j; } }
+      if(r<n-1){ const j=i+n; if(!seen[j]&&g[j]===c){ seen[j]=1; stack[top++]=j; } }
+      if(cc>0){ const j=i-1; if(!seen[j]&&g[j]===c){ seen[j]=1; stack[top++]=j; } }
+      if(cc<n-1){ const j=i+1; if(!seen[j]&&g[j]===c){ seen[j]=1; stack[top++]=j; } }
+    }
+    return count;
   }
-  const fill=(g,col)=>{ const out=g.slice(); for(const i of region(g)) out[i]=col; return out; };
+  function applyMask(src,dst,seen,col){
+    dst.set(src);
+    for(let i=0;i<N;i++) if(seen[i]) dst[i]=col;
+  }
   /* a good-but-not-perfect solver: looks two moves ahead, prefers whatever grows the spill most */
   function bestMove(g){
+    flood(g,seenA,stackA);
     let best=-1, bc=-1;
-    for(let a=0;a<K;a++){ if(a===g[0]) continue;
-      const g1=fill(g,a), s1=region(g1).length; if(s1===n*n) return a;
-      let s2=s1; for(let b=0;b<K;b++){ if(b===a) continue; s2=Math.max(s2,region(fill(g1,b)).length); }
-      const sc=s2*1000+s1; if(sc>best){ best=sc; bc=a; } }
+    const cur=g[0];
+    for(let a=0;a<K;a++){
+      if(a===cur) continue;
+      applyMask(g,work1,seenA,a);
+      const s1=flood(work1,seen1,stackA);
+      if(s1===N) return a;
+      let s2=s1;
+      for(let b=0;b<K;b++){
+        if(b===a) continue;
+        applyMask(work1,work2,seen1,b);
+        const c2=flood(work2,seen2,stackA);
+        if(c2>s2) s2=c2;
+      }
+      const sc=s2*1000+s1;
+      if(sc>best){ best=sc; bc=a; }
+    }
     return bc;
   }
-  function solveLen(g){ let m=0; while(region(g).length<n*n&&m<200){ g=fill(g,bestMove(g)); m++; } return m; }
+  function solveLen(src){
+    solveBuf.set(src);
+    let m=0;
+    while(flood(solveBuf,seenA,stackA)<N&&m<200){
+      const c=bestMove(solveBuf); if(c<0) break;
+      flood(solveBuf,seenA,stackA);
+      for(let i=0;i<N;i++) if(seenA[i]) solveBuf[i]=c;
+      m++;
+    }
+    return m;
+  }
+
   const par=solveLen(start), limit=par+CFG.slack;
-  let grid=start.slice(), moves=0, hints=0, busy=false, lastWave=null;
-  function draw(msg,kind){
+  const grid=new Uint8Array(start);
+  const inRegion=new Uint8Array(N);
+  const regList=new Int32Array(N);
+  let regSize=0, moves=0, hints=0, busy=false, hintedMove=-1;
+  let cells=[], palBtns=[], gridEl=null, movesEl=null, pctEl=null, msgEl=null;
+
+  function initRegion(){
+    inRegion.fill(0);
+    const c=grid[0];
+    inRegion[0]=1; stackA[0]=0;
+    let top=1; regSize=0;
+    while(top>0){
+      const i=stackA[--top];
+      regList[regSize++]=i;
+      const r=(i/n)|0, cc=i-r*n;
+      if(r>0){ const j=i-n; if(!inRegion[j]&&grid[j]===c){ inRegion[j]=1; stackA[top++]=j; } }
+      if(r<n-1){ const j=i+n; if(!inRegion[j]&&grid[j]===c){ inRegion[j]=1; stackA[top++]=j; } }
+      if(cc>0){ const j=i-1; if(!inRegion[j]&&grid[j]===c){ inRegion[j]=1; stackA[top++]=j; } }
+      if(cc<n-1){ const j=i+1; if(!inRegion[j]&&grid[j]===c){ inRegion[j]=1; stackA[top++]=j; } }
+    }
+  }
+  function setMsg(msg,kind){
+    if(!msgEl) return;
+    msgEl.className='gmsg'+(kind?' '+kind:'');
+    msgEl.innerHTML=msg?'<span class="a-fade">'+msg+'</span>':'';
+  }
+  function build(){
     pips(0,1);
-    const reg=new Set(region(grid));
+    initRegion();
+    const pct=Math.round(regSize*100/N);
+    let cellsHTML='';
+    for(let i=0;i<N;i++){
+      cellsHTML+='<i class="spc'+(inRegion[i]?' in':'')+'" style="background:'+PAL[grid[i]][0]+'"></i>';
+    }
     el.innerHTML='<div class="gwrap">'+
-      '<div class="ppbar"><span>Moves <b class="num">'+moves+'</b> / '+limit+'</span><span>Spill <b class="num">'+Math.round(reg.size*100/(n*n))+'%</b></span></div>'+
-      '<div class="spgrid" style="--n:'+n+'" role="img" aria-label="Board, '+Math.round(reg.size*100/(n*n))+' percent covered">'+grid.map((c,i)=>'<i class="spc'+(reg.has(i)?' in':'')+'" style="background:'+PAL[c][0]+(lastWave&&lastWave.has(i)?';--w:'+lastWave.get(i):'')+'"'+(lastWave&&lastWave.has(i)?' data-w':'')+'></i>').join('')+'</div>'+
-      gMsg(msg,kind)+
-      '<div class="sppal">'+PAL.slice(0,K).map(([c,s],k)=>'<button class="spk" data-c="'+k+'" style="--pc:'+c+'"'+(k===grid[0]||busy?' disabled':'')+' aria-label="Colour '+(k+1)+'"><span>'+s+'</span></button>').join('')+'</div></div>';
+      '<div class="ppbar"><span>Moves <b class="num" id="spm">'+moves+'</b> / '+limit+'</span><span>Spill <b class="num" id="spp">'+pct+'%</b></span></div>'+
+      '<div class="spgrid" style="--n:'+n+'" role="img" aria-label="Board, '+pct+' percent covered">'+cellsHTML+'</div>'+
+      gMsg('Target: '+par+' moves. You have '+limit+'.')+
+      '<div class="sppal" style="touch-action:manipulation">'+PAL.slice(0,K).map(([c,s],k)=>'<button class="spk" data-c="'+k+'" style="--pc:'+c+';touch-action:manipulation"'+(k===grid[0]?' disabled':'')+' aria-label="Colour '+(k+1)+'"><span>'+s+'</span></button>').join('')+'</div></div>';
+    gridEl=el.querySelector('.spgrid');
+    movesEl=el.querySelector('#spm');
+    pctEl=el.querySelector('#spp');
+    msgEl=el.querySelector('.gmsg');
+    cells=[...el.querySelectorAll('.spc')];
+    palBtns=[...el.querySelectorAll('.spk')];
+  }
+  function syncPal(){
+    const cur=grid[0];
+    for(let k=0;k<K;k++){
+      const b=palBtns[k];
+      b.disabled=busy||k===cur;
+      b.classList.remove('hintglow');
+    }
   }
   function play(col){
-    if(busy||col===grid[0]) return;
-    const before=new Set(region(grid));
-    grid=fill(grid,col); moves++; sfx('tap');
-    /* new cells ripple in by distance from the corner */
-    const now=region(grid); lastWave=new Map();
-    for(const i of now) if(!before.has(i)) lastWave.set(i,(((i/n)|0)+(i%n))*18+'ms');
-    const full=now.length===n*n;
-    if(full){
-      busy=true; draw(moves<=par?'Perfect spill!':'Covered in '+moves+' moves','ok'); sfx('good');
-      const score=moves<=par?100:Math.max(40,100-(moves-par)*12)-hints*8;
-      gLater(()=>stageClear('✓ All one colour',moves+' moves · target '+par,()=>showResult(Math.max(30,Math.round(score)))),600);
+    if(busy||gPaused||col===grid[0]) return;
+    const hex=PAL[col][0];
+    /* paint existing region in place and expand frontier once with zero extra flood fills */
+    let top=0;
+    for(let idx=0;idx<regSize;idx++){
+      const i=regList[idx];
+      grid[i]=col;
+      cells[i].style.backgroundColor=hex;
+      stackA[top++]=i;
+    }
+    while(top>0){
+      const i=stackA[--top];
+      const r=(i/n)|0, cc=i-r*n;
+      if(r>0){ const j=i-n; if(!inRegion[j]&&grid[j]===col){ inRegion[j]=1; regList[regSize++]=j; stackA[top++]=j; const cEl=cells[j]; cEl.classList.add('in'); cEl.style.setProperty('--w',((r-1+cc)*18)+'ms'); cEl.setAttribute('data-w',''); } }
+      if(r<n-1){ const j=i+n; if(!inRegion[j]&&grid[j]===col){ inRegion[j]=1; regList[regSize++]=j; stackA[top++]=j; const cEl=cells[j]; cEl.classList.add('in'); cEl.style.setProperty('--w',((r+1+cc)*18)+'ms'); cEl.setAttribute('data-w',''); } }
+      if(cc>0){ const j=i-1; if(!inRegion[j]&&grid[j]===col){ inRegion[j]=1; regList[regSize++]=j; stackA[top++]=j; const cEl=cells[j]; cEl.classList.add('in'); cEl.style.setProperty('--w',((r+cc-1)*18)+'ms'); cEl.setAttribute('data-w',''); } }
+      if(cc<n-1){ const j=i+1; if(!inRegion[j]&&grid[j]===col){ inRegion[j]=1; regList[regSize++]=j; stackA[top++]=j; const cEl=cells[j]; cEl.classList.add('in'); cEl.style.setProperty('--w',((r+cc+1)*18)+'ms'); cEl.setAttribute('data-w',''); } }
+    }
+    moves++; sfx('tap');
+    const pct=Math.round(regSize*100/N);
+    if(movesEl) movesEl.textContent=moves;
+    if(pctEl) pctEl.textContent=pct+'%';
+    if(gridEl) gridEl.setAttribute('aria-label','Board, '+pct+' percent covered');
+
+    if(regSize===N){
+      busy=true; syncPal();
+      setMsg(moves<=par?'Perfect spill!':'Covered in '+moves+' moves','ok');
+      sfx('good');
+      const baseScore=moves<=par?100:Math.max(40,100-(moves-par)*12);
+      const score=Math.max(10,baseScore-hints*8);
+      gLater(()=>stageClear('✓ All one colour',moves+' moves · target '+par,()=>showResult(Math.round(score))),480);
     } else if(moves>=limit){
-      busy=true; draw('Out of moves','bad'); sfx('bad');
-      const pct=now.length/(n*n);
-      gLater(()=>showResult(Math.round(35*pct),'Out of moves at '+Math.round(pct*100)+'%'),900);
-    } else draw();
+      busy=true; syncPal();
+      setMsg('Out of moves','bad'); sfx('bad');
+      const ratio=regSize/N;
+      gLater(()=>showResult(Math.round(35*ratio),'Out of moves at '+Math.round(ratio*100)+'%'),550);
+    } else {
+      syncPal();
+      setMsg('');
+    }
   }
-  el.onclick=e=>{ const b=e.target.closest('[data-c]'); if(b&&!b.disabled) play(+b.dataset.c); };
-  const ses=gSession;
+  el.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary||gPaused||busy) return;
+    const b=e.target.closest('[data-c]'); if(!b||b.disabled) return;
+    e.preventDefault();
+    play(+b.dataset.c);
+  };
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused||busy) return;
+    const b=e.target.closest('[data-c]'); if(b&&!b.disabled) play(+b.dataset.c);
+  };
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
-    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
     if(e.key>='1'&&e.key<=String(K)){ e.preventDefault(); play(+e.key-1); }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
   gHint(()=>{
-    if(busy) return null;
+    if(busy||gPaused) return null;
+    if(hintedMove===moves) return 'Hint already shown for this move';
     const c=bestMove(grid);
-    return ()=>{ hints++; hintShow(el,'Try this colour next.','.spk[data-c="'+c+'"]'); };
+    if(c<0) return null;
+    return ()=>{
+      if(busy) return;
+      hints++; hintedMove=moves;
+      hintShow(el,'Try this colour next.','.spk[data-c="'+c+'"]');
+    };
   });
-  draw('Target: '+par+' moves. You have '+limit+'.');
+  build();
 };

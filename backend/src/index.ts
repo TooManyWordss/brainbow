@@ -32,6 +32,14 @@ async function boot(): Promise<void> {
     },
   );
 
+  // Harden Node HTTP server timeouts against Slowloris & hung sockets
+  // Keep headersTimeout > keepAliveTimeout per Node.js HTTP server recommendations.
+  if ('keepAliveTimeout' in server) {
+    server.keepAliveTimeout = 10_000;
+    server.headersTimeout = 15_000;
+    server.requestTimeout = 30_000;
+  }
+
   let shuttingDown = false;
   async function shutdown(signal: string): Promise<void> {
     if (shuttingDown) return;

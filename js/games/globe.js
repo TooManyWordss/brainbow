@@ -55,16 +55,32 @@ function globeMask(){
 }
 const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)*r;
   const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*6371*Math.asin(Math.min(1,Math.sqrt(h))); };
+const GLOBE_LE=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 
 IMPL.globe=function(el){
   /* tiers to draw from, whether the country is named, and the distance (km) for full points / no points */
   const CFG=byDiff([{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}]);
   const R5=5, rounds=shuffle(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier))).slice(0,R5);
-  const per=100/R5, D=Math.PI/180;
-  let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0;
-  let cv, ctx, img, S=0, R=0, mask=null;
+  const per=100/R5, D=Math.PI/180, RAD2DEG=180/Math.PI;
+  const normLon=l=>((((l+180)%360)+360)%360)-180;
+  const clampLat=l=>l<-80?-80:l>80?80:l;
+  const packRGBA=GLOBE_LE
+    ?(r,g,b,a)=>((a&255)<<24)|((b&255)<<16)|((g&255)<<8)|(r&255)
+    :(r,g,b,a)=>((r&255)<<24)|((g&255)<<16)|((b&255)<<8)|(a&255);
+
+  let ri=0, total=0, guess=null, shown=false, hinted=false, canSkip=false;
+  let view={lon:normLon(rnd(360)-180),lat:rnd(40)-20};
+  let raf=0, spinRaf=0, spinId=0, revealT=null, skipT=null;
+  let cv, ctx, baseCv, baseCtx, img, px32, S=0, R=0, cssSize=320, mask=null;
+  let qEl, msgEl, goBtn;
+  let cacheLon=NaN, cacheLat=NaN, cacheS=0, cacheQ=99;
   const ses=gSession;
 
+  function setMsg(html,kind){
+    if(!msgEl) return;
+    msgEl.className='gmsg'+(kind?' '+kind:'');
+    msgEl.innerHTML=html?'<span class="a-fade">'+html+'</span>':'';
+  }
   function proj(lat,lon){
     const cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D);
     const x=Math.cos(lat*D)*Math.sin(lon*D), y=Math.sin(lat*D), z=Math.cos(lat*D)*Math.cos(lon*D);
@@ -75,42 +91,88 @@ IMPL.globe=function(el){
     const x=(px-S/2)/R, y=-(py-S/2)/R, d=x*x+y*y; if(d>1) return null;
     const z=Math.sqrt(1-d), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
     const y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
-    return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))/D, lon:Math.atan2(x2,z2)/D};
+    return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))*RAD2DEG, lon:Math.atan2(x2,z2)*RAD2DEG};
   }
-  /* coarse = 2×2 blocks, four times quicker: used while the globe is moving */
-  function render(coarse){
-    raf=0; const q=coarse===true?2:1; if(ses!==gSession||!cv||!cv.isConnected) return;
-    const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
-    for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
-      for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
-        if(d>1){ const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); continue; }
-        const z=Math.sqrt(1-d), y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
-        const lat=Math.asin(y1)/D, lon=Math.atan2(x2,z2)/D;
-        const land=mask[Math.min(359,((90-lat)*2)|0)*720+(((lon+180)*2)|0)%720];
-        const sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
-        let r,g,b;
-        if(land){ const al=Math.abs(lat), t=Math.min(1,al/50), ice=Math.max(0,Math.min(1,(al-60)/16));
-          r=(88+t*40)*(1-ice)+228*ice; g=(168-t*10)*(1-ice)+236*ice; b=(84+t*20)*(1-ice)+240*ice; }
-        else { r=28;g=92;b=170; const gl=Math.abs(((lat%30)+30)%30)<.5||Math.abs(((lon%30)+30)%30)<.5; if(gl){ r+=22;g+=26;b+=30; } }
-        px[o]=r*sh; px[o+1]=g*sh; px[o+2]=b*sh; px[o+3]=255; if(q>1) spread(px,o);
+  function rasterBase(q){
+    const half=S*0.5, invR=1/R;
+    const ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
+    const stepOff=q*0.5;
+    for(let j=0;j<S;j+=q){
+      const y=-(j+stepOff-half)*invR, y2=y*y, rowOff=j*S;
+      for(let i=0;i<S;i+=q){
+        const x=(i+stepOff-half)*invR, d=x*x+y2;
+        let col;
+        if(d>1){
+          const a=d<1.035?(((1.035-d)/0.035)*120)|0:0;
+          col=a?packRGBA(120,170,255,a):0;
+        } else {
+          const z=Math.sqrt(1-d), y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
+          const cy1=y1<-1?-1:y1>1?1:y1;
+          const lat=Math.asin(cy1)*RAD2DEG, lon=Math.atan2(x2,z2)*RAD2DEG;
+          let my=((90-lat)*2)|0; if(my<0) my=0; else if(my>359) my=359;
+          let mx=((lon+180)*2)|0; if(mx<0) mx=(mx%720+720)%720; else if(mx>=720) mx%=720;
+          const land=mask[my*720+mx];
+          const lt=-0.35*x+0.45*y+0.82*z;
+          const sh=0.55+0.45*(lt>0?lt:0);
+          let r,g,b;
+          if(land){
+            const al=lat<0?-lat:lat, t=al<50?al*0.02:1;
+            const ice=al<=60?0:al>=76?1:(al-60)*0.0625, keep=1-ice;
+            r=(88+t*40)*keep+228*ice; g=(168-t*10)*keep+236*ice; b=(84+t*20)*keep+240*ice;
+          } else {
+            r=28; g=92; b=170;
+            const glLat=((lat%30)+30)%30, glLon=((lon%30)+30)%30;
+            if(glLat<0.5||glLat>29.5||glLon<0.5||glLon>29.5){ r+=22; g+=26; b+=30; }
+          }
+          col=packRGBA((r*sh)|0,(g*sh)|0,(b*sh)|0,255);
+        }
+        const o=rowOff+i;
+        if(q===2){ px32[o]=px32[o+1]=px32[o+S]=px32[o+S+1]=col; }
+        else { px32[o]=col; }
       }
     }
-    ctx.putImageData(img,0,0);
+    baseCtx.putImageData(img,0,0);
+    cacheLon=view.lon; cacheLat=view.lat; cacheS=S; cacheQ=q;
+  }
+  /* coarse = 2×2 blocks, four times quicker: used while the globe is moving; base bitmap is cached by (lon,lat,size) */
+  function render(coarse){
+    raf=0; const q=coarse===true?2:1;
+    if(ses!==gSession||!cv||!cv.isConnected) return;
+    if(view.lon!==cacheLon||view.lat!==cacheLat||S!==cacheS||q<cacheQ){ rasterBase(q); }
+    ctx.clearRect(0,0,S,S);
+    ctx.drawImage(baseCv,0,0);
     const Q=rounds[ri];
-    if(shown&&guess){ /* great-circle arc from the pin to the real spot */
+    if(shown&&guess&&Q){ /* great-circle arc from the pin to the real spot (handles antipodal points too) */
       ctx.strokeStyle='#fff'; ctx.lineWidth=S/150; ctx.setLineDash([S/60,S/90]); ctx.beginPath(); let pen=false;
-      const a=[Math.cos(guess.lat*D)*Math.cos(guess.lon*D),Math.cos(guess.lat*D)*Math.sin(guess.lon*D),Math.sin(guess.lat*D)];
-      const b=[Math.cos(Q.lat*D)*Math.cos(Q.lon*D),Math.cos(Q.lat*D)*Math.sin(Q.lon*D),Math.sin(Q.lat*D)];
-      const w=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])));
-      for(let k=0;k<=48;k++){ const t=k/48, s=Math.sin(w)||1, f1=w?Math.sin((1-t)*w)/s:1-t, f2=w?Math.sin(t*w)/s:t;
-        const v=[a[0]*f1+b[0]*f2,a[1]*f1+b[1]*f2,a[2]*f1+b[2]*f2], p=proj(Math.asin(Math.max(-1,Math.min(1,v[2])))/D,Math.atan2(v[1],v[0])/D);
-        if(p.vis){ pen?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); pen=true; } else pen=false; }
+      const ax=Math.cos(guess.lat*D)*Math.cos(guess.lon*D), ay=Math.cos(guess.lat*D)*Math.sin(guess.lon*D), az=Math.sin(guess.lat*D);
+      const bx=Math.cos(Q.lat*D)*Math.cos(Q.lon*D), by=Math.cos(Q.lat*D)*Math.sin(Q.lon*D), bz=Math.sin(Q.lat*D);
+      const dotAB=Math.max(-1,Math.min(1,ax*bx+ay*by+az*bz));
+      const w=Math.acos(dotAB);
+      if(w>Math.PI-1e-4){
+        /* antipodal: build an orthogonal great-circle tangent u */
+        const rx=Math.abs(az)<0.9?0:1, ry=0, rz=Math.abs(az)<0.9?1:0;
+        let ux=ay*rz-az*ry, uy=az*rx-ax*rz, uz=ax*ry-ay*rx;
+        const ul=Math.hypot(ux,uy,uz)||1; ux/=ul; uy/=ul; uz/=ul;
+        for(let k=0;k<=48;k++){
+          const ang=(k/48)*Math.PI, cA=Math.cos(ang), sA=Math.sin(ang);
+          const vx=ax*cA+ux*sA, vy=ay*cA+uy*sA, vz=az*cA+uz*sA;
+          const p=proj(Math.asin(Math.max(-1,Math.min(1,vz)))*RAD2DEG,Math.atan2(vy,vx)*RAD2DEG);
+          if(p.vis){ pen?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); pen=true; } else pen=false;
+        }
+      } else {
+        const s=Math.sin(w)||1;
+        for(let k=0;k<=48;k++){
+          const t=k/48, f1=w>1e-5?Math.sin((1-t)*w)/s:1-t, f2=w>1e-5?Math.sin(t*w)/s:t;
+          const vx=ax*f1+bx*f2, vy=ay*f1+by*f2, vz=az*f1+bz*f2;
+          const p=proj(Math.asin(Math.max(-1,Math.min(1,vz)))*RAD2DEG,Math.atan2(vy,vx)*RAD2DEG);
+          if(p.vis){ pen?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); pen=true; } else pen=false;
+        }
+      }
       ctx.stroke(); ctx.setLineDash([]);
       dot(Q.lat,Q.lon,'#FFD43B','★');
     }
     if(guess) dot(guess.lat,guess.lon,'#E5484D','');
   }
-  function spread(px,o){ const w=S*4; for(const t of [o+4,o+w,o+w+4]){ px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
   function dot(lat,lon,col,ch){
     const p=proj(lat,lon); if(!p.vis) return;
     const r=S/30; ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=S/120;
@@ -118,65 +180,182 @@ IMPL.globe=function(el){
     if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.3); }
   }
   const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>render(true)); };
-  /* smooth spin to a spot (shortest way round) */
+  /* smooth spin to a spot (shortest way round, safe across any number of turns, pause-aware) */
   function spinTo(lat,lon,ms){
-    const a={...view}, dl=((lon-a.lon+540)%360)-180, t0=performance.now(), my=++spinId;
-    (function step(now){ if(my!==spinId||ses!==gSession) return;
-      const t=Math.min(1,(now-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-      view.lon=a.lon+dl*e; view.lat=a.lat+(lat-a.lat)*e; render(t<1); if(t<1) requestAnimationFrame(step); })(t0);
+    cancelAnimationFrame(spinRaf); spinRaf=0;
+    const aLon=view.lon, aLat=view.lat;
+    const dl=((((lon-aLon+180)%360)+360)%360)-180;
+    const dLat=clampLat(lat)-aLat;
+    const my=++spinId;
+    if(reducedMotion()||ms<=0){
+      view.lon=normLon(aLon+dl); view.lat=aLat+dLat; render(false); return;
+    }
+    const t0=gNow();
+    function step(){
+      spinRaf=0;
+      if(my!==spinId||ses!==gSession) return;
+      if(gPaused){ gLater(()=>{ if(my===spinId&&ses===gSession) spinRaf=requestAnimationFrame(step); },16); return; }
+      const t=Math.min(1,(gNow()-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      view.lon=normLon(aLon+dl*e); view.lat=aLat+dLat*e;
+      render(t<1);
+      if(t<1) spinRaf=requestAnimationFrame(step);
+    }
+    spinRaf=requestAnimationFrame(step);
   }
-  let spinId=0;
-  function draw(msg,kind){
-    pips(ri,R5); const Q=rounds[ri];
+  function unprojMid(a,b){
+    const ax=Math.cos(a.lat*D)*Math.cos(a.lon*D), ay=Math.cos(a.lat*D)*Math.sin(a.lon*D), az=Math.sin(a.lat*D);
+    const bx=Math.cos(b.lat*D)*Math.cos(b.lon*D), by=Math.cos(b.lat*D)*Math.sin(b.lon*D), bz=Math.sin(b.lat*D);
+    const vx=ax+bx, vy=ay+by, vz=az+bz, l=Math.hypot(vx,vy,vz);
+    if(l<1e-4) return {lat:0,lon:normLon(a.lon+90)};
+    return {lat:Math.max(-70,Math.min(70,Math.asin(Math.max(-1,Math.min(1,vz/l)))*RAD2DEG)),lon:Math.atan2(vy,vx)*RAD2DEG};
+  }
+
+  let activePid=null, p0=null, moved=false, v0=null;
+  function stopDrag(sharpen){
+    if(activePid!==null){ releasePointer(cv,activePid); activePid=null; }
+    const was=moved; p0=null; moved=false; v0=null;
+    if(gestureStop===dragCancel) gestureStop=null;
+    cancelAnimationFrame(raf); raf=0;
+    if(sharpen&&was) render(false);
+  }
+  const dragCancel=()=>stopDrag(true);
+
+  function init(){
     el.innerHTML='<div class="gwrap glwrap">'+
-      '<div class="glq">Where is <b>'+esc(Q.name)+'</b>?'+(CFG.cty&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+      '<div class="glq"></div>'+
       '<div class="glbox"><canvas class="glcv" aria-label="Globe. Drag to spin, tap to place your pin."></canvas></div>'+
-      gMsg(msg||(guess?'Drag to spin. Tap again to move your pin.':'Drag to spin the globe, then tap to place your pin.'),kind)+
-      '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
-    cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
-    const css=Math.min(box.clientWidth||320,330); S=Math.min(520,Math.round(css*Math.min(2,window.devicePixelRatio||1)/2)*2); /* even, so 2×2 blocks fit */
-    cv.width=cv.height=S; cv.style.width=cv.style.height=css+'px'; R=S/2*.94;
-    ctx=cv.getContext('2d'); img=ctx.createImageData(S,S); mask=globeMask();
-    render(); bind(css);
+      gMsg('')+
+      '<button class="btn glgo" disabled>Drop pin</button></div>';
+    qEl=el.querySelector('.glq');
+    msgEl=el.querySelector('.gmsg');
+    goBtn=el.querySelector('.glgo');
+    cv=el.querySelector('.glcv');
+    const box=el.querySelector('.glbox');
+    cssSize=Math.min(box.clientWidth||320,330);
+    S=Math.min(520,Math.round(cssSize*Math.min(2,window.devicePixelRatio||1)/2)*2); /* even, so 2×2 blocks fit */
+    cv.width=cv.height=S; cv.style.width=cv.style.height=cssSize+'px'; R=S/2*.94;
+    ctx=cv.getContext('2d');
+    baseCv=document.createElement('canvas'); baseCv.width=baseCv.height=S;
+    baseCtx=baseCv.getContext('2d');
+    img=baseCtx.createImageData(S,S);
+    px32=new Uint32Array(img.data.buffer);
+    mask=globeMask();
+    bind();
+    startRound();
   }
-  function bind(css){
-    let p0=null, moved=false, v0=null;
-    cv.onpointerdown=e=>{ if(gPaused) return; p0=[e.clientX,e.clientY]; v0={...view}; moved=false; spinId++; try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
-    cv.onpointermove=e=>{ if(!p0) return; const dx=e.clientX-p0[0], dy=e.clientY-p0[1];
-      if(!moved&&Math.hypot(dx,dy)<6) return; moved=true;
-      const k=(S/css)/R/D; view.lon=v0.lon-dx*k; view.lat=Math.max(-80,Math.min(80,v0.lat+dy*k)); redraw(); };
-    cv.onpointerup=e=>{ if(!p0) return; const was=moved; p0=null; if(was){ cancelAnimationFrame(raf); render(); } if(was||shown) return;
+  function startRound(){
+    pips(ri,R5);
+    const Q=rounds[ri];
+    guess=null; shown=false; hinted=false; canSkip=false;
+    gCancel(revealT); revealT=null; gCancel(skipT); skipT=null;
+    qEl.innerHTML='Where is <b>'+esc(Q.name)+'</b>?'+(CFG.cty&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'');
+    setMsg('Drag to spin the globe, then tap to place your pin.');
+    goBtn.textContent='Drop pin';
+    goBtn.disabled=true;
+    render(false);
+  }
+  function nextRound(){
+    gCancel(revealT); revealT=null; gCancel(skipT); skipT=null;
+    canSkip=false;
+    ri++;
+    if(ri<R5) startRound(); else showResult(Math.round(total));
+  }
+  function placePin(g){
+    if(!g||shown||gPaused) return;
+    guess=g; sfx('tap'); render(false);
+    goBtn.disabled=false;
+    setMsg('Happy? Tap <b>Drop pin</b>. Or tap again to move it.');
+  }
+  function bind(){
+    cv.onpointerdown=e=>{
+      if(gPaused||!e.isPrimary||e.button!==0||activePid!==null) return;
+      activePid=e.pointerId; p0=[e.clientX,e.clientY]; v0={lon:view.lon,lat:view.lat}; moved=false;
+      spinId++; cancelAnimationFrame(spinRaf); spinRaf=0;
+      gestureStop=dragCancel;
+      holdPointer(cv,e.pointerId);
+    };
+    cv.onpointermove=e=>{
+      if(e.pointerId!==activePid||!p0) return;
+      if(gPaused){ stopDrag(false); return; }
+      const dx=e.clientX-p0[0], dy=e.clientY-p0[1];
+      if(!moved&&Math.hypot(dx,dy)<6) return;
+      moved=true;
+      const k=(S/cssSize)/R/D;
+      view.lon=normLon(v0.lon-dx*k);
+      view.lat=clampLat(v0.lat+dy*k);
+      redraw();
+    };
+    cv.onpointerup=e=>{
+      if(e.pointerId!==activePid||!p0) return;
+      const was=moved;
+      stopDrag(true);
+      if(was||gPaused) return;
+      if(shown){ if(canSkip) nextRound(); return; }
       const r=cv.getBoundingClientRect(), s=S/r.width, g=unproj((e.clientX-r.left)*s,(e.clientY-r.top)*s);
-      if(!g) return; guess=g; sfx('tap'); render();
-      const b=el.querySelector('.glgo'); if(b) b.disabled=false;
-      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'; m.innerHTML='<span class="a-fade">Happy? Tap <b>Drop pin</b>. Or tap again to move it.</span>'; } };
-    cv.onpointercancel=()=>{ p0=null; cancelAnimationFrame(raf); render(); };
+      placePin(g);
+    };
+    cv.onpointercancel=e=>{ if(e.pointerId===activePid) stopDrag(true); };
   }
   function drop(){
-    if(!guess||shown) return; shown=true; const Q=rounds[ri];
+    if(!guess||shown||gPaused) return;
+    shown=true; canSkip=false;
+    const Q=rounds[ri];
     const km=Math.round(globeKm(guess,Q));
     let f=Math.max(0,Math.min(1,(CFG.zero-km)/(CFG.zero-CFG.full))); if(hinted) f*=.75;
     const pts=per*f; total+=pts;
     sfx(f>.5?'good':f>0?'tap':'bad');
-    const b=el.querySelector('.glgo'); if(b) b.disabled=true;
-    const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
+    goBtn.disabled=true;
+    goBtn.textContent=ri+1<R5?'Next city →':'Finish →';
+    setMsg((km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away · +'+Math.round(pts)+' pts',f>.5?'ok':f>0?'':'bad');
     /* swing round to show both pins */
-    const mid=unprojMid(guess,Q); spinTo(mid.lat,mid.lon,700);
-    gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km','+'+Math.round(pts)+' pts',()=>{
-      ri++; guess=null; shown=false; hinted=false;
-      if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
+    const mid=unprojMid(guess,Q); spinTo(mid.lat,mid.lon,480);
+    /* allow tap/Enter/Space to continue immediately after 250ms; total auto-advance ~1,200ms */
+    skipT=gLater(()=>{ skipT=null; if(shown){ canSkip=true; goBtn.disabled=false; } },250);
+    revealT=gLater(()=>{
+      revealT=null; canSkip=false;
+      stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km','+'+Math.round(pts)+' pts',nextRound,500);
+    },700);
   }
-  function unprojMid(a,b){
-    const va=[Math.cos(a.lat*D)*Math.cos(a.lon*D),Math.cos(a.lat*D)*Math.sin(a.lon*D),Math.sin(a.lat*D)];
-    const vb=[Math.cos(b.lat*D)*Math.cos(b.lon*D),Math.cos(b.lat*D)*Math.sin(b.lon*D),Math.sin(b.lat*D)];
-    const v=[va[0]+vb[0],va[1]+vb[1],va[2]+vb[2]], l=Math.hypot(...v)||1;
-    return {lat:Math.max(-70,Math.min(70,Math.asin(v[2]/l)/D)),lon:Math.atan2(v[1],v[0])/D};
+  el.onclick=e=>{
+    if(gPaused) return;
+    if(e.target.closest('.glgo')){
+      if(!shown) drop();
+      else if(canSkip) nextRound();
+    }
+  };
+  function onKey(e){
+    if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(shown){
+      if(canSkip&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); e.stopPropagation(); nextRound(); }
+      return;
+    }
+    const step=e.shiftKey?20:8;
+    if(e.key==='ArrowLeft'){ e.preventDefault(); spinId++; view.lon=normLon(view.lon-step); render(false); }
+    else if(e.key==='ArrowRight'){ e.preventDefault(); spinId++; view.lon=normLon(view.lon+step); render(false); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); spinId++; view.lat=clampLat(view.lat+step); render(false); }
+    else if(e.key==='ArrowDown'){ e.preventDefault(); spinId++; view.lat=clampLat(view.lat-step); render(false); }
+    else if(e.key===' '){
+      const a=document.activeElement;
+      if(!a||a.tagName!=='BUTTON'){ e.preventDefault(); placePin({lat:view.lat,lon:view.lon}); }
+    } else if(e.key==='Enter'){
+      if(guess){ e.preventDefault(); drop(); }
+      else {
+        const a=document.activeElement;
+        if(!a||a.tagName!=='BUTTON'){ e.preventDefault(); placePin({lat:view.lat,lon:view.lon}); }
+      }
+    }
   }
-  el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); };
-  gHint(()=>{
-    if(shown) return null; const Q=rounds[ri];
-    if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
-    return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
+  gOn(document,'keydown',onKey);
+  gClean(()=>{
+    spinId++;
+    cancelAnimationFrame(raf); raf=0;
+    cancelAnimationFrame(spinRaf); spinRaf=0;
+    stopDrag(false);
   });
-  draw();
+  gHint(()=>{
+    if(shown||gPaused) return null; const Q=rounds[ri];
+    if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
+    return ()=>{ if(shown) return; hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),650); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
+  });
+  init();
 };

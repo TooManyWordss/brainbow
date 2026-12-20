@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { withTransaction } from '../db/pool.js';
+import { pool, withTransaction } from '../db/pool.js';
 import {
   FLAGS,
   GAMES_BY_ID,
@@ -800,7 +800,7 @@ export function createSyncRoutes(): Hono {
 
     const nowMs = Date.now();
 
-    const response = await withTransaction(async (client) => {
+    const { processed, rejected } = await withTransaction(async (client) => {
       const processed: ProcessedEvent[] = [];
       const rejected: RejectedEvent[] = [];
 
@@ -858,11 +858,14 @@ export function createSyncRoutes(): Hono {
         }
       }
 
-      const state = await buildBootstrapState(client, userId);
-      return { processed, rejected, state };
+      return { processed, rejected };
     });
 
-    return c.json(response);
+    // Assemble read-only bootstrap state after COMMIT so FOR UPDATE locks are released immediately
+    // and the 6 read queries can execute in parallel on the pool.
+    const state = await buildBootstrapState(pool, userId);
+
+    return c.json({ processed, rejected, state });
   });
 
   return app;

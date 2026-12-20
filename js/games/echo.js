@@ -52,7 +52,7 @@ IMPL.echo=function(el){
     gLater(()=>{ if(flashTok[i]===t) lit(i,false); },ms);
   }
 
-  function play(){
+  function play(leadMs){
     pips(round,RN);
     inputPos=0;
     setPhase('watch');
@@ -61,22 +61,25 @@ IMPL.echo=function(el){
     if(msgEl){ msgEl.className='gmsg'; msgEl.innerHTML=''; }
     for(let i=0;i<padEls.length;i++){ flashTok[i]++; padEls[i].classList.remove('lit','hintglow','shake'); }
     let k=0;
-    const offMs=Math.round(CFG.ms*0.65);
+    const offMs=Math.max(80,Math.round(0.55*CFG.ms));
     const step=()=>{
-      if(k>=seq.length){ setPhase('input'); return; }
       const idx=seq[k];
       flashPad(idx,offMs);
       tone(FQ[idx],Math.min(0.26,offMs/1000));
       k++;
-      gLater(step,CFG.ms);
+      if(k>=seq.length){
+        gLater(()=>{ setPhase('input'); },offMs);
+      } else {
+        gLater(step,CFG.ms);
+      }
     };
-    gLater(step,480);
+    gLater(step,leadMs!=null?leadMs:260);
   }
 
   function startGame(){
     if(phase!=='idle') return;
     seq=Array.from({length:CFG.s},()=>rnd(CFG.p));
-    play();
+    play(260);
   }
 
   function tapPad(i){
@@ -85,9 +88,9 @@ IMPL.echo=function(el){
     if(phase!=='input') return;
     const p=padEls[i]; if(!p) return;
     p.classList.remove('hintglow');
-    tone(FQ[i],0.2);
-    flashPad(i,180);
     if(i===seq[inputPos]){
+      tone(FQ[i],0.2);
+      flashPad(i,180);
       inputPos++;
       const d=dotsEl&&dotsEl.children[inputPos-1];
       if(d) d.classList.add('done');
@@ -95,15 +98,19 @@ IMPL.echo=function(el){
         round++;
         setPhase('between');
         if(round>=RN){
-          document.removeEventListener('keydown',onKey);
           gLater(()=>showResult(100,'Perfect pitch memory'),400);
           return;
         }
-        gLater(()=>{ seq.push(rnd(CFG.p)); play(); },550);
+        gLater(()=>{ seq.push(rnd(CFG.p)); play(240); },280);
       }
     } else {
       setPhase('over');
-      p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake');
+      if(p.classList.contains('shake')){
+        p.classList.remove('shake');
+        requestAnimationFrame(()=>{ if(ses===gSession&&p.isConnected) p.classList.add('shake'); });
+      } else {
+        p.classList.add('shake');
+      }
       sfx('bad');
       if(msgEl){
         msgEl.className='gmsg bad';
@@ -111,7 +118,6 @@ IMPL.echo=function(el){
       }
       flashTok[seq[inputPos]]++;
       lit(seq[inputPos],true);
-      document.removeEventListener('keydown',onKey);
       gLater(()=>showResult(score(round),'You held '+round+' of '+RN+' rounds'),1100);
     }
   }
@@ -124,15 +130,22 @@ IMPL.echo=function(el){
     if(pad&&!pad.disabled){ e.preventDefault(); tapPad(+pad.dataset.i); }
   };
 
+  el.onclick=e=>{
+    if(e.detail!==0||gPaused) return;
+    const go=e.target.closest('[data-r="start"]');
+    if(go){ startGame(); return; }
+    const pad=e.target.closest('.pad');
+    if(pad&&!pad.disabled) tapPad(+pad.dataset.i);
+  };
+
   function onKey(e){
-    if(ses!==gSession){ document.removeEventListener('keydown',onKey); return; }
     if(gPaused||e.repeat) return;
     if(phase==='idle'&&(e.key===' '||e.key==='Enter')){ e.preventDefault(); startGame(); return; }
     if(e.key>='1'&&e.key<=String(CFG.p)){
       if(phase==='idle'||phase==='input'){ e.preventDefault(); tapPad(+e.key-1); }
     }
   }
-  document.addEventListener('keydown',onKey);
+  gOn(document,'keydown',onKey);
 
   gHint(()=>{ if(phase!=='input') return phase==='idle'?'Start the round first':'Watch and listen first — hints work on your turn';
     const n=seq[inputPos];

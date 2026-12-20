@@ -54,44 +54,99 @@ IMPL.plots=function(el){
     '<div class="plb" style="--w:'+w+';--h:'+h+'" tabindex="0" role="application" aria-label="Field, '+w+' wide and '+h+' tall. Arrow keys move, Enter starts and finishes a plot"><div class="plr"></div>'+
     [...Array(N)].map((_,i)=>'<i class="plq">'+(num.has(i)?'<b>'+num.get(i)+'</b>':'')+'</i>').join('')+'<div class="pld" hidden><span></span></div><i class="plcur" hidden></i></div>'+
     '<div id="plm"></div><div id="plx"></div></div>';
-  const board=el.querySelector('.plb'), draft=el.querySelector('.pld');
+  const board=el.querySelector('.plb'), draft=el.querySelector('.pld'), plrEl=el.querySelector('.plr'), curEl=el.querySelector('.plcur');
+  const plcEl=$('#plc'), pllEl=$('#pll'), plmEl=$('#plm'), plxEl=$('#plx');
   function draw(msg,kind){
-    el.querySelector('.plr').innerHTML=plots.map(r=>'<i class="plp'+(fits(r)?' ok':'')+(r.fresh?' new':'')+'" style="'+css(r)+(fits(r)?';--k:'+tint(r):'')+'"></i>').join('');
+    plrEl.innerHTML=plots.map(r=>'<i class="plp'+(fits(r)?' ok':'')+(r.fresh?' new':'')+'" style="'+css(r)+(fits(r)?';--k:'+tint(r):'')+'"></i>').join('');
     plots.forEach(r=>{ r.fresh=false; });
-    $('#plc').textContent=plots.filter(fits).length; $('#pll').textContent=N-plots.reduce((a,r)=>a+area(r),0);
-    $('#plm').innerHTML=gMsg(msg,kind); $('#plx').innerHTML=gBar([['undo','Undo',!past.length||busy],['reset','Clear',!plots.length||busy]]);
+    plcEl.textContent=plots.filter(fits).length; pllEl.textContent=N-plots.reduce((a,r)=>a+area(r),0);
+    plmEl.innerHTML=gMsg(msg,kind); plxEl.innerHTML=gBar([['undo','Undo',!past.length||busy],['reset','Clear',!plots.length||busy]]);
   }
   const keep=()=>{ past.push(plots.map(r=>({...r}))); if(past.length>200) past.shift(); };
-  function add(r,free){
-    keep(); plots=plots.filter(x=>!hits(x,r)); plots.push({...r,fresh:true}); if(!free) drawn++; sfx('tap');
+  function add(r,free,isExpand){
+    keep(); plots=plots.filter(x=>!hits(x,r)); plots.push({...r,fresh:true}); if(!free&&!isExpand) drawn++; sfx('tap');
     const q=nums(r), a=area(r);
     if(plots.length===P.sol.length&&plots.every(fits)){
       busy=true; draw('Every square is used','ok'); sfx('good');
       const spare=Math.max(0,drawn-(P.sol.length-hints)-2), score=100-Math.min(45,spare*4)-hints*8;
       gLater(()=>stageClear('✓ Field divided',P.sol.length+' plots · '+drawn+' drawn',()=>showResult(Math.max(30,Math.round(score)))),700); return;
     }
-    draw(fits(r)?'':!q.length?'A plot needs one number inside':q.length>1?'Only one number in each plot':'This one covers '+a+', its number is '+num.get(q[0]));
+    draw(fits(r)?'':!q.length?'A plot needs one number inside':q.length>1?'Only one number in each plot':a<num.get(q[0])?'Covers '+a+' of '+num.get(q[0])+' — drag out from it to expand':'Covers '+a+', its number is '+num.get(q[0]));
   }
   function drop(i){ const r=plots.find(x=>has(x,i)); if(!r) return; keep(); plots=plots.filter(x=>x!==r); sfx('tap'); draw(); }
+  function undo(){ if(!past.length||busy||gPaused) return; anchor=-1; ghost(null); plots=past.pop(); sfx('tap'); draw(); }
+  function reset(){ if(!plots.length||busy||gPaused) return; anchor=-1; ghost(null); keep(); plots=[]; sfx('tap'); draw(); }
   function ghost(r){ if(!r){ draft.hidden=true; return; } draft.hidden=false; draft.style.cssText=css(r); const q=nums(r); draft.className='pld'+(fits(r)?' ok':q.length>1?' no':''); draft.firstChild.textContent=area(r); }
-  const cellAt=(x,y)=>{ const b=board.getBoundingClientRect(), f=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v*n))); return f((y-b.top)/b.height,h)*w+f((x-b.left)/b.width,w); };
+  const cellIn=(rect,x,y)=>{ const f=(v,n)=>Math.max(0,Math.min(n-1,Math.floor(v*n))); return f((y-rect.top)/rect.height,h)*w+f((x-rect.left)/rect.width,w); };
+  const expand=(r,i)=>{ const a=(i/w)|0, c=i%w; return {r1:Math.min(r.r1,a),r2:Math.max(r.r2,a),c1:Math.min(r.c1,c),c2:Math.max(r.c2,c)}; };
   el.onpointerdown=e=>{
     if(busy||gPaused||e.button>0||!e.isPrimary||!e.target.closest('.plb')) return;
-    const a=cellAt(e.clientX,e.clientY), ses=gSession; let b=a; keys=false; anchor=-1; cursor(); ghost(box(a,a)); holdPointer(el,e.pointerId);
-    const end=ok=>{ untrack(); gestureStop=null; if(ses!==gSession) return; ghost(null); if(!ok) return;
-      if(a===b) drop(a); else { const r=box(a,b); if(!plots.some(x=>same(x,r))) add(r); } };
-    const untrack=trackPointer(e.pointerId,ev=>{ if(ses!==gSession) return end(false); ev.preventDefault(); const c=cellAt(ev.clientX,ev.clientY); if(c!==b){ b=c; ghost(box(a,b)); } },()=>end(true),()=>end(false));
+    const rect=board.getBoundingClientRect();
+    if(!(rect.width>0&&rect.height>0)) return;
+    const a=cellIn(rect,e.clientX,e.clientY), ses=gSession;
+    /* if starting inside an unfinished (dashed) plot, dragging outside it expands that plot instead of resetting to a tiny box */
+    const base=plots.find(x=>!fits(x)&&has(x,a))||null;
+    const ar=(a/w)|0, ac=a%w, onClue=!base&&num.has(a), clueN=onClue?num.get(a):0;
+    let b=a, moved=false, swept=box(a,a), curRect=box(a,a);
+    const rectFor=c=>{
+      if(base&&!has(base,c)) return expand(base,c);
+      const bx=box(a,c);
+      if(onClue){
+        const cr=(c/w)|0, cc=c%w;
+        const crossed=(cr>ar&&swept.r1<ar)||(cr<ar&&swept.r2>ar)||(cc>ac&&swept.c1<ac)||(cc<ac&&swept.c2>ac);
+        if(crossed){
+          const ex=expand(swept,c);
+          if(area(ex)<=clueN&&nums(ex).length===1) return ex;
+        }
+      }
+      return bx;
+    };
+    keys=false; anchor=-1; cursor(); ghost(curRect); holdPointer(el,e.pointerId);
+    const end=ok=>{
+      untrack(); gestureStop=null; releasePointer(el,e.pointerId);
+      if(ses!==gSession) return;
+      ghost(null);
+      if(moved) swallowClick();
+      if(!ok||gPaused) return;
+      if(!moved&&a===b) drop(a);
+      else if(a!==b&&!plots.some(x=>same(x,curRect))){
+        const isExpand=!!(base&&curRect.r1<=base.r1&&curRect.r2>=base.r2&&curRect.c1<=base.c1&&curRect.c2>=base.c2);
+        add(curRect,false,isExpand);
+      }
+    };
+    const untrack=trackPointer(e.pointerId,ev=>{
+      if(ses!==gSession||gPaused) return end(false);
+      ev.preventDefault();
+      const c=cellIn(rect,ev.clientX,ev.clientY);
+      if(c!==b){ moved=true; b=c; swept=expand(swept,c); curRect=rectFor(c); ghost(curRect); }
+    },()=>end(true),()=>end(false));
     gestureStop=()=>end(false);
   };
-  function cursor(){ const c=el.querySelector('.plcur'); c.hidden=!keys; c.style.cssText=css(box(cur,cur)); }
-  el.onkeydown=e=>{
-    if(busy||gPaused||!e.target.closest('.plb')) return;
+  function cursor(){ curEl.hidden=!keys; curEl.style.cssText=css(box(cur,cur)); }
+  function onKey(e){
+    if(gPaused||busy||gStage!=='play'||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
+    if(e.key==='Escape'){
+      if(anchor>=0){ e.preventDefault(); anchor=-1; ghost(null); }
+      return;
+    }
+    if(e.key==='z'||e.key==='Z'||e.key==='Backspace'){
+      if(past.length){ e.preventDefault(); undo(); }
+      return;
+    }
+    if(!e.target||!e.target.closest||!e.target.closest('.plb')) return;
     const r=(cur/w)|0, c=cur%w, j={ArrowUp:r?cur-w:cur,ArrowDown:r<h-1?cur+w:cur,ArrowLeft:c?cur-1:cur,ArrowRight:c<w-1?cur+1:cur}[e.key];
     if(j!==undefined){ e.preventDefault(); keys=true; cur=j; cursor(); if(anchor>=0) ghost(box(anchor,cur)); }
-    else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); keys=true; cursor(); if(anchor<0){ anchor=cur; ghost(box(cur,cur)); } else { const a=anchor; anchor=-1; ghost(null); if(a===cur) drop(a); else add(box(a,cur)); } }
-  };
-  el.onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b||b.disabled||busy) return; sfx('tap');
-    if(b.dataset.r==='undo') plots=past.pop(); else { keep(); plots=[]; } draw(); };
+    else if(e.key==='Enter'||e.key===' '){
+      if(e.repeat) return;
+      e.preventDefault(); keys=true; cursor();
+      if(anchor<0){ anchor=cur; ghost(box(cur,cur)); }
+      else { const a=anchor, rect=box(a,cur); anchor=-1; ghost(null); if(a===cur) drop(a); else if(!plots.some(x=>same(x,rect))) add(rect); }
+    }
+  }
+  gOn(document,'keydown',onKey);
+  el.onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b||b.disabled||busy||gPaused) return;
+    if(b.dataset.r==='undo') undo(); else reset(); };
   gHint(()=>{
     if(busy) return null;
     const todo=P.sol.filter(r=>!plots.some(x=>same(x,r))); if(!todo.length) return null;
