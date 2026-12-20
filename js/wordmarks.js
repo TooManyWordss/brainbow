@@ -1,268 +1,205 @@
 'use strict';
-/* ---------- Puzzlit-inspired typographic wordmark-icons for every game ----------
-   Each game's name IS its icon: crisp monochrome white vector art with cutout negative space
-   (--c) and outlined accents, sitting directly on the tile's vibrant Brainbow colour. */
+/* ---------- game wordmarks: each game's name is its icon ----------
+   One system for every game, so the board reads as a family:
+   - one ink: solid white only. Detail is cut out of the white in the band colour (var(--c)); nothing is see-through.
+   - one weight: lines and outlines are 5-7 units thick, never thin, never dashed.
+   - the mechanic lives in the lettering: tiles to swap, a grid to split, a pipe that turns up, not a separate pictogram.
+   - one footprint: two rows in a 220x124 box, filling x 18-202 and y 12-112, so every mark carries the same weight.
+   - one device: a white tag with the word cut out of it, used for the second word or the key word. */
+const WM_W='#fff', WM_K='var(--c)';
+/* text: x,y baseline, s size, o.a anchor (start|middle), o.k cut out, o.w fixed width, o.tr transform */
+function wmT(x,y,s,t,o){ o=o||{};
+  return '<text x="'+x+'" y="'+y+'" font-size="'+s+'" text-anchor="'+(o.a||'middle')+'" fill="'+(o.k?WM_K:WM_W)+'" class="wmt"'+
+    (o.w?' textLength="'+o.w+'" lengthAdjust="spacingAndGlyphs"':'')+(o.tr?' transform="'+o.tr+'"':'')+'>'+t+'</text>'; }
+/* tag: a white rounded bar with the word cut out, centred */
+function wmTag(x,y,w,h,t,s,tw){
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+Math.round(h*.26)+'" fill="'+WM_W+'"/>'+
+    wmT(x+w/2,(y+h/2+s*.36).toFixed(1),s,t,{k:1,w:tw}); }
+/* tile: a square letter tile centred on cx,cy; o.out = outlined (white letter), o.rot = degrees */
+function wmTile(cx,cy,z,t,s,o){ o=o||{}; const h=z/2; s=Math.round(s*1.25); /* letters fill the tile */
+  const box=o.out
+    ?'<rect x="'+(cx-h+3)+'" y="'+(cy-h+3)+'" width="'+(z-6)+'" height="'+(z-6)+'" rx="'+Math.round(z*.2)+'" fill="none" stroke="'+WM_W+'" stroke-width="6"/>'
+    :'<rect x="'+(cx-h)+'" y="'+(cy-h)+'" width="'+z+'" height="'+z+'" rx="'+Math.round(z*.22)+'" fill="'+WM_W+'"/>';
+  const inner=box+(t?wmT(cx,(cy+s*.36).toFixed(1),s,t,{k:!o.out}):'');
+  return o.rot?'<g transform="rotate('+o.rot+' '+cx+' '+cy+')">'+inner+'</g>':inner; }
+const WM_LINE=' fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"';
+
 const WORDMARKS = {
-  /* WORD RIPPLE: 4 letter-ladder tiles (one swapping upward) over rippling water arcs + RIPPLE */
+  /* WORD RIPPLE: the word as ladder tiles, its R lifted mid-swap, over RIPPLE and one bold wave */
   ripple:
-    '<g fill="#fff">' +
-      '<rect x="30" y="16" width="34" height="36" rx="8"/>' +
-      '<rect x="70" y="16" width="34" height="36" rx="8"/>' +
-      '<g transform="rotate(-8 127 30)"><rect x="110" y="10" width="34" height="36" rx="8" fill="none" stroke="#fff" stroke-width="3.5"/></g>' +
-      '<rect x="150" y="16" width="34" height="36" rx="8"/>' +
-      '<text x="47" y="42" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23">W</text>' +
-      '<text x="87" y="42" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23">O</text>' +
-      '<text x="127" y="36" text-anchor="middle" fill="#fff" class="wmt" font-size="23" transform="rotate(-8 127 30)">R</text>' +
-      '<text x="167" y="42" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23">D</text>' +
-      '<text x="110" y="90" text-anchor="middle" class="wmt" font-size="38" letter-spacing="1">RIPPLE</text>' +
-    '</g>' +
-    '<path d="M28 101q20-7 41 0t41 0 41 0 41 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".88"/>' +
-    '<path d="M52 111q19-5 38 0t38 0 38 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".52"/>',
+    wmTile(35,34,40,'W',26)+wmTile(85,34,40,'O',26)+wmTile(135,26,40,'R',26,{out:1})+wmTile(185,34,40,'D',26)+
+    wmT(110,95,40,'RIPPLE',{w:176})+
+    '<path d="M22 109q14.7-8 29.3 0t29.3 0 29.3 0 29.3 0 29.3 0 29.3 0"'+WM_LINE+' stroke-width="5"/>',
 
-  /* LINK LOGIC: interlocking chain rings fusing LINK with dashed tray pill LOGIC */
+  /* LINK LOGIC: LINK beside two linked rings, the hidden word cut out of the LOGIC tag */
   link:
-    '<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">' +
-      '<rect x="26" y="8" width="54" height="24" rx="12"/>' +
-      '<rect x="64" y="8" width="54" height="24" rx="12" opacity=".78"/>' +
-    '</g>' +
-    '<circle cx="152" cy="20" r="5" fill="#fff"/>' +
-    '<circle cx="171" cy="20" r="5" fill="#fff" opacity=".7"/>' +
-    '<circle cx="190" cy="20" r="5" fill="#fff" opacity=".45"/>' +
-    '<text x="110" y="72" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1.5">LINK</text>' +
-    '<rect x="44" y="81" width="132" height="31" rx="11" fill="none" stroke="#fff" stroke-width="2.6"/>' +
-    '<text x="110" y="104" text-anchor="middle" fill="#fff" class="wmt" font-size="21" letter-spacing="3.5">LOGIC</text>',
+    wmT(18,56,46,'LINK',{a:'start',w:110})+
+    '<rect x="142" y="18" width="38" height="26" rx="13"'+WM_LINE+' stroke-width="6"/>'+
+    '<rect x="164" y="32" width="38" height="26" rx="13"'+WM_LINE+' stroke-width="6"/>'+
+    wmTag(18,68,184,44,'LOGIC',28,116),
 
-  /* TARGET TUMBLE: bullseye fused as the O/target mark + bouncy tilted TUMBLE blocks */
+  /* TARGET TUMBLE: a bullseye leads TARGET; TUMBLE falls as tilted number-fusion tiles */
   tumble:
-    '<g transform="translate(36 33)">' +
-      '<circle cx="0" cy="0" r="16" fill="none" stroke="#fff" stroke-width="3.2"/>' +
-      '<circle cx="0" cy="0" r="9" fill="none" stroke="#fff" stroke-width="3"/>' +
-      '<circle cx="0" cy="0" r="3.2" fill="#fff"/>' +
-    '</g>' +
-    '<text x="128" y="45" text-anchor="middle" fill="#fff" class="wmt" font-size="33" letter-spacing=".5">TARGET</text>' +
-    '<g class="wmt" font-size="27" text-anchor="middle">' +
-      '<g transform="translate(33 88) rotate(-10)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="#fff"/><text y="8" fill="var(--c)">T</text></g>' +
-      '<g transform="translate(64 93) rotate(7)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="#fff"/><text y="8" fill="var(--c)">U</text></g>' +
-      '<g transform="translate(95 87) rotate(-6)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="#fff"/><text y="8" fill="var(--c)">M</text></g>' +
-      '<g transform="translate(126 94) rotate(9)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="#fff"/><text y="8" fill="var(--c)">B</text></g>' +
-      '<g transform="translate(157 88) rotate(-8)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="#fff"/><text y="8" fill="var(--c)">L</text></g>' +
-      '<g transform="translate(188 95) rotate(11)"><rect x="-15" y="-18" width="30" height="32" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text y="8" fill="#fff">E</text></g>' +
-    '</g>',
+    '<circle cx="38" cy="34" r="18"'+WM_LINE+' stroke-width="6"/><circle cx="38" cy="34" r="6.5" fill="#fff"/>'+
+    wmT(66,52,36,'TARGET',{a:'start',w:136})+
+    ['T','U','M','B','L','E'].map((c,i)=>wmTile(31+i*31.6,i%2?95:88,28,c,19,{rot:i%2?8:-8})).join(''),
 
-  /* SHAPE FORGE: dashed target grid cells + solid tetromino L-block interlocking with FORGE */
+  /* SHAPE FORGE: an empty 2x2 board next to SHAPE, and the solid piece that fills it next to FORGE */
   forge:
-    '<g stroke="#fff" stroke-width="2.4" fill="rgba(255,255,255,.12)">' +
-      '<rect x="18" y="16" width="22" height="22" rx="5"/>' +
-      '<rect x="44" y="16" width="22" height="22" rx="5"/>' +
-      '<rect x="18" y="42" width="22" height="22" rx="5"/>' +
-    '</g>' +
-    '<text x="137" y="54" text-anchor="middle" fill="#fff" class="wmt" font-size="36" letter-spacing=".5">SHAPE</text>' +
-    '<g fill="#fff">' +
-      '<rect x="156" y="72" width="20" height="20" rx="4.5"/>' +
-      '<rect x="179" y="72" width="20" height="20" rx="4.5"/>' +
-      '<rect x="179" y="95" width="20" height="20" rx="4.5"/>' +
-    '</g>' +
-    '<text x="86" y="104" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="36" letter-spacing="1.5">FORGE</text>',
+    '<rect x="21" y="15" width="38" height="38" rx="7"'+WM_LINE+' stroke-width="6"/>'+
+    '<path d="M40 15v38M21 34h38"'+WM_LINE+' stroke-width="5"/>'+
+    wmT(70,52,38,'SHAPE',{a:'start',w:132})+
+    wmT(18,108,38,'FORGE',{a:'start',w:132})+
+    '<g fill="#fff"><rect x="160" y="68" width="20" height="20" rx="5"/><rect x="160" y="91" width="20" height="20" rx="5"/><rect x="183" y="91" width="20" height="20" rx="5"/></g>',
 
-  /* PATH & PARADOX: Puzzlit "connect it" inspired continuous rounded path looping from dot to dot */
+  /* PATH & PARADOX: a line runs from a dot beside PATH round into the PARADOX tag */
   path:
-    '<path d="M40 34H28a10 10 0 0 0-10 10v18a10 10 0 0 0 10 10h136" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<circle cx="42" cy="34" r="7" fill="#fff"/>' +
-    '<circle cx="166" cy="72" r="7" fill="#fff"/>' +
-    '<text x="122" y="53" text-anchor="middle" fill="#fff" class="wmt" font-size="39" letter-spacing="1.5">PATH</text>' +
-    '<text x="110" y="106" text-anchor="middle" fill="#fff" class="wmt" font-size="25" letter-spacing="1">&amp; PARADOX</text>',
+    wmT(18,54,44,'PATH',{a:'start',w:112})+
+    '<path d="M150 30H176Q190 30 190 44V70"'+WM_LINE+' stroke-width="7"/>'+
+    '<circle cx="148" cy="30" r="9" fill="#fff"/>'+
+    wmTag(18,68,184,44,'&amp; PARADOX',24,150),
 
-  /* NUMBER LOCKS: padlock shackle rising from chunky combination-dial LOCKS box */
+  /* NUMBER LOCKS: the padlock is the word; NUMBER and LOCKS are cut out of its body */
   locks:
-    '<path d="M84 48V32a26 26 0 0 1 52 0v16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>' +
-    '<rect x="26" y="44" width="168" height="68" rx="15" fill="#fff"/>' +
-    '<text x="110" y="68" text-anchor="middle" fill="var(--c)" class="wmt" font-size="15" letter-spacing="3" opacity=".8">NUMBER</text>' +
-    '<text x="110" y="101" text-anchor="middle" fill="var(--c)" class="wmt" font-size="33" letter-spacing="2.5">LOCKS</text>',
+    '<path d="M74 54V38a36 26 0 0 1 72 0V54"'+WM_LINE+' stroke-width="10"/>'+
+    '<rect x="22" y="48" width="176" height="66" rx="14" fill="#fff"/>'+
+    wmT(110,72,17,'NUMBER',{k:1,w:86})+
+    wmT(110,104,32,'LOCKS',{k:1,w:132}),
 
-  /* ECHO BEAT: ECHO radiating soundwave arcs + 4 rhythm pads forming BEAT */
+  /* ECHO BEAT: ECHO sends out two sound waves; BEAT is the four pads, the last one still to repeat */
   echo:
-    '<text x="86" y="56" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">ECHO</text>' +
-    '<path d="M156 26a18 18 0 0 1 0 32" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
-    '<path d="M168 18a28 28 0 0 1 0 48" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".76"/>' +
-    '<path d="M180 12a36 36 0 0 1 0 60" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity=".46"/>' +
-    '<g class="wmt" font-size="24" text-anchor="middle">' +
-      '<rect x="30" y="74" width="36" height="36" rx="9" fill="#fff"/><text x="48" y="100" fill="var(--c)">B</text>' +
-      '<rect x="72" y="74" width="36" height="36" rx="9" fill="#fff" opacity=".82"/><text x="90" y="100" fill="var(--c)">E</text>' +
-      '<rect x="114" y="74" width="36" height="36" rx="9" fill="#fff"/><text x="132" y="100" fill="var(--c)">A</text>' +
-      '<rect x="156" y="74" width="36" height="36" rx="9" fill="none" stroke="#fff" stroke-width="3"/><text x="174" y="100" fill="#fff">T</text>' +
-    '</g>',
+    wmT(18,54,44,'ECHO',{a:'start',w:122})+
+    '<path d="M156 23q11 13 0 26M174 13q20 23 0 46"'+WM_LINE+' stroke-width="6"/>'+
+    wmTile(38,91,40,'B',26)+wmTile(86,91,40,'E',26)+wmTile(134,91,40,'A',26)+wmTile(182,91,40,'T',26,{out:1}),
 
-  /* TAP TRAIL: numbered breadcrumb nodes trailing smoothly into TRAIL */
+  /* TAP TRAIL: numbered stops joined in order, over a TAP tag and TRAIL */
   trail:
-    '<path d="M40 30C68 10 92 48 124 28s46-12 62 10" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" opacity=".82"/>' +
-    '<g text-anchor="middle" class="wmt" font-size="14">' +
-      '<circle cx="38" cy="32" r="13" fill="#fff"/><text x="38" y="37" fill="var(--c)">1</text>' +
-      '<circle cx="110" cy="32" r="13" fill="#fff"/><text x="110" y="37" fill="var(--c)">2</text>' +
-      '<circle cx="182" cy="32" r="13" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="37" fill="#fff">3</text>' +
-    '</g>' +
-    '<text x="64" y="96" text-anchor="middle" fill="#fff" class="wmt" font-size="38">TAP</text>' +
-    '<text x="155" y="96" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="34" letter-spacing=".5">TRAIL</text>',
+    '<path d="M34 36L110 24L186 36"'+WM_LINE+' stroke-width="6"/>'+
+    ['1','2','3'].map((n,i)=>'<circle cx="'+(34+i*76)+'" cy="'+(i===1?24:36)+'" r="15" fill="#fff"/>'+wmT(34+i*76,(i===1?24:36)+7,19,n,{k:1})).join('')+
+    wmTag(18,70,74,42,'TAP',24,50)+
+    wmT(100,106,40,'TRAIL',{a:'start',w:102}),
 
-  /* LETTER SWAP: Puzzlit "SCRAMBLE IT" inspired tilted ribbon + swapping double-arrow tiles */
+  /* LETTER SWAP: the LETTER tag over SWAP tiles, the middle two turning past each other */
   anagram:
-    '<g transform="rotate(-4 110 42)">' +
-      '<rect x="18" y="18" width="184" height="44" rx="12" fill="#fff"/>' +
-      '<text x="110" y="51" text-anchor="middle" fill="var(--c)" class="wmt" font-size="33" letter-spacing="2.5">LETTER</text>' +
-    '</g>' +
-    '<path d="M52 72c10-9 26-9 36 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' +
-    '<path d="M84 65l5 7-8 1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<path d="M168 108c-10 9-26 9-36 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' +
-    '<path d="M136 115l-5-7 8-1" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<g transform="rotate(3 110 94)">' +
-      '<rect x="52" y="75" width="116" height="34" rx="10" fill="none" stroke="#fff" stroke-width="3"/>' +
-      '<text x="110" y="101" text-anchor="middle" fill="#fff" class="wmt" font-size="27" letter-spacing="4">SWAP</text>' +
-    '</g>',
+    wmTag(18,12,184,42,'LETTER',27,132)+
+    wmTile(38,90,40,'S',26)+wmTile(86,86,40,'W',26,{rot:-12})+wmTile(134,94,40,'A',26,{rot:12})+wmTile(182,90,40,'P',26),
 
-  /* WORD PAIRS: twin paired cards linked by crisp horizontal connectors */
+  /* WORD PAIRS: two tags joined by one line, a matched pair */
   pairs:
-    '<rect x="18" y="18" width="128" height="40" rx="12" fill="#fff"/>' +
-    '<text x="82" y="48" text-anchor="middle" fill="var(--c)" class="wmt" font-size="30" letter-spacing="2">WORD</text>' +
-    '<path d="M150 38h28a10 10 0 0 1 10 10v6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>' +
-    '<path d="M70 86H42a10 10 0 0 1-10-10v-6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>' +
-    '<circle cx="188" cy="54" r="4.5" fill="#fff"/><circle cx="32" cy="70" r="4.5" fill="#fff"/>' +
-    '<rect x="74" y="66" width="128" height="40" rx="12" fill="none" stroke="#fff" stroke-width="3.2"/>' +
-    '<text x="138" y="96" text-anchor="middle" fill="#fff" class="wmt" font-size="30" letter-spacing="2">PAIRS</text>',
+    wmTag(18,12,116,42,'WORD',27,88)+
+    '<path d="M134 33H168Q184 33 184 49V70"'+WM_LINE+' stroke-width="7"/>'+
+    '<path d="M36 54V75Q36 91 52 91H86"'+WM_LINE+' stroke-width="7"/>'+
+    wmTag(86,70,116,42,'PAIRS',27,92),
 
-  /* SURE THING: tilted stamp pill with bold checkmark + THING */
+  /* SURE THING: a SURE tag stamped with a tick, over THING */
   sure:
-    '<g transform="rotate(-4 110 42)">' +
-      '<rect x="26" y="16" width="128" height="48" rx="14" fill="#fff"/>' +
-      '<text x="90" y="51" text-anchor="middle" fill="var(--c)" class="wmt" font-size="35" letter-spacing="1.5">SURE</text>' +
-      '<circle cx="176" cy="40" r="20" fill="none" stroke="#fff" stroke-width="3.8"/>' +
-      '<path d="M167 40l6.5 6.5 13-13.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '</g>' +
-    '<text x="110" y="104" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="3">THING</text>',
+    wmTag(18,12,128,44,'SURE',30,92)+
+    '<circle cx="178" cy="34" r="22" fill="#fff"/>'+
+    '<path d="M167 34l7 7 13-14" fill="none" stroke="var(--c)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'+
+    wmT(110,108,44,'THING',{w:184}),
 
-  /* BEAT KEEPER: 4 vertical rhythm tile lanes hitting a bright bar above KEEPER */
+  /* BEAT KEEPER: notes falling down four lanes onto the hit line, beside BEAT; the KEEPER tag below */
   beat:
-    '<g fill="#fff">' +
-      '<rect x="34" y="14" width="22" height="28" rx="6" opacity=".48"/>' +
-      '<rect x="78" y="8" width="22" height="36" rx="6" opacity=".88"/>' +
-      '<rect x="122" y="20" width="22" height="24" rx="6" opacity=".62"/>' +
-      '<rect x="166" y="10" width="22" height="34" rx="6"/>' +
-    '</g>' +
-    '<line x1="22" y1="54" x2="198" y2="54" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>' +
-    '<text x="110" y="80" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="2">BEAT</text>' +
-    '<text x="110" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="24" letter-spacing="4" opacity=".9">KEEPER</text>',
+    '<g fill="#fff"><rect x="18" y="30" width="16" height="20" rx="5"/><rect x="39" y="12" width="16" height="20" rx="5"/><rect x="60" y="34" width="16" height="16" rx="5"/><rect x="81" y="20" width="16" height="20" rx="5"/></g>'+
+    '<path d="M18 57H97"'+WM_LINE+' stroke-width="5"/>'+
+    wmT(108,56,44,'BEAT',{a:'start',w:94})+
+    wmTag(18,70,184,42,'KEEPER',27,136),
 
-  /* TURN IT: bold TURN + circular curved rotation arrow hugging a rotated IT square */
+  /* TURN IT: TURN over an IT tile caught mid-turn between two turning arrows */
   rotate:
-    '<text x="80" y="72" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">TURN</text>' +
-    '<g transform="translate(166 64)">' +
-      '<path d="M-24 -22a32 32 0 1 1 8 48" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>' +
-      '<path d="M-27 -13l3-11 10 5" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<g transform="rotate(16)">' +
-        '<rect x="-20" y="-20" width="40" height="40" rx="10" fill="#fff"/>' +
-        '<text x="0" y="10" text-anchor="middle" fill="var(--c)" class="wmt" font-size="25">IT</text>' +
-      '</g>' +
-    '</g>',
+    wmT(110,54,48,'TURN',{w:184})+
+    '<g transform="rotate(-14 110 90)"><rect x="80" y="70" width="60" height="40" rx="10" fill="#fff"/>'+wmT(110,100.5,28,'IT',{k:1})+'</g>'+
+    '<path d="M60 108Q40 86 62 66"'+WM_LINE+' stroke-width="7"/><path d="M52 64H63V75"'+WM_LINE+' stroke-width="7"/>'+
+    '<path d="M160 72Q180 94 158 114"'+WM_LINE+' stroke-width="7"/><path d="M168 114H157V103"'+WM_LINE+' stroke-width="7"/>',
 
-  /* ODD ONE OUT: 3 circles + 1 tilted outlier diamond/square popping out */
+  /* ODD ONE OUT: three circles and one tilted square that does not belong, over ODD and a ONE OUT tag */
   odd:
-    '<g fill="#fff">' +
-      '<circle cx="48" cy="28" r="10" opacity=".62"/>' +
-      '<circle cx="84" cy="28" r="10" opacity=".62"/>' +
-      '<circle cx="120" cy="28" r="10" opacity=".62"/>' +
-      '<g transform="translate(164 28) rotate(16)"><rect x="-11" y="-11" width="22" height="22" rx="5"/></g>' +
-    '</g>' +
-    '<text x="64" y="88" text-anchor="middle" fill="#fff" class="wmt" font-size="42">ODD</text>' +
-    '<rect x="122" y="54" width="72" height="26" rx="8" fill="#fff"/>' +
-    '<text x="158" y="74" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19" letter-spacing="1.5">ONE</text>' +
-    '<g transform="rotate(7 158 98)">' +
-      '<text x="158" y="104" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="26" letter-spacing="2">OUT</text>' +
-    '</g>',
+    '<g fill="#fff"><circle cx="37" cy="34" r="19"/><circle cx="85" cy="34" r="19"/><circle cx="133" cy="34" r="19"/></g>'+
+    '<rect x="166" y="17" width="34" height="34" rx="6" fill="#fff" transform="rotate(18 183 34)"/>'+
+    wmT(18,108,40,'ODD',{a:'start',w:80})+
+    wmTag(106,70,96,42,'ONE OUT',19,76),
 
-  /* QUICK CATCH: slanted speed lines + fast italic QUICK + burst reticle around CATCH */
+  /* QUICK CATCH: QUICK speeds in on motion lines; CATCH is held in a catching frame */
   catch:
-    '<g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".68">' +
-      '<line x1="16" y1="30" x2="40" y2="30"/>' +
-      '<line x1="10" y1="42" x2="32" y2="42"/>' +
-      '<line x1="20" y1="54" x2="38" y2="54"/>' +
-    '</g>' +
-    '<text x="122" y="54" text-anchor="middle" fill="#fff" class="wmt" font-size="37" font-style="italic" letter-spacing=".5">QUICK</text>' +
-    '<path d="M32 76v-6h6M188 76v-6h-6M32 104v6h6M188 104v6h-6" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<text x="110" y="102" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing="2">CATCH</text>',
+    '<path d="M18 22H42M26 36H46M18 50H42"'+WM_LINE+' stroke-width="6"/>'+
+    wmT(68,54,44,'QUICK',{a:'start',w:134,tr:'skewX(-12)'})+
+    '<path d="M24 82V72H38M182 72H196V82M196 100V110H182M38 110H24V100"'+WM_LINE+' stroke-width="6"/>'+
+    wmT(110,104,34,'CATCH',{w:132}),
 
-  /* WORD TRAIN: WORD as four coupled letter wagons on wheels, rolling over TRAIN on its rail */
+  /* WORD TRAIN: WORD as four coupled wagons on wheels, TRAIN on its rail */
   chain:
-    '<rect x="22" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="42" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">W</text>' +
-    '<rect x="70" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="90" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">O</text>' +
-    '<rect x="118" y="14" width="40" height="34" rx="7" fill="#fff"/><text x="138" y="38.92" text-anchor="middle" fill="var(--c)" class="wmt" font-size="22">R</text>' +
-    '<rect x="167.5" y="15.5" width="37" height="31" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="186" y="38.92" text-anchor="middle" fill="#fff" class="wmt" font-size="22">D</text>' +
-    '<path d="M62 36h8M110 36h8M158 36h8" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>' +
-    '<g fill="#fff"><circle cx="32" cy="54" r="4.5"/><circle cx="52" cy="54" r="4.5"/><circle cx="80" cy="54" r="4.5"/><circle cx="100" cy="54" r="4.5"/><circle cx="128" cy="54" r="4.5"/><circle cx="148" cy="54" r="4.5"/><circle cx="176" cy="54" r="4.5"/><circle cx="196" cy="54" r="4.5"/></g>' +
-    '<text x="110" y="98" text-anchor="middle" fill="#fff" class="wmt" font-size="38" letter-spacing="2">TRAIN</text>' +
-    '<path d="M26 110h168" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>' +
-    '<path d="M40 110v6M72 110v6M104 110v6M136 110v6M168 110v6" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/>',
+    '<path d="M54 32H70M102 32H118M150 32H166"'+WM_LINE+' stroke-width="6"/>'+
+    ['W','O','R','D'].map((c,i)=>{ const x=38+i*48; return '<rect x="'+(x-18)+'" y="14" width="36" height="34" rx="7" fill="#fff"/>'+wmT(x,40,24,c,{k:1})+
+      '<circle cx="'+(x-9)+'" cy="54" r="5" fill="#fff"/><circle cx="'+(x+9)+'" cy="54" r="5" fill="#fff"/>'; }).join('')+
+    wmT(110,100,42,'TRAIN',{w:170})+
+    '<path d="M20 110H200"'+WM_LINE+' stroke-width="5"/>',
 
-  /* PIPE UP: a thick elbow pipe runs under PIPE and turns up into the UP tile */
+  /* PIPE UP: a hollow pipe runs along the bottom and turns up into the UP tag */
   pipes:
-    '<path d="M22 18v64a16 16 0 0 0 16 16h108" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>' +
-    '<path d="M14 40h16M14 74h16M70 90v16" stroke="var(--c)" stroke-width="3" stroke-linecap="round"/>' +
-    '<text x="104" y="62" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="1">PIPE</text>' +
-    '<rect x="144" y="76" width="60" height="40" rx="11" fill="#fff"/>' +
-    '<text x="174" y="104" text-anchor="middle" fill="var(--c)" class="wmt" font-size="25" letter-spacing="1">UP</text>' +
-    '<path d="M180 64V24M170 34l10-10 10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    wmT(18,62,46,'PIPE',{a:'start',w:116})+
+    '<path d="M24 98H151Q175 98 175 74V48"'+WM_LINE+' stroke-width="18"/>'+
+    '<path d="M24 98H151Q175 98 175 74V48" fill="none" stroke="var(--c)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'+
+    wmTag(146,10,58,38,'UP',24,34),
 
-  /* GLOBE DROP: a wireframe globe with a map pin dropping onto it, beside GLOBE and a DROP pill */
+  /* GLOBE DROP: the globe is the O of GLOBE, with a pin dropping onto it; the DROP tag below */
   globe:
-    '<g fill="none" stroke="#fff" stroke-width="3.2">' +
-      '<circle cx="52" cy="66" r="38"/>' +
-      '<ellipse cx="52" cy="66" rx="16" ry="38"/>' +
-      '<path d="M14 66h76M19.7 46h64.6M19.7 86h64.6" stroke-width="2.6" opacity=".8"/>' +
-    '</g>' +
-    '<path d="M70 56c-9-11-14-17-14-23a14 14 0 0 1 28 0c0 6-5 12-14 23z" fill="#fff" stroke="var(--c)" stroke-width="3"/>' +
-    '<circle cx="70" cy="33" r="5" fill="var(--c)"/>' +
-    '<text x="156" y="60" text-anchor="middle" fill="#fff" class="wmt" font-size="34" letter-spacing=".5">GLOBE</text>' +
-    '<rect x="112" y="72" width="88" height="36" rx="18" fill="#fff"/>' +
-    '<text x="156" y="98" text-anchor="middle" fill="var(--c)" class="wmt" font-size="23" letter-spacing="2">DROP</text>',
+    wmT(30,68,40,'GL',{a:'start',w:54})+
+    '<circle cx="110" cy="50" r="20"'+WM_LINE+' stroke-width="5"/>'+
+    '<ellipse cx="110" cy="50" rx="7.5" ry="20"'+WM_LINE+' stroke-width="4.5"/><path d="M91 50H129"'+WM_LINE+' stroke-width="4.5"/>'+
+    '<path d="M110 31C102 22 100 18 100 14a10 10 0 0 1 20 0c0 4-2 8-10 17z" fill="#fff"/><circle cx="110" cy="14" r="3.6" fill="var(--c)"/>'+
+    wmT(136,68,40,'BE',{a:'start',w:54})+
+    wmTag(18,76,184,38,'DROP',25,84),
 
-  /* SUM STACK: a 1-3-2 / 4-5 / 9 number pyramid where each block is the sum of the two below it, beside SUM STACK */
+  /* SUM STACK: a number pyramid, each block the sum of the two below, one still blank; SUM and a STACK tag */
   stack:
-    '<rect x="45" y="12" width="26" height="26" rx="6" fill="#fff"/><text x="58" y="31.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">9</text>' +
-    '<rect x="31" y="41" width="26" height="26" rx="6" fill="#fff"/><text x="44" y="60.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">4</text>' +
-    '<rect x="59" y="41" width="26" height="26" rx="6" fill="#fff"/><text x="72" y="60.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">5</text>' +
-    '<rect x="17" y="70" width="26" height="26" rx="6" fill="#fff"/><text x="30" y="89.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">1</text>' +
-    '<rect x="46.5" y="71.5" width="23" height="23" rx="6" fill="none" stroke="#fff" stroke-width="3"/><text x="58" y="89.12" text-anchor="middle" fill="#fff" class="wmt" font-size="17">3</text>' +
-    '<rect x="73" y="70" width="26" height="26" rx="6" fill="#fff"/><text x="86" y="89.12" text-anchor="middle" fill="var(--c)" class="wmt" font-size="17">2</text>' +
-    '<text x="156" y="58" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="1">SUM</text>' +
-    '<text x="156" y="96" text-anchor="middle" fill="#fff" opacity=".8" class="wmt" font-size="31" letter-spacing="1">STACK</text>',
+    wmTile(63,36,28,'9',19)+wmTile(48.5,67,28,'4',19)+wmTile(77.5,67,28,'5',19)+
+    wmTile(34,98,28,'1',19)+wmTile(63,98,28,'',19,{out:1})+wmTile(92,98,28,'2',19)+
+    wmT(118,60,44,'SUM',{a:'start',w:84})+
+    wmTag(118,72,84,40,'STACK',20,66),
 
-  /* COLOR SPILL: COLOR as board cells the paint has flooded (filled) or not yet reached (outlined), dripping into SPILL */
+  /* COLOR SPILL: COLOR cells the paint has flooded (solid, dripping) or not reached yet (outlined), over SPILL */
   spill:
-    '<rect x="23" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="38" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">C</text>' +
-    '<rect x="59" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="74" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">O</text>' +
-    '<rect x="95" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="110" y="31.84" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19">L</text>' +
-    '<rect x="132.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="146" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">O</text>' +
-    '<rect x="168.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3"/><text x="182" y="31.84" text-anchor="middle" fill="#fff" class="wmt" font-size="19">R</text>' +
-    '<path d="M66 40v12a5 5 0 0 0 10 0V40M106 40v6a4 4 0 0 0 8 0v-6" fill="#fff"/>' +
-    '<text x="110" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">SPILL</text>' +
-    '<path d="M44 112h132" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/>',
+    wmTile(35,30,34,'C',22)+wmTile(72.5,30,34,'O',22)+wmTile(110,30,34,'L',22)+
+    wmTile(147.5,30,34,'O',22,{out:1})+wmTile(185,30,34,'R',22,{out:1})+
+    '<g fill="#fff"><rect x="29" y="40" width="12" height="22" rx="6"/><rect x="104" y="40" width="12" height="16" rx="6"/></g>'+
+    wmT(110,104,44,'SPILL',{w:150})+
+    '<rect x="32" y="108" width="156" height="6" rx="3" fill="#fff"/>',
 
-  /* SLIDE SAFARI: letter tiles with one gap, the D about to slide up into it */
+  /* SLIDE SAFARI: SLIDE as puzzle tiles with the D still sliding into its row, over SAFARI */
   safari:
-    '<rect x="22" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="37.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">S</text><rect x="58" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="73.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">L</text><rect x="94" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="109.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">I</text><rect x="131.5" y="11.5" width="27" height="27" rx="7" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" opacity=".6"/><rect x="166" y="10" width="30" height="30" rx="7" fill="#fff"/><text x="181.0" y="31.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">E</text><rect x="130" y="48" width="30" height="30" rx="7" fill="#fff"/><text x="145.0" y="69.9" text-anchor="middle" fill="var(--c)" class="wmt" font-size="19.2">D</text><path d="M172 70V52M165 59l7-7 7 7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text x="110" y="114" text-anchor="middle" fill="#fff" class="wmt" font-size="33" letter-spacing="2">SAFARI</text>',
+    wmTile(35,30,34,'S',22)+wmTile(72.5,30,34,'L',22)+wmTile(110,30,34,'I',22)+
+    wmTile(147.5,40,34,'D',22,{rot:6})+wmTile(185,30,34,'E',22)+
+    wmT(110,108,40,'SAFARI',{w:176}),
 
-  /* SLIP OUT: the bar leaving by the door */
+  /* SLIP OUT: the SLIP bar leaving through the gap, past a blocking bar, OUT */
   slip:
-    '<rect x="22" y="14" width="118" height="42" rx="13" fill="#fff"/><text x="81" y="47" text-anchor="middle" fill="var(--c)" class="wmt" font-size="34" letter-spacing="2">SLIP</text><path d="M152 35h34M174 22l13 13-13 13" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="22" y="68" width="34" height="42" rx="10" fill="#fff" opacity=".45"/><text x="130" y="106" text-anchor="middle" fill="#fff" class="wmt" font-size="44" letter-spacing="3">OUT</text>',
+    wmTag(18,14,142,40,'SLIP',27,76)+
+    '<path d="M170 20L186 34L170 48"'+WM_LINE+' stroke-width="7"/>'+
+    '<path d="M200 12V24M200 44V56"'+WM_LINE+' stroke-width="5"/>'+
+    '<rect x="18" y="66" width="32" height="46" rx="8" fill="#fff"/>'+
+    wmT(62,110,48,'OUT',{a:'start',w:124}),
 
-  /* PLOT IT: a field split into numbered rectangles */
+  /* PLOT IT: a field split into rectangles: PLOT in one, clue numbers in two, the last one filled with IT */
   plots:
-    '<rect x="20" y="14" width="180" height="96" rx="12" fill="none" stroke="#fff" stroke-width="5"/><path d="M20 66h180M136 66v44M164 14v52" stroke="#fff" stroke-width="5"/><text x="92" y="54" text-anchor="middle" fill="#fff" class="wmt" font-size="38" letter-spacing="2">PLOT</text><text x="182" y="50" text-anchor="middle" fill="#fff" class="wmt" font-size="25" opacity=".75">6</text><rect x="138.5" y="68.5" width="59" height="39" rx="8" fill="#fff"/><text x="168" y="100" text-anchor="middle" fill="var(--c)" class="wmt" font-size="32">IT</text><text x="78" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="27" opacity=".75">12</text>',
+    '<rect x="20" y="14" width="180" height="96" rx="10"'+WM_LINE+' stroke-width="6"/>'+
+    '<path d="M150 14V62M20 62H200M110 62V110"'+WM_LINE+' stroke-width="5"/>'+
+    wmT(85,51,34,'PLOT',{w:104})+wmT(175,51,28,'6')+wmT(65,98,28,'12')+
+    '<rect x="116" y="68" width="78" height="36" rx="6" fill="#fff"/>'+wmT(155,96,26,'IT',{k:1}),
 
-  /* CAT NAPS: a sleeping cat face and drifting z letters */
+  /* CAT NAPS: the CAT tag has ears (it is the cat), dozing off into Zs, over NAPS */
   catnap:
-    '<path d="M24 58V14q0-5 5-3l13 9h16l13-9q5-2 5 3v44q0 14-26 14T24 58z" fill="#fff"/><path d="M33 43q6 6 12 0M55 43q6 6 12 0" fill="none" stroke="var(--c)" stroke-width="4" stroke-linecap="round"/><path d="M46 53h8l-4 5z" fill="var(--c)"/><text x="142" y="62" text-anchor="middle" fill="#fff" class="wmt" font-size="50" letter-spacing="2">CAT</text><text x="98" y="113" text-anchor="middle" fill="#fff" class="wmt" font-size="42" letter-spacing="2">NAPS</text><text x="176" y="100" text-anchor="middle" fill="#fff" class="wmt" font-size="24" opacity=".8">z</text><text x="194" y="86" text-anchor="middle" fill="#fff" class="wmt" font-size="18" opacity=".55">z</text>',
+    '<path d="M24 26L32 6L50 22ZM96 22L114 6L122 26Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'+
+    wmTag(18,20,110,40,'CAT',28,68)+
+    wmT(156,58,32,'Z')+wmT(188,34,24,'Z')+
+    wmT(18,110,46,'NAPS',{a:'start',w:184}),
 
-  /* LETTER LOOP: the two Os are wheel stops joined by a swipe */
+  /* LETTER LOOP: LETTER over L-O-O-P, the two Os are stops on the letter wheel joined by a swipe */
   loop:
-    '<text x="110" y="46" text-anchor="middle" fill="#fff" class="wmt" font-size="40" letter-spacing="2">LETTER</text><text x="46" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="48">L</text><circle cx="89" cy="91" r="19" fill="none" stroke="#fff" stroke-width="8"/><circle cx="133" cy="91" r="19" fill="none" stroke="#fff" stroke-width="8"/><path d="M89 91q22-26 44 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".7"/><circle cx="89" cy="91" r="5" fill="#fff"/><circle cx="133" cy="91" r="5" fill="#fff"/><text x="178" y="108" text-anchor="middle" fill="#fff" class="wmt" font-size="48">P</text>'
+    wmT(110,52,42,'LETTER',{w:184})+
+    wmT(24,108,44,'L',{a:'start'})+
+    '<circle cx="86" cy="92" r="17"'+WM_LINE+' stroke-width="7"/><circle cx="134" cy="92" r="17"'+WM_LINE+' stroke-width="7"/>'+
+    '<path d="M86 92H134"'+WM_LINE+' stroke-width="6"/><circle cx="86" cy="92" r="5" fill="#fff"/><circle cx="134" cy="92" r="5" fill="#fff"/>'+
+    wmT(162,108,44,'P',{a:'start'})
 };
 
 function wordmarkSVG(id, fallbackName){
