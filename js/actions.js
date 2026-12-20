@@ -11,6 +11,8 @@ onAct({
   usehint:()=>takeHint(),
   closegame:()=>closeGame(),
   hint:()=>useHint(),
+  greset:()=>askReset(),
+  gresetgo:()=>doReset(),
   calm:d=>{ calMonth=addMonths(calMonth+'-01',Number(d.k)).slice(0,7); renderView(); },
   godate:d=>goDate(d.d),
   gold:()=>openGold(),
