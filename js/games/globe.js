@@ -33,25 +33,30 @@ const GLOBE_CITIES=('Paris|France|48.86|2.35|0|Europe;London|United Kingdom|51.5
   'Novosibirsk|Russia|55.01|82.93|2|Asia;Yakutsk|Russia|62.03|129.73|2|Asia;Bucharest|Romania|44.43|26.10|2|Europe;Kyiv|Ukraine|50.45|30.52|2|Europe;'+
   'Edinburgh|United Kingdom|55.95|-3.19|2|Europe;Marrakesh|Morocco|31.63|-8.01|2|Africa').split(';').map(s=>{ const p=s.split('|'); return {name:p[0],country:p[1],lat:+p[2],lon:+p[3],tier:+p[4],cont:p[5]}; });
 
-/* land mask, built once: an equirectangular 720×360 bitmap (half a degree a pixel) painted from LAND_RINGS */
-let GLOBE_MASK=null;
-function globeMask(){
-  if(GLOBE_MASK) return GLOBE_MASK;
+/* the coloured map, built once: flat, 1440×720 (a quarter degree a pixel), three bytes a pixel */
+let GLOBE_MAP=null;
+function globeMap(){
+  if(GLOBE_MAP) return GLOBE_MAP;
   const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const cv=document.createElement('canvas'); cv.width=720; cv.height=360;
-  const g=cv.getContext('2d'); g.fillStyle='#fff';
-  for(const part of LAND_RINGS.split(' ')){
+  const cv=document.createElement('canvas'); cv.width=1440; cv.height=720;
+  const g=cv.getContext('2d');
+  const paint=rings=>{ for(const part of rings.split(' ')){
     const nums=[]; let i=0;
     while(i<part.length){ let v=0,sh=0,c; do{ c=A.indexOf(part[i++]); v|=(c&31)<<sh; sh+=5; }while(c&32); nums.push(v&1?-(v+1)/2:v/2); }
-    let x=0,y=0; g.beginPath();
-    for(let k=0;k<nums.length;k+=2){ x+=nums[k]; y+=nums[k+1]; const px=(x/2+180)*2, py=(90-y/2)*2; k?g.lineTo(px,py):g.moveTo(px,py); }
-    g.closePath(); g.fill();
-  }
-  /* Hawaii is too small for the simplified outlines, but Honolulu is one of the cities */
-  for(const [lat,lon] of [[21.5,-158],[20.8,-156.5],[19.6,-155.5]]) g.fillRect(Math.round((lon+180)*2)-1,Math.round((90-lat)*2)-1,2,2);
-  const d=g.getImageData(0,0,720,360).data, m=new Uint8Array(720*360);
-  for(let j=0;j<m.length;j++) m[j]=d[j*4+3]>100?1:0;
-  return GLOBE_MASK=m;
+    let x=720,y=360,lo=1440,hi=0; const pts=[];
+    for(let k=0;k<nums.length;k+=2){ x+=nums[k]; y-=nums[k+1]; pts.push(x,y); lo=Math.min(lo,x); hi=Math.max(hi,x); }
+    /* outlines that run over the date line are drawn again on the other side of the map */
+    for(const off of [0,lo<0?1440:0,hi>1440?-1440:0]){ g.beginPath(); for(let k=0;k<pts.length;k+=2) g.lineTo(pts[k]+off,pts[k+1]); g.closePath(); g.fill(); if(!off&&lo>=0&&hi<=1440) break; }
+  } };
+  g.fillStyle='#fff'; paint(LAND_RINGS); g.globalCompositeOperation='destination-out'; paint(LAKE_RINGS);
+  const d=g.getImageData(0,0,1440,720).data, m=new Uint8Array(1440*720*3);
+  const near=x=>{ x=((x%30)+30)%30; return Math.min(x,30-x)<.25; }, col=Array.from({length:1440},(_,u)=>near((u+.5)/4));
+  for(let v=0,k=0;v<720;v++){
+    const lat=90-(v+.5)/4, al=Math.abs(lat), t=Math.min(1,al/50), ice=Math.max(0,Math.min(1,(al-60)/16)), row=near(lat);
+    const R=(88+t*40)*(1-ice)+228*ice, G=(168-t*10)*(1-ice)+236*ice, B=(84+t*20)*(1-ice)+240*ice;
+    for(let u=0;u<1440;u++,k+=3){ const land=d[(v*1440+u)*4+3]/255, grid=row||col[u], r=grid?50:28, g=grid?118:92, b=grid?200:170;
+      m[k]=r+(R-r)*land; m[k+1]=g+(G-g)*land; m[k+2]=b+(B-b)*land; } }
+  return GLOBE_MAP=m;
 }
 const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)*r;
   const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*6371*Math.asin(Math.min(1,Math.sqrt(h))); };
@@ -62,7 +67,7 @@ IMPL.globe=function(el){
   const R5=5, rounds=shuffle(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier))).slice(0,R5);
   const per=100/R5, D=Math.PI/180;
   let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0;
-  let cv, ctx, img, S=0, R=0, mask=null;
+  let cv, ctx, img, S=0, R=0, map=null;
   const ses=gSession;
 
   function proj(lat,lon){
@@ -77,22 +82,20 @@ IMPL.globe=function(el){
     const y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
     return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))/D, lon:Math.atan2(x2,z2)/D};
   }
-  /* coarse = 2×2 blocks, four times quicker: used while the globe is moving */
+  /* coarse = 3×3 blocks, many times quicker: used while the globe is moving */
   function render(coarse){
-    raf=0; const q=coarse===true?2:1; if(ses!==gSession||!cv||!cv.isConnected) return;
-    const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
+    raf=0; const q=coarse===true?3:1; if(ses!==gSession||!cv||!cv.isConnected) return;
+    const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), K=720/Math.PI;
     for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
       for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
-        if(d>1){ const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); continue; }
-        const z=Math.sqrt(1-d), y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
-        const lat=Math.asin(y1)/D, lon=Math.atan2(x2,z2)/D;
-        const land=mask[Math.min(359,((90-lat)*2)|0)*720+(((lon+180)*2)|0)%720];
-        const sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
-        let r,g,b;
-        if(land){ const al=Math.abs(lat), t=Math.min(1,al/50), ice=Math.max(0,Math.min(1,(al-60)/16));
-          r=(88+t*40)*(1-ice)+228*ice; g=(168-t*10)*(1-ice)+236*ice; b=(84+t*20)*(1-ice)+240*ice; }
-        else { r=28;g=92;b=170; const gl=Math.abs(((lat%30)+30)%30)<.5||Math.abs(((lon%30)+30)%30)<.5; if(gl){ r+=22;g+=26;b+=30; } }
-        px[o]=r*sh; px[o+1]=g*sh; px[o+2]=b*sh; px[o+3]=255; if(q>1) spread(px,o);
+        if(d>1){ { const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); } continue; }
+        const z=Math.sqrt(1-d), z1=-y*sa+z*ca, u=(Math.atan2(x*cl+z1*sl,-x*sl+z1*cl)+Math.PI)*K, v=(Math.PI/2-Math.asin(y*ca+z*sa))*K, sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
+        if(q>1){ const k=(Math.min(719,v|0)*1440+(u|0)%1440)*3; px[o]=map[k]*sh; px[o+1]=map[k+1]*sh; px[o+2]=map[k+2]*sh; px[o+3]=255; spread(px,o); continue; }
+        /* at rest, blend the four nearest map pixels so coasts are smooth */
+        const uu=u+1439.5, vv=Math.max(0,Math.min(718.999,v-.5)), u0=uu|0, v0=vv|0, fu=uu-u0, fv=vv-v0, w=v0*1440, a0=u0%1440, a1=(u0+1)%1440,
+          k0=(w+a0)*3, k1=(w+a1)*3, k2=k0+4320, k3=k1+4320, f3=fu*fv, f2=fv-f3, f1=fu-f3, f0=1-fu-f2;
+        for(let c=0;c<3;c++) px[o+c]=(map[k0+c]*f0+map[k1+c]*f1+map[k2+c]*f2+map[k3+c]*f3)*sh;
+        px[o+3]=255;
       }
     }
     ctx.putImageData(img,0,0);
@@ -110,12 +113,12 @@ IMPL.globe=function(el){
     }
     if(guess) dot(guess.lat,guess.lon,'#E5484D','');
   }
-  function spread(px,o){ const w=S*4; for(const t of [o+4,o+w,o+w+4]){ px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
+  function spread(px,o){ const w=S*4; for(let r=0;r<3;r++) for(let c=r?0:1;c<3;c++){ const t=o+r*w+c*4; px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
   function dot(lat,lon,col,ch){
     const p=proj(lat,lon); if(!p.vis) return;
     const r=S/30; ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=S/120;
-    ctx.beginPath(); ctx.arc(p.x,p.y-r*1.3,r,0,7); ctx.moveTo(p.x-r*.6,p.y-r*.8); ctx.lineTo(p.x,p.y); ctx.lineTo(p.x+r*.6,p.y-r*.8); ctx.fill(); ctx.stroke();
-    if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.3); }
+    ctx.lineJoin='round'; ctx.beginPath(); ctx.arc(p.x,p.y-r*1.7,r,Math.PI*.82,Math.PI*.18); ctx.lineTo(p.x,p.y); ctx.closePath(); ctx.stroke(); ctx.fill();
+    if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.7); }
   }
   const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>render(true)); };
   /* smooth spin to a spot (shortest way round) */
@@ -134,9 +137,9 @@ IMPL.globe=function(el){
       gMsg(msg||(guess?'Drag to spin. Tap again to move your pin.':'Drag to spin the globe, then tap to place your pin.'),kind)+
       '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
     cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
-    const css=Math.min(box.clientWidth||320,330); S=Math.min(520,Math.round(css*Math.min(2,window.devicePixelRatio||1)/2)*2); /* even, so 2×2 blocks fit */
+    const css=Math.min(box.clientWidth||320,330); S=Math.min(660,Math.round(css*Math.min(2,window.devicePixelRatio||1)/6)*6); /* a multiple of 3, so 3×3 blocks fit */
     cv.width=cv.height=S; cv.style.width=cv.style.height=css+'px'; R=S/2*.94;
-    ctx=cv.getContext('2d'); img=ctx.createImageData(S,S); mask=globeMask();
+    ctx=cv.getContext('2d'); img=ctx.createImageData(S,S); map=globeMap();
     render(); bind(css);
   }
   function bind(css){
