@@ -381,7 +381,14 @@
 .glq{text-align:center;color:#fff;font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.2}
 .glq span{display:block;font-family:inherit;font-weight:600;font-size:14px;opacity:.85;margin-top:2px}
 .glbox{display:flex;justify-content:center;width:100%}
-.glcv{touch-action:none;cursor:grab;border-radius:50%;max-width:100%}
+.glview{position:relative;border-radius:26px;overflow:hidden;max-width:100%}
+.glview canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.glcv{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.glcv:focus-visible{outline:3px solid #fff;outline-offset:-3px;border-radius:26px}
+.glzoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.glz{width:40px;height:40px;padding:0;border:0;border-radius:12px;background:rgba(255,255,255,.94);color:#18162B;font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.28)}
+.glz:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
+.glz:disabled{opacity:.45}
 .glcv:active{cursor:grabbing}
 .glgo{align-self:center;min-width:160px}
 /* Sum Stack */

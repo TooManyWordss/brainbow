@@ -58,6 +58,58 @@ function globeMap(){
       m[k]=r+(R-r)*land; m[k+1]=g+(G-g)*land; m[k+2]=b+(B-b)*land; } }
   return GLOBE_MAP=m;
 }
+/* The relief globe, drawn by the graphics chip: one canvas kept between rounds. base.webp is the whole world; t<row><col>.webp are
+   eight sharper pieces, fetched only when zoomed in on them. Relief from Natural Earth (public domain, naturalearthdata.com).
+   Without WebGL 2 this is null, and the game paints globeMap() on a plain canvas instead. */
+let GLOBE_GL;
+function globeGL(){
+  if(GLOBE_GL!==undefined) return GLOBE_GL;
+  const cv=document.createElement('canvas'), gl=cv.getContext('webgl2',{alpha:true,antialias:false,depth:false}); if(!gl) return GLOBE_GL=null;
+  const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); return o; }, pr=gl.createProgram();
+  gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){ vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(p,0.,1.); }'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float; uniform sampler2D t; uniform float S,R,W,tile; uniform vec4 rot,box; out vec4 o;
+void main(){
+  vec2 p=(gl_FragCoord.xy-S*.5)/R; float d=dot(p,p);
+  if(d>1.){ if(tile>.5) discard; float a=max(0.,1.-(sqrt(d)-1.)/.05); a*=a*.55; o=vec4(vec3(.55,.78,1.)*a,a); return; }
+  float z=sqrt(1.-d), y1=p.y*rot.x+z*rot.y, z1=-p.y*rot.y+z*rot.x;
+  vec2 u=vec2(atan(p.x*rot.z+z1*rot.w,-p.x*rot.w+z1*rot.z)*.15915494+.5,.5-asin(clamp(y1,-1.,1.))*.31830989);
+  if(tile>.5){ u=(u-box.xy)/box.zw; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) discard; }
+  /* how many map pixels fall on one screen pixel: worked out, not measured, so there is no seam at the date line */
+  vec3 c=textureLod(t,u,max(0.,log2(W/(6.2831853*R*max(z,.25))))).rgb;
+  float zoom=clamp((R/S-.47)/1.2,0.,1.), l=max(0.,dot(vec3(p,z),vec3(-.35,.45,.82)));
+  c*=mix(.5+.56*l,1.,zoom*.8);
+  c=mix(c,vec3(.55,.78,1.),pow(1.-z,3.)*.55);
+  float a=min(1.,(1.-sqrt(d))*R+.5); o=vec4(c*a,a);
+}`));
+  gl.linkProgram(pr); if(!gl.getProgramParameter(pr,gl.LINK_STATUS)) return GLOBE_GL=null;
+  gl.useProgram(pr); gl.bindVertexArray(gl.createVertexArray()); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const U={}; ['S','R','W','tile','rot','box'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+  const tex=(src,w,h,wrap)=>{ const x=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,x); gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    if(w) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,src); else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,src);
+    gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap?gl.REPEAT:gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); return x; };
+  const G=GLOBE_GL={cv,changed:null,next:0,baseW:1440,base:tex(globeMap(),1440,720,true)}, tiles=new Map();
+  const load=async name=>{ const im=new Image(); im.src='js/games/globe/'+name+'.webp'; await im.decode(); if(GLOBE_GL!==G||gl.isContextLost()) throw 0; return im; };
+  const tell=()=>{ if(G.changed) G.changed(); };
+  const getBase=()=>{ G.next=Infinity; load('base').then(im=>{ const old=G.base; G.base=tex(im,0,0,true); G.baseW=im.width; gl.deleteTexture(old); tell(); }).catch(()=>{ G.next=Date.now()+5000; }); };
+  /* need: the pieces on screen now. The five used most recently are kept */
+  G.draw=(S,R,ca,sa,cl,sl,need)=>{
+    if(G.baseW===1440&&Date.now()>G.next) getBase();
+    if(cv.width!==S) cv.width=cv.height=S; gl.viewport(0,0,S,S); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(U.S,S); gl.uniform1f(U.R,R); gl.uniform4f(U.rot,ca,sa,cl,sl); gl.uniform1f(U.W,G.baseW); gl.uniform1f(U.tile,0);
+    gl.bindTexture(gl.TEXTURE_2D,G.base); gl.drawArrays(gl.TRIANGLES,0,3);
+    if(G.baseW===1440) return;
+    gl.uniform1f(U.tile,1); gl.uniform1f(U.W,8192);
+    for(const k of need){ let t=tiles.get(k);
+      if(!t){ t={x:null}; tiles.set(k,t); load('t'+k).then(im=>{ if(tiles.get(k)===t){ t.x=tex(im); tell(); } }).catch(()=>{ if(tiles.get(k)===t) setTimeout(()=>tiles.delete(k),4000); }); }
+      else { tiles.delete(k); tiles.set(k,t); }
+      if(t.x){ gl.uniform4f(U.box,+k[1]/4,+k[0]/2,.25,.5); gl.bindTexture(gl.TEXTURE_2D,t.x); gl.drawArrays(gl.TRIANGLES,0,3); } }
+    for(const [k,t] of tiles){ if(tiles.size<=5) break; if(need.has(k)) continue; tiles.delete(k); if(t.x) gl.deleteTexture(t.x); }
+  };
+  cv.addEventListener('webglcontextlost',()=>{ if(GLOBE_GL===G) GLOBE_GL=undefined; tell(); });
+  return G;
+}
 const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)*r;
   const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*6371*Math.asin(Math.min(1,Math.sqrt(h))); };
 
@@ -66,8 +118,8 @@ IMPL.globe=function(el){
   const CFG=byDiff([{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}]);
   const R5=5, rounds=shuffle(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier))).slice(0,R5);
   const per=100/R5, D=Math.PI/180;
-  let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0;
-  let cv, ctx, img, S=0, R=0, map=null;
+  let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0, zoom=1, GL=null;
+  const ZMAX=8; let cv, ctx, img, css=330, S=0, R=0, map=null;
   const ses=gSession;
 
   function proj(lat,lon){
@@ -82,9 +134,18 @@ IMPL.globe=function(el){
     const y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
     return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))/D, lon:Math.atan2(x2,z2)/D};
   }
-  /* coarse = 3×3 blocks, many times quicker: used while the globe is moving */
+  const turn=()=>[Math.cos(view.lat*D),Math.sin(view.lat*D),Math.cos(view.lon*D),Math.sin(view.lon*D)];
   function render(coarse){
-    raf=0; const q=coarse===true?3:1; if(ses!==gSession||!cv||!cv.isConnected) return;
+    raf=0; if(ses!==gSession||!cv||!cv.isConnected) return; R=S/2*.94*zoom;
+    if(GL){ /* ask for the sharper pieces once the whole-world picture would look soft */
+      const need=new Set(); if(R>700) for(let j=0;j<7;j++) for(let i=0;i<7;i++){ const g=unproj(S*i/6,S*j/6); if(g) need.add((g.lat<0?'1':'0')+Math.min(3,((g.lon+180)/90)|0)); }
+      GL.draw(S,R,...turn(),need); ctx.clearRect(0,0,S,S);
+    } else paint(coarse===true);
+    marks();
+  }
+  /* without WebGL: coarse = 3×3 blocks, many times quicker, used while the globe is moving */
+  function paint(coarse){
+    const q=coarse?3:1;
     const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), K=720/Math.PI;
     for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
       for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
@@ -99,6 +160,8 @@ IMPL.globe=function(el){
       }
     }
     ctx.putImageData(img,0,0);
+  }
+  function marks(){
     const Q=rounds[ri];
     if(shown&&guess){ /* great-circle arc from the pin to the real spot */
       ctx.strokeStyle='#fff'; ctx.lineWidth=S/150; ctx.setLineDash([S/60,S/90]); ctx.beginPath(); let pen=false;
@@ -121,39 +184,70 @@ IMPL.globe=function(el){
     if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.7); }
   }
   const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>render(true)); };
-  /* smooth spin to a spot (shortest way round) */
-  function spinTo(lat,lon,ms){
-    const a={...view}, dl=((lon-a.lon+540)%360)-180, t0=performance.now(), my=++spinId;
-    (function step(now){ if(my!==spinId||ses!==gSession) return;
-      const t=Math.min(1,(now-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-      view.lon=a.lon+dl*e; view.lat=a.lat+(lat-a.lat)*e; render(t<1); if(t<1) requestAnimationFrame(step); })(t0);
+  /* smooth spin (shortest way round) and zoom to a spot */
+  function spinTo(lat,lon,ms,zm){
+    const a={...view}, z0=zoom, dl=((lon-a.lon+540)%360)-180, t0=performance.now(), my=++spinId;
+    (function step(){ if(my!==spinId||ses!==gSession) return;
+      const t=Math.min(1,(performance.now()-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      view.lon=a.lon+dl*e; view.lat=a.lat+(lat-a.lat)*e; if(zm) zoom=z0*Math.pow(zm/z0,e); render(t<1); if(t<1) requestAnimationFrame(step); else zoomBtns(); })();
   }
+  const clampView=()=>{ view.lat=Math.max(-85,Math.min(85,view.lat)); view.lon=((view.lon+540)%360+360)%360-180; };
+  function zoomBtns(){ el.querySelectorAll('[data-z]').forEach(b=>{ b.disabled=b.dataset.z>0?zoom>ZMAX-.01:zoom<1.01; }); }
+  /* zoom, keeping the spot under (px,py) where it is */
+  function zoomAt(z,px,py){
+    z=Math.max(1,Math.min(ZMAX,z)); const g=px==null?null:unproj(px,py); zoom=z; R=S/2*.94*zoom;
+    if(g&&z>1) for(let k=0;k<3;k++){ const h=unproj(px,py); if(!h) break; view.lon+=((g.lon-h.lon+540)%360)-180; view.lat+=g.lat-h.lat; clampView(); }
+    zoomBtns();
+  }
+  function pan(dx,dy){ const k=(S/css)/R/D; view.lat+=dy*k; view.lon-=dx*k/Math.max(.3,Math.cos(view.lat*D)); clampView(); }
   let spinId=0;
   function draw(msg,kind){
     pips(ri,R5); const Q=rounds[ri];
     el.innerHTML='<div class="gwrap glwrap">'+
       '<div class="glq">Where is <b>'+esc(Q.name)+'</b>?'+(CFG.cty&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
-      '<div class="glbox"><canvas class="glcv" aria-label="Globe. Drag to spin, tap to place your pin."></canvas></div>'+
-      gMsg(msg||(guess?'Drag to spin. Tap again to move your pin.':'Drag to spin the globe, then tap to place your pin.'),kind)+
+      '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
+        '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
+      gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
       '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
     cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
-    const css=Math.min(box.clientWidth||320,330); S=Math.min(660,Math.round(css*Math.min(2,window.devicePixelRatio||1)/6)*6); /* a multiple of 3, so 3×3 blocks fit */
-    cv.width=cv.height=S; cv.style.width=cv.style.height=css+'px'; R=S/2*.94;
-    ctx=cv.getContext('2d'); img=ctx.createImageData(S,S); map=globeMap();
-    render(); bind(css);
+    GL=globeGL(); css=Math.min(box.clientWidth||320,360,Math.max(250,innerHeight*.5));
+    S=Math.round(Math.min(GL?1080:660,css*Math.min(GL?3:2,window.devicePixelRatio||1))/6)*6; /* a multiple of 3, so 3×3 blocks fit */
+    const vw=el.querySelector('.glview'); vw.style.width=vw.style.height=css+'px'; cv.width=cv.height=S; ctx=cv.getContext('2d');
+    if(GL){ GL.cv.className='glrelief'; GL.cv.setAttribute('aria-hidden','true'); vw.prepend(GL.cv); GL.changed=()=>{ if(ses===gSession&&cv.isConnected){ if(!globeGL()||globeGL()!==GL) draw(); else redraw(); } }; }
+    else { img=ctx.createImageData(S,S); map=globeMap(); }
+    zoom=1; R=S/2*.94; render(); zoomBtns(); bind();
   }
-  function bind(css){
-    let p0=null, moved=false, v0=null;
-    cv.onpointerdown=e=>{ if(gPaused) return; p0=[e.clientX,e.clientY]; v0={...view}; moved=false; spinId++; try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
-    cv.onpointermove=e=>{ if(!p0) return; const dx=e.clientX-p0[0], dy=e.clientY-p0[1];
-      if(!moved&&Math.hypot(dx,dy)<6) return; moved=true;
-      const k=(S/css)/R/D; view.lon=v0.lon-dx*k; view.lat=Math.max(-80,Math.min(80,v0.lat+dy*k)); redraw(); };
-    cv.onpointerup=e=>{ if(!p0) return; const was=moved; p0=null; if(was){ cancelAnimationFrame(raf); render(); } if(was||shown) return;
-      const r=cv.getBoundingClientRect(), s=S/r.width, g=unproj((e.clientX-r.left)*s,(e.clientY-r.top)*s);
-      if(!g) return; guess=g; sfx('tap'); render();
-      const b=el.querySelector('.glgo'); if(b) b.disabled=false;
-      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'; m.innerHTML='<span class="a-fade">Happy? Tap <b>Drop pin</b>. Or tap again to move it.</span>'; } };
-    cv.onpointercancel=()=>{ p0=null; cancelAnimationFrame(raf); render(); };
+  function bind(){
+    const on=new Map(); let moved=false, vx=0, vy=0, at=0, travel=0, pinch=null;
+    const mid=()=>{ const p=[...on.values()], r=cv.getBoundingClientRect(), s=S/r.width; return {x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])||1,l:r.left,t:r.top,s}; };
+    cv.onpointerdown=e=>{ if(gPaused||e.button>0||on.size>1) return; if(!on.size){ moved=false; travel=0; } spinId++; vx=vy=0; at=performance.now();
+      on.set(e.pointerId,[e.clientX,e.clientY]); if(on.size===2){ moved=true; pinch=mid(); } try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
+    cv.onpointermove=e=>{ const p=on.get(e.pointerId); if(!p||gPaused) return; const dx=e.clientX-p[0], dy=e.clientY-p[1];
+      if(on.size===2){ on.set(e.pointerId,[e.clientX,e.clientY]); const m=mid(); pan(m.x-pinch.x,m.y-pinch.y); zoomAt(zoom*m.d/pinch.d,(m.x-m.l)*m.s,(m.y-m.t)*m.s); pinch=m; redraw(); return; }
+      if(!moved){ travel=Math.hypot(dx,dy); if(travel<6) return; moved=true; }
+      on.set(e.pointerId,[e.clientX,e.clientY]); pan(dx,dy); const now=performance.now(), dt=Math.max(1,now-at); at=now; vx=vx*.6+dx/dt*.4; vy=vy*.6+dy/dt*.4; redraw(); };
+    cv.onpointerup=e=>{ if(!on.delete(e.pointerId)) return; if(on.size){ vx=vy=0; return; }
+      if(moved){ if(performance.now()-at>80) vx=vy=0; fling(vx,vy); return; } if(shown||gPaused) return;
+      const r=cv.getBoundingClientRect(), s=S/r.width; place(unproj((e.clientX-r.left)*s,(e.clientY-r.top)*s)); };
+    cv.onpointercancel=cv.onlostpointercapture=e=>{ if(on.delete(e.pointerId)){ moved=true; if(!on.size) rest(); } };
+    cv.onwheel=e=>{ e.preventDefault(); if(gPaused) return; spinId++; const r=cv.getBoundingClientRect(), s=S/r.width, d=e.deltaY*(e.deltaMode===1?20:1);
+      zoomAt(zoom*Math.exp(-Math.max(-400,Math.min(400,d))*(e.ctrlKey?.01:.003)),(e.clientX-r.left)*s,(e.clientY-r.top)*s); redraw(); if(!GL) gLater(rest,200); };
+    cv.onkeydown=e=>{ if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return; const a={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];
+      if(a){ spinId++; pan(...a); } else if(e.key==='+'||e.key==='=') zoomAt(zoom*1.4); else if(e.key==='-') zoomAt(zoom/1.4); else if(e.key==='Enter'&&!shown) place({...view}); else return;
+      e.preventDefault(); e.stopPropagation(); render(); };
+  }
+  const rest=()=>{ if(!GL){ cancelAnimationFrame(raf); render(); } };
+  /* the globe keeps turning a little after a quick swipe */
+  function fling(vx,vy){
+    if(Math.hypot(vx,vy)<.15||reducedMotion()){ rest(); return; }
+    const cap=Math.min(1,1.2/Math.hypot(vx,vy)), my=++spinId; let t0=performance.now(); vx*=cap; vy*=cap;
+    requestAnimationFrame(function step(){ if(my!==spinId||ses!==gSession) return; if(gPaused){ rest(); return; } const t=performance.now(), dt=Math.min(50,t-t0); t0=t;
+      pan(vx*dt,vy*dt); const f=Math.exp(-dt/180); vx*=f; vy*=f; if(Math.hypot(vx,vy)<.02){ rest(); if(GL) render(); return; } render(true); requestAnimationFrame(step); });
+  }
+  function place(g){
+    if(!g||shown) return; guess={lat:g.lat,lon:g.lon}; sfx('tap'); render();
+    const b=el.querySelector('.glgo'); if(b) b.disabled=false;
+    const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'; m.innerHTML='<span class="a-fade">Happy? Tap <b>Drop pin</b>. Or tap again to move it.</span>'; }
   }
   function drop(){
     if(!guess||shown) return; shown=true; const Q=rounds[ri];
@@ -163,8 +257,8 @@ IMPL.globe=function(el){
     sfx(f>.5?'good':f>0?'tap':'bad');
     const b=el.querySelector('.glgo'); if(b) b.disabled=true;
     const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
-    /* swing round to show both pins */
-    const mid=unprojMid(guess,Q); spinTo(mid.lat,mid.lon,700);
+    /* swing round and zoom so both pins fill the view */
+    const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
     gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
       ri++; guess=null; shown=false; hinted=false;
       if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
@@ -175,11 +269,11 @@ IMPL.globe=function(el){
     const v=[va[0]+vb[0],va[1]+vb[1],va[2]+vb[2]], l=Math.hypot(...v)||1;
     return {lat:Math.max(-70,Math.min(70,Math.asin(v[2]/l)/D)),lon:Math.atan2(v[1],v[0])/D};
   }
-  el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); };
+  el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); const z=e.target.closest('.glz'); if(z&&!shown) spinTo(view.lat,view.lon,220,Math.max(1,Math.min(ZMAX,zoom*(z.dataset.z>0?1.7:1/1.7)))); };
   gHint(()=>{
     if(shown) return null; const Q=rounds[ri];
     if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
-    return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
+    return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800,1.3); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
   });
   draw();
 };

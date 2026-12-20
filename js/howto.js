@@ -116,7 +116,7 @@ const HOWTO={
     Points:['Match the best number of moves for all 70. Extra moves and hints cost a little.'],
     Tips:['Start at the edges: a pipe on the border can’t point off the board.','Corners can only be an end or a bend.']},
   globe:{goal:'Spin the globe and drop your pin on the city.',
-    Instructions:['Drag the globe to spin it.','Tap where you think the city is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
+    Instructions:['Drag the globe to spin it. Pinch, scroll or use + and − to zoom in.','The map shows real mountains, rivers and sea floor: use them as clues.','Tap where you think the city is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
     Hints:['A hint names the continent and turns the globe to face it.'],
     Points:['Each city is worth an equal share of 70. The closer your pin, the more you get.'],
     Tips:['Think about coasts, rivers and neighbours you know.','On harder days the country isn’t named.']},
