@@ -125,7 +125,7 @@ IMPL.forge=function(el){
     const nxt=placed.findIndex(x=>!x); pi=nxt>=0?nxt:p;
     if(checkWin()){
       const pts=Math.max(25,50-5*miss); busy=true; draw('Every cell covered!','ok');
-      gLater(()=>stageClear(miss===0?'Flawless forge!':'Shape forged','+'+pts+' pts',()=>{
+      gLater(()=>stageClear(miss===0?'Flawless forge!':'Shape forged',gPts(pts),()=>{
         total+=pts; li++; if(li<levels.length) start(); else showResult(Math.min(100,total));
       },480),260);
       return;

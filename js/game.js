@@ -416,14 +416,29 @@ function countUp(el,to,ms){
   guard=gLater(()=>{ done=true; cancelAnimationFrame(rafId); el.textContent=to; },ms+150); /* guarantees the final value even if frames are throttled */
 }
 /* the results screen itself is drawn in play.js (drawResult) */
-function showResult(score,sub){
+/* Solving well earns up to 70 points and speed up to 30 more, shared out by how well it was solved, so rushing a bad answer gains nothing.
+   Seconds for full speed points, Easy to Omega; they fade to none at three times that. */
+const SKILL_MAX=70, SPEED_MAX=30;
+const SPEED_SECS={
+  ripple:[30,60,110,170,240], link:[25,45,75,110,150], anagram:[25,45,75,110,150], tumble:[25,50,90,150,220], locks:[40,60,80,130,180],
+  forge:[40,60,90,130,180], path:[30,50,80,120,170], pairs:[25,35,45,55,65], rotate:[18,30,42,60,70], odd:[20,30,35,45,50],
+  pipes:[30,50,80,110,150], globe:[40,45,50,55,60], chain:[40,50,65,80,100], stack:[40,70,100,140,190], spill:[30,40,50,60,75],
+  safari:[45,75,150,200,300], slip:[30,60,100,160,240], plots:[25,45,70,110,160], catnap:[20,40,70,120,180], loop:[25,50,80,110,150]
+};
+const gPts=p=>'+'+Math.round(p*SKILL_MAX/100)+' pts';
+/* 1 = full speed points, 0 = none */
+function speedOf(id,secs,lv){ const t=(SPEED_SECS[id]||[])[lv]; return t?Math.max(0,Math.min(1,(3*t-secs)/(2*t))):1; }
+/* score: how well it was solved, 0-100. speed: only for games that time themselves (0-1), the rest use the clock */
+function showResult(score,sub,speed){
   const g=curGame; if(!g||gStage!=='play') return;
-  const secs=gElapsed(); stopClock(); gResume();
+  const secs=gElapsed();
+  const well=Math.max(0,Math.min(100,score))/100, skillPts=Math.round(well*SKILL_MAX), speedPts=Math.round(well*SPEED_MAX*(speed!=null?Math.max(0,Math.min(1,speed)):speedOf(g.id,secs,diffLv())));
+  score=skillPts+speedPts; stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
   const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze}=finishGame(score,secs);
   gStage='done'; $('#playbar').hidden=true;
-  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv()};
+  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,skillPts,speedPts,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv()};
   if(typeof window!=='undefined') window._lastResult=resultData;
   drawResult(resultData);
 }

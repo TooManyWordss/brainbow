@@ -109,7 +109,7 @@ IMPL.pipes=function(el){
       const pts=Math.max(per*.35,per*(1-over/(par*1.5))-hints*per*.1); total+=pts;
       sfx('good'); if(gridEl) gridEl.classList.add('ppdone');
       if(msgEl){ msgEl.className='gmsg ok'; msgEl.innerHTML='<span class="a-fade">'+(over?'Flowing! '+moves+' moves (best '+par+')':'Flowing! Best possible moves')+'</span>'; }
-      gLater(()=>stageClear('✓ Flowing','+'+Math.round(pts)+' pts',()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),380);
+      gLater(()=>stageClear('✓ Flowing',gPts(pts),()=>{ bi++; if(bi<boards.length) startBoard(); else showResult(Math.round(total)); }),380);
     }
   }
   el.onpointerdown=e=>{

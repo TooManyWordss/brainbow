@@ -1,287 +1,94 @@
 'use strict';
-/* Target Tumble — combine numbers with +, −, ×, ÷ until you hit the target */
+/* Target Tumble — the sum is already laid out, like _ × _ + _ − _ = 24. Put every number in a blank so it comes true.
+   Normal maths rules: × and ÷ before + and −. */
 IMPL.tumble=function(el){
-  const OPN={'+':'add','−':'subtract','×':'multiply','÷':'divide'}, OPS=['+','−','×','÷'];
-  function calc(a,o,c){ if(o==='+')return a+c; if(o==='−')return a-c; if(o==='×')return a*c; return (c!==0&&a%c===0)?a/c:null; }
-  /* fewest fusions needed to reach T from these numbers (up to maxD), memoised with commutative pruning */
-  function minFusions(nums,T,maxD){
-    const memo=new Map();
-    const rec=(list,d)=>{
-      if(list.includes(T)) return true;
-      if(!d||list.length<2) return false;
-      const key=list.slice().sort((a,b)=>a-b).join(',')+'|'+d;
-      if(memo.has(key)) return memo.get(key);
-      let ok=false;
-      const seenPair=new Set();
-      outer: for(let x=0;x<list.length;x++) for(let y=0;y<list.length;y++){
-        if(x===y) continue;
-        const vx=list[x], vy=list[y];
-        const pk=vx+','+vy;
-        if(seenPair.has(pk)) continue;
-        seenPair.add(pk);
-        for(const o of OPS){
-          if((o==='+'||o==='×')&&x>y) continue;
-          const r=calc(vx,o,vy); if(r===null) continue;
-          const next=[]; for(let k=0;k<list.length;k++) if(k!==x&&k!==y) next.push(list[k]);
-          next.push(r);
-          if(rec(next,d-1)){ ok=true; break outer; }
-        }
-      }
-      memo.set(key,ok); return ok;
-    };
-    for(let d=0;d<=maxD;d++) if(rec(nums,d)) return d;
-    return Infinity;
+  /* k = numbers, ops allowed, biggest number, biggest target, most arrangements that may work out of all the different ones */
+  const CFG=byDiff([{k:3,ops:'+−',mx:12,t:30,sol:2},{k:4,ops:'+−×',mx:12,t:80,sol:3},{k:5,ops:'+−×',mx:14,t:150,sol:4},{k:6,ops:'+−×÷',mx:16,t:250,sol:5},{k:7,ops:'+−×÷',mx:20,t:400,sol:6}]);
+  const OPN={'+':'plus','−':'minus','×':'times','÷':'divided by'};
+  function value(n,ops){
+    let sum=0, cur=n[0], sign=1;
+    for(let i=0;i<ops.length;i++){ const o=ops[i], x=n[i+1]; if(o==='×') cur*=x; else if(o==='÷') cur/=x; else { sum+=sign*cur; sign=o==='+'?1:-1; cur=x; } }
+    return sum+sign*cur;
   }
-  /* generated rounds: [tiles, biggest tile, fewest fusions needed, target range] */
-  const CFG=byDiff([{n:3,mx:9,par:[1,2],t:[5,40]},{n:4,mx:9,par:[2,2],t:[10,80]},{n:4,mx:12,par:[3,3],t:[20,150]},
-    {n:5,mx:12,par:[3,3],t:[40,300]},{n:5,mx:15,par:[4,4],t:[100,999]}]);
-  function makeRound(){
-    for(let tries=0;tries<3000;tries++){
-      const n=Array.from({length:CFG.n},()=>1+rnd(CFG.mx));
-      let list=n.slice(); const steps=CFG.par[0]+rnd(CFG.par[1]-CFG.par[0]+1);
-      for(let k=0;k<steps;k++){ const x=rnd(list.length); let y=rnd(list.length-1); if(y>=x) y++;
-        const r=calc(list[x],pick(OPS),list[y]); if(r===null||r<1) { list=null; break; }
-        list=list.filter((_,i)=>i!==x&&i!==y).concat([r]); }
-      if(!list) continue; const t=list[list.length-1];
-      if(t<CFG.t[0]||t>CFG.t[1]||n.includes(t)) continue;
-      const par=minFusions(n,t,CFG.par[1]);
-      if(par>=CFG.par[0]&&par<=CFG.par[1]) return {n,t,par};
+  const same=(a,b)=>Math.abs(a-b)<1e-9;
+  /* how many different fillings hit the target (equal numbers count once); stops after max */
+  function ways(nums,ops,t,max){
+    const a=nums.slice().sort((x,y)=>x-y), used=a.map(()=>false), p=[]; let c=0;
+    const go=()=>{ if(c>max) return; if(p.length===a.length){ if(same(value(p,ops),t)) c++; return; }
+      for(let i=0;i<a.length;i++){ if(used[i]||(i&&a[i]===a[i-1]&&!used[i-1])) continue; used[i]=true; p.push(a[i]); go(); p.pop(); used[i]=false; } };
+    go(); return c;
+  }
+  function make(){
+    let best=null;
+    for(let t=0;t<400&&!(best&&(best.c<=CFG.sol||t>60&&best.c<=CFG.sol*3));t++){
+      const ops=Array.from({length:CFG.k-1},()=>pick([...CFG.ops]));
+      /* use a good mix: at least one × or ÷ where they are allowed, never two in a row, and not all the same */
+      if(CFG.k>3&&!ops.some(o=>o==='×'||o==='÷')||ops.some((o,i)=>i&&'×÷'.includes(o)&&'×÷'.includes(ops[i-1]))||new Set(ops).size<Math.min(CFG.ops.length,CFG.k>5?3:2)) continue;
+      const n=Array.from({length:CFG.k},()=>1+rnd(CFG.mx));
+      ops.forEach((o,i)=>{ if(o==='÷'){ const d=2+rnd(5); n[i+1]=d; n[i]=d*(2+rnd(Math.max(1,Math.floor(CFG.mx/d)-1))); } else if(o==='×'){ n[i]=2+rnd(8); n[i+1]=2+rnd(8); } });
+      const goal=value(n,ops); if(goal<3||goal>CFG.t||goal!==Math.round(goal)||new Set(n).size<CFG.k-1) continue;
+      const c=ways(n,ops,goal,best?best.c:60); if(!best||c<best.c) best={n,ops,t:goal,c};
     }
-    return {n:[2,3,5,7],t:17,par:2};
-  }
-  const rounds=[makeRound(),makeRound(),makeRound()];
-  let ri=0,tiles,selA=-1,selB=-1,op=null,fusions,total=0,hist,eqs,fresh=-1,busy=false,hit=false,spent=0;
-  let exprA=null,exprOp=null,exprB=null,swapBtn=null,tileBtns=new Map(),opRowEl=null,opBtns=new Map(),msgEl=null;
-
-  function aliveIdx(){ return tiles.map((t,i)=>t.used?-1:i).filter(i=>i>=0); }
-  function alive(){ return tiles.filter(t=>!t.used); }
-  function autoSelectTwo(){
-    const ids=aliveIdx();
-    if(ids.length===2){ selA=ids[0]; selB=ids[1]; op=null; }
-  }
-  function setMsg(msg,kind){
-    if(!msgEl) return;
-    msgEl.className='gmsg'+(kind?' '+kind:'');
-    msgEl.innerHTML=msg?'<span class="a-fade">'+msg+'</span>':'';
-  }
-  function clearHints(){
-    el.querySelectorAll('.hintglow').forEach(n=>n.classList.remove('hintglow'));
-  }
-
-  function start(newRound){
-    if(newRound) spent=0;
-    tiles=rounds[ri].n.map(v=>({v,used:false}));
-    selA=-1; selB=-1; op=null; fusions=0; hist=[]; eqs=[]; busy=false; hit=false;
-    autoSelectTwo();
-    buildBoard();
-  }
-
-  function buildBoard(msg,kind){
-    const R=rounds[ri];
-    pips(ri,rounds.length);
-    el.innerHTML='<div class="gwrap">'+
-      '<div class="ghud">'+
-        '<span class="gpill num">Moves '+spent+'</span>'+
-        '<span class="gpill'+(spent>R.par?' bad':' gold')+' num">Par '+R.par+'</span>'+
-      '</div>'+
-      '<div class="target'+(hit?' hit':'')+'"><b class="num">'+R.t+'</b></div>'+
-      '<div class="tumble-expr" aria-live="polite">'+
-        '<span class="texpr-v num" data-ea>?</span>'+
-        '<span class="texpr-op" data-eo>?</span>'+
-        '<span class="texpr-v num" data-eb>?</span>'+
-        '<button class="tac texpr-swap" data-r="swap" aria-label="Swap numbers" title="Swap order" hidden>⇄</button>'+
-      '</div>'+
-      '<div class="tilerow">'+tiles.map((t,i)=>t.used?'':'<button class="tac ntile drg'+(i===fresh?' a-pop':'')+(hit&&t.v===R.t?' good':'')+'" data-i="'+i+'">'+t.v+'</button>').join('')+'</div>'+
-      '<div class="oprow">'+OPS.map(o=>'<button data-o="'+o+'" class="tac" aria-label="'+OPN[o]+'">'+o+'</button>').join('')+'</div>'+
-      '<div class="eqs">'+eqs.map((q,i)=>'<span class="'+(i===eqs.length-1&&fresh>=0?'a-fade':'')+'">'+q+'</span>').join('')+'</div>'+
-      gMsg(msg,kind)+
-      gBar([['undo','Undo',!hist.length||busy]],[['reset','Restart',!hist.length||busy]])+'</div>';
-    exprA=el.querySelector('[data-ea]');
-    exprOp=el.querySelector('[data-eo]');
-    exprB=el.querySelector('[data-eb]');
-    swapBtn=el.querySelector('[data-r="swap"]');
-    opRowEl=el.querySelector('.oprow');
-    msgEl=el.querySelector('.gmsg');
-    tileBtns=new Map();
-    el.querySelectorAll('.ntile[data-i]').forEach(b=>tileBtns.set(+b.dataset.i,b));
-    opBtns=new Map();
-    el.querySelectorAll('.oprow [data-o]').forEach(b=>opBtns.set(b.dataset.o,b));
-    fresh=-1;
-    patchSelection(msg,kind,true);
-  }
-
-  function patchSelection(msg,kind,initial){
-    const both=selA>=0&&selB>=0;
-    if(exprA){
-      exprA.textContent=selA>=0?String(tiles[selA].v):'?';
-      exprA.classList.toggle('on',selA>=0);
+    if(!best){
+      const ops=Array.from({length:CFG.k-1},(_,i)=>i%2===0?'+':'−');
+      const n=Array.from({length:CFG.k},(_,i)=>i+2);
+      best={n,ops,t:value(n,ops),c:1};
     }
-    if(exprOp){
-      exprOp.textContent=op||'?';
-      exprOp.classList.toggle('on',!!op);
-    }
-    if(exprB){
-      exprB.textContent=selB>=0?String(tiles[selB].v):'?';
-      exprB.classList.toggle('on',selB>=0);
-    }
-    if(swapBtn) swapBtn.hidden=!both;
-    tileBtns.forEach((b,i)=>{
-      b.classList.toggle('sel',i===selA||i===selB);
-    });
-    if(opRowEl) opRowEl.classList.toggle('has-res',both);
-    OPS.forEach(o=>{
-      const b=opBtns.get(o); if(!b) return;
-      b.classList.toggle('sel',op===o);
-      if(both){
-        const r=calc(tiles[selA].v,o,tiles[selB].v);
-        b.disabled=r===null||busy;
-        b.setAttribute('aria-label',OPN[o]+(r!==null?' equals '+r:' unavailable'));
-        b.innerHTML='<span class="op-sym">'+o+'</span><span class="op-res num">'+(r!==null?r:'—')+'</span>';
-      } else {
-        b.disabled=selA<0||busy;
-        b.setAttribute('aria-label',OPN[o]);
-        if(b.childElementCount||b.textContent!==o) b.textContent=o;
-      }
-    });
-    if(!initial){
-      clearHints();
-      if(msg!==undefined) setMsg(msg,kind);
-      else if(msgEl&&msgEl.textContent) setMsg('');
-    }
+    /* tapping the numbers in the order shown must never be an answer */
+    let tiles; for(let t=0;t<40;t++){ tiles=shuffle(best.n); if(!same(value(tiles,best.ops),best.t)) break; }
+    return {ops:best.ops,t:best.t,sol:best.n,tiles};
   }
-
-  function finishRound(){
-    const R=rounds[ri], over=Math.max(0,spent-R.par), pts=Math.max(10,34-8*over);
-    hit=true; busy=true; buildBoard('Target hit!','ok');
-    gLater(()=>stageClear(over===0?'Right on par!':'Target hit','+'+pts+' pts',()=>{
-      total+=pts; ri++; if(ri<rounds.length) start(true); else showResult(Math.min(100,total));
-    },480),260);
+  const rounds=[make(),make(),make()];
+  let ri=0,slots,total=0,tries=0,hints=0,locked,busy=false;
+  const R=()=>rounds[ri];
+  function start(){ slots=R().sol.map(()=>-1); locked=new Set(); tries=0; hints=0; busy=false; draw('Use every number once'); }
+  function draw(msg,kind){
+    pips(ri,rounds.length); const P=R(), full=!slots.includes(-1), val=full?value(slots.map(i=>P.tiles[i]),P.ops):null, hit=full&&same(val,P.t);
+    el.innerHTML='<div class="gwrap"><div class="ttgoal"><span>Make</span><b class="num">'+P.t+'</b></div>'+
+      '<div class="ttrow" role="group" aria-label="The sum">'+slots.map((t,i)=>{
+        const cell='<button class="tts tac'+(t>=0?' full drg':'')+(locked.has(i)?' lock':'')+(full?(hit?' good':' bad'):'')+'" data-s="'+i+'"'+(busy||locked.has(i)?' disabled':'')+' aria-label="Blank '+(i+1)+(t>=0?', '+P.tiles[t]:', empty')+'">'+(t>=0?P.tiles[t]:'')+'</button>';
+        /* a sign stays on the same line as the number after it */
+        return '<span class="ttp">'+(i?'<i aria-label="'+OPN[P.ops[i-1]]+'">'+P.ops[i-1]+'</i>':'')+cell+(i===slots.length-1?'<i>=</i><b class="num">'+P.t+'</b>':'')+'</span>'; }).join('')+'</div>'+
+      '<div class="tilerow">'+P.tiles.map((v,t)=>{ const u=slots.includes(t); return '<button class="tac ntile'+(u?' gone':' drg')+'" data-t="'+t+'"'+(u||busy?' disabled':'')+'>'+v+'</button>'; }).join('')+'</div>'+
+      gMsg(msg,kind)+gBar([['clear','Clear',busy||slots.every((t,i)=>t<0||locked.has(i))]])+'</div>';
   }
-  function fuse(i,j,o){
-    const a=tiles[i].v, c=tiles[j].v, r=calc(a,o,c);
-    if(r===null){ selA=i; selB=j; op=null; sfx('bad'); patchSelection('Only clean division is allowed','bad'); return; }
-    selA=-1; selB=-1; op=null;
-    hist.push({tiles:tiles.map(t=>({v:t.v,used:t.used})),f:fusions});
-    eqs.push(a+' '+o+' '+c+' = '+r);
-    tiles[i].used=true; tiles[j].used=true; tiles.push({v:r,used:false});
-    fresh=tiles.length-1; fusions++; spent++;
-    if(r===rounds[ri].t){ finishRound(); return; }
-    if(alive().length<2){ sfx('bad'); buildBoard('Out of tiles — undo or restart','bad'); return; }
-    autoSelectTwo();
-    sfx('tap'); buildBoard();
+  function settle(){
+    if(slots.includes(-1)){ sfx('tap'); draw(); return; }
+    const P=R(), v=value(slots.map(i=>P.tiles[i]),P.ops);
+    if(same(v,P.t)){ busy=true; const pts=Math.max(10,100/3-tries*4-hints*7); draw('That is it!','ok'); sfx('good');
+      gLater(()=>stageClear('✓ '+P.t,gPts(pts),()=>{ total+=pts; ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); },450),200); return; }
+    tries++; sfx('bad'); draw('That makes '+String(Math.abs(v-Math.round(v))<1e-9?Math.round(v):v.toFixed(1)).replace('-','−')+', not '+P.t+'. Swap some numbers','bad');
   }
-  function undo(){
-    if(!hist.length||busy) return;
-    const h=hist.pop(); tiles=h.tiles; fusions=h.f; eqs.pop();
-    selA=-1; selB=-1; op=null; autoSelectTwo(); sfx('tap'); buildBoard();
-  }
-  function selectTile(i){
-    if(selA>=0&&op!==null&&selB<0){
-      if(i===selA){ selA=-1; op=null; patchSelection(); return; }
-      fuse(selA,i,op); return;
-    }
-    if(selA>=0&&selB>=0){
-      if(alive().length===2){
-        if(i===selB){ const t=selA; selA=selB; selB=t; sfx('tap'); patchSelection(); }
-        return;
-      }
-      if(i===selA){ selA=selB; selB=-1; op=null; sfx('tap'); patchSelection(); return; }
-      if(i===selB){ selB=-1; op=null; sfx('tap'); patchSelection(); return; }
-      selA=i; selB=-1; op=null; sfx('tap'); patchSelection(); return;
-    }
-    if(selA<0){ selA=i; op=null; sfx('tap'); patchSelection(); return; }
-    if(i===selA){ selA=-1; op=null; patchSelection(); return; }
-    selB=i; op=null; sfx('tap'); patchSelection();
-  }
-
-  /* first step of any shortest fusion sequence that reaches the target, memoized with commutative pruning */
-  function solve(){
-    const T=rounds[ri].t;
-    const st=tiles.map((t,i)=>({v:t.v,i})).filter(x=>!tiles[x.i].used);
-    const failed=new Set();
-    const rec=(list,depth)=>{
-      if(list.some(x=>x.v===T)) return [];
-      if(!depth||list.length<2) return null;
-      const key=list.map(x=>x.v).sort((a,b)=>a-b).join(',')+'|'+depth;
-      if(failed.has(key)) return null;
-      const seenPair=new Set();
-      for(let x=0;x<list.length;x++) for(let y=0;y<list.length;y++){
-        if(x===y) continue;
-        const vx=list[x].v, vy=list[y].v;
-        const pk=vx+','+vy;
-        if(seenPair.has(pk)) continue;
-        seenPair.add(pk);
-        for(const o of OPS){
-          if((o==='+'||o==='×')&&x>y) continue;
-          const r=calc(vx,o,vy); if(r===null) continue;
-          const rest=[]; for(let k=0;k<list.length;k++) if(k!==x&&k!==y) rest.push(list[k]);
-          rest.push({v:r,i:-1});
-          const s=rec(rest,depth-1);
-          if(s) return [{a:list[x],b:list[y],o,r}].concat(s);
-        }
-      }
-      failed.add(key);
-      return null;
-    };
-    for(let d=0;d<st.length;d++){ const s=rec(st,d); if(s) return s; }
-    return null;
-  }
-
-  el.onclick=e=>{
-    const b=e.target.closest('button'); if(!b||b.disabled||busy||gPaused) return;
-    if(b.dataset.r==='reset'){ start(); return; }
-    if(b.dataset.r==='undo'){ undo(); return; }
-    if(b.dataset.r==='swap'){ if(selA>=0&&selB>=0){ const t=selA; selA=selB; selB=t; sfx('tap'); patchSelection(); } return; }
-    if(b.dataset.i!=null){ selectTile(+b.dataset.i); return; }
-    if(b.dataset.o && selA>=0){
-      if(selB>=0){ fuse(selA,selB,b.dataset.o); return; }
-      op=b.dataset.o; sfx('tap'); patchSelection();
-    }
-  };
-  gDrag(el,{src:'.ntile',drop:'.ntile',onDrop:(d,t)=>{
-    if(busy||!t) return; const i=+d.i, j=+t.dataset.i; if(i===j) return;
-    if(selA===i&&op){ fuse(i,j,op); return; }
-    selA=i; selB=j; op=null; sfx('tap'); patchSelection();
-  }});
-  const KEY_OP={'+':'+','-':'−','*':'×','x':'×','X':'×','/':'÷'};
+  function put(t,s){ if(busy) return; if(s==null) s=slots.indexOf(-1); if(s<0||locked.has(s)) return;
+    const from=slots.indexOf(t); if(from===s) return; if(from>=0) slots[from]=slots[s]; slots[s]=t; settle(); }
+  let held=-1; /* a filled blank tapped while the sum is full: the next blank tapped swaps with it */
+  el.onclick=e=>{ if(gPaused||busy) return; const b=e.target.closest('button'); if(!b||b.disabled) return;
+    if(b.dataset.t!=null){ held=-1; put(+b.dataset.t); return; }
+    if(b.dataset.r==='clear'){ held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); return; }
+    if(b.dataset.s!=null){ const s=+b.dataset.s; if(slots[s]<0) return;
+      if(slots.includes(-1)){ slots[s]=-1; sfx('tap'); draw(); return; }
+      if(held<0){ held=s; sfx('tap'); b.classList.add('held'); const m=el.querySelector('.gmsg'); m.className='gmsg'; m.textContent='Now tap the number to swap it with'; return; }
+      const h=held; held=-1; if(h===s){ slots[s]=-1; sfx('tap'); draw(); return; } put(slots[h],s); } };
+  gDrag(el,{src:'.ntile.drg,.tts.full:not(.lock)',drop:'.tts',touchLift:24,onDrop:(d,t)=>{ if(busy||gPaused) return; held=-1; const tile=d.t!=null?+d.t:slots[+d.s];
+    if(t) put(tile,+t.dataset.s); else if(d.s!=null){ slots[+d.s]=-1; sfx('tap'); draw(); } }});
   function onKey(e){
-    if(gPaused||busy||e.metaKey||e.altKey) return;
-    if(e.key==='Backspace'||e.key==='z'||e.key==='Z'){
-      if(hist.length){ e.preventDefault(); undo(); }
-      return;
-    }
-    if(e.ctrlKey) return;
-    if(e.key==='Escape'){
-      if(selA>=0||selB>=0||op){
-        e.preventDefault();
-        if(alive().length===2){ op=null; } else { selA=-1; selB=-1; op=null; }
-        sfx('tap'); patchSelection();
-      }
-      return;
-    }
-    if(e.key>='1'&&e.key<='5'){
-      const ids=aliveIdx(), k=+e.key-1;
-      if(k<ids.length){ e.preventDefault(); selectTile(ids[k]); }
-      return;
-    }
-    const o=KEY_OP[e.key];
-    if(o&&selA>=0){
-      e.preventDefault();
-      if(selB>=0) fuse(selA,selB,o);
-      else { op=o; sfx('tap'); patchSelection(); }
+    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+    if(e.key==='Backspace'){
+      for(let i=slots.length-1;i>=0;i--) if(slots[i]>=0&&!locked.has(i)){ e.preventDefault(); slots[i]=-1; held=-1; sfx('tap'); draw(); return; }
+    } else if(e.key==='Escape'){
+      if(slots.some((t,i)=>t>=0&&!locked.has(i))){ e.preventDefault(); held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); }
+    } else if(/^[1-7]$/.test(e.key)){
+      const t=+e.key-1;
+      if(t<R().tiles.length&&!slots.includes(t)){ e.preventDefault(); held=-1; put(t); }
     }
   }
   gOn(document,'keydown',onKey);
+  /* hint: fix one number of the answer in place */
   gHint(()=>{
-    if(busy) return null;
-    const s=solve(); if(!s) return 'The target can’t be reached from here — try Undo or Restart';
-    if(!s.length) return null;
-    const f=s[0];
-    return ()=>{
-      selA=-1; selB=-1; op=null; autoSelectTwo(); patchSelection();
-      hintShow(el,'Try '+f.a.v+' '+f.o+' '+f.b.v+' = '+f.r+(s.length>1?' · '+(s.length-1)+' more after that':''),
-        '.ntile[data-i="'+f.a.i+'"],.ntile[data-i="'+f.b.i+'"],[data-o="'+f.o+'"]');
-    };
+    if(busy) return null; const P=R(), s=P.sol.findIndex((_,i)=>!locked.has(i)); if(s<0) return null;
+    return ()=>{ hints++; held=-1; let t=slots[s]>=0&&P.tiles[slots[s]]===P.sol[s]?slots[s]:P.tiles.findIndex((v,i)=>v===P.sol[s]&&![...locked].some(k=>slots[k]===i));
+      const from=slots.indexOf(t); if(from>=0) slots[from]=-1; slots[s]=t; locked.add(s);
+      if(slots.includes(-1)){ draw(); hintShow(el,P.sol[s]+' belongs here','.tts[data-s="'+s+'"]'); } else settle(); };
   });
-  start(true);
+  start();
 };

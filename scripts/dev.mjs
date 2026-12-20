@@ -6,6 +6,9 @@
    npm run dev -- --lan        also listen on your Wi-Fi address, to open the app on a phone
    npm run dev:check           only report what is running; starts nothing
 
+   Git worktrees: each checkout serves its own files. If :8765 already serves another checkout, this one takes
+   the next free port (8766, 8767...) and prints it. They share the API on :3001 when one is running.
+
    Why this exists: servers started from an editor or agent session belong to that session and are killed when
    it ends, so the page suddenly "cannot be reached". This launcher runs in its own console window
    (start-dev.cmd), restarts the API if it crashes, refuses to start twice on the same port, and prints a clear
@@ -20,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = path.join(ROOT, 'backend');
 const args = new Set(process.argv.slice(2));
-const WEB_PORT = Number(process.env.WEB_PORT || 8765);
+let WEB_PORT = Number(process.env.WEB_PORT || 8765);
 const API_PORT = Number(process.env.API_PORT || 3001);
 const LAN = args.has('--lan');
 const CHECK_ONLY = args.has('--check');
@@ -36,6 +39,18 @@ function probe(url, ms = 2500) {
     const req = http.get(url, { timeout: ms }, (res) => { res.resume(); resolve(res.statusCode); });
     req.on('timeout', () => { req.destroy(); resolve(0); });
     req.on('error', () => resolve(0));
+  });
+}
+/* which checkout a running dev server serves (main folder or a git worktree): each sends its folder in a header */
+const ROOT_ID = encodeURIComponent(ROOT.toLowerCase());
+function servedRoot(port) {
+  return new Promise((resolve) => {
+    const req = http.request(`http://127.0.0.1:${port}/brainbow.html`, { method: 'HEAD', timeout: 2500 }, (res) => {
+      res.resume(); resolve(res.statusCode === 200 ? (res.headers['x-brainbow-root'] || 'other') : '');
+    });
+    req.on('timeout', () => { req.destroy(); resolve(''); });
+    req.on('error', () => resolve(''));
+    req.end();
   });
 }
 function portOwner(port) {
@@ -55,6 +70,8 @@ function lanAddresses() {
 
 if (CHECK_ONLY) {
   const web = await probe(`http://127.0.0.1:${WEB_PORT}/brainbow.html`);
+  const who = web ? await servedRoot(WEB_PORT) : '';
+  if (who && who !== ROOT_ID) console.log(c(33, `note: :${WEB_PORT} serves ${who === 'other' ? 'another checkout' : decodeURIComponent(who)}, not this folder`));
   const api = await probe(`http://127.0.0.1:${API_PORT}/health`);
   console.log(`web  :${WEB_PORT}  ${web ? c(32, 'up ' + web) : c(31, 'down') + (portOwner(WEB_PORT) ? ' (port held by ' + portOwner(WEB_PORT) + ')' : '')}`);
   console.log(`api  :${API_PORT}  ${api ? c(32, 'up ' + api) : c(31, 'down') + (portOwner(API_PORT) ? ' (port held by ' + portOwner(API_PORT) + ')' : '')}`);
@@ -91,6 +108,7 @@ function startWeb() {
           'Content-Length': st.size,
           /* code is never cached locally, so an edit shows on a normal reload (no Ctrl+Shift+R needed) */
           'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+          'X-Brainbow-Root': ROOT_ID,
         });
         if (req.method === 'HEAD') { res.end(); return; }
         fs.createReadStream(file).pipe(res);
@@ -98,8 +116,13 @@ function startWeb() {
     });
     server.on('error', async (e) => {
       if (e.code === 'EADDRINUSE') {
-        const up = await probe(`http://127.0.0.1:${WEB_PORT}/brainbow.html`);
-        if (up === 200) { log('web', `already running on :${WEB_PORT}, reusing it.`); resolve(null); return; }
+        const who = await servedRoot(WEB_PORT);
+        if (who === ROOT_ID) { log('web', `already running on :${WEB_PORT}, reusing it.`); resolve(null); return; }
+        /* another checkout (the main folder or another worktree) has this port: take the next one, never show its code */
+        if (who && !process.env.WEB_PORT && WEB_PORT < 8775) {
+          log('web', `:${WEB_PORT} is serving another checkout, trying :${WEB_PORT + 1} for this folder.`);
+          WEB_PORT += 1; server.listen(WEB_PORT, LAN ? '0.0.0.0' : '127.0.0.1'); return;
+        }
         log('web', c(31, `port ${WEB_PORT} is taken by ${portOwner(WEB_PORT) || 'another program'}.`),
           `Close it, or run with WEB_PORT=8766.`);
         process.exit(1);

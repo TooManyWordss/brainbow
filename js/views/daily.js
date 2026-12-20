@@ -1,5 +1,5 @@
 'use strict';
-/* --- today (daily): vibrant rainbow mosaic of all 22 games, looping white shine & gleaming gold stars --- */
+/* --- today (daily): vibrant rainbow mosaic of all 22 games --- */
 const fmtDay=(d,o)=>parseDay(d).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
 const starsFor=sc=>sc==null?0:(sc>=90?3:sc>=60?2:1);
 
@@ -17,8 +17,7 @@ const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" 
 
 /* Iconic asymmetric rainbow mosaic: w = wide feature banner, t3 = tall showcase card, t2 = chunky square tile. */
 /* the board's game order: the up-next puzzle is lifted out into the featured tile, the rest flow through SHAPES */
-const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','beat',
-  'sure','echo','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
+const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
 /* geometric bento on a 3-column grid of short rows. Read in order beside the 2x6 featured tile, each run packs to a flat edge:
    sq 1x2 + tall 1x4 | wide 2x3 + box 1x3 | box + wide | pill 3x2 | post 1x5 + wide + sq + sq | cut 2x4 + sq + sq | box x3 | wide + box | box + wide | box x3
    (24 tiles for 25 games; adding or removing a game means rebalancing this list) */
@@ -31,11 +30,6 @@ let calOpen=false;
 
 onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
-  starinfo:()=>{
-    const done=dayDone(playDate), board=dayBoard(playDate), st=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
-    sfx('star1');
-    toast(st+' of '+(board.length*3)+' gold stars earned');
-  }
 });
 
 function spectrumGroups(){
@@ -91,19 +85,17 @@ function calendarHTML(){
 }
 
 function tileStarsHTML(st, sc){
-  return '<span class="ltok" aria-hidden="true"><span class="ltstars">'+
-    [0,1,2].map(i=>'<i class="gstar'+(i<st?' on':'')+'" style="--si:'+i+'">'+DAY_ICONS.star+'</i>').join('')+
-    '</span><b class="num">'+sc+'</b></span>';
+  /* no stars any more: a solved game shows only its score */
+  return '<span class="ltok" aria-hidden="true"><b class="num">'+sc+'</b></span>';
 }
 
 function heroHTML(next, n, totalStars){
   if(!next){
     return '<section class="hero hero-full" aria-label="Full rainbow complete! All '+n+' puzzles solved">'+
       '<div class="hero-kicker"><span class="hero-tag">'+(isToday()?'Full rainbow':'Archive complete')+'</span>'+
-        '<span class="hero-cat num">'+n+' / '+n+' · '+totalStars+' stars</span></div>'+
-      '<div class="hero-stars" aria-hidden="true">'+DAY_ICONS.star+DAY_ICONS.star+DAY_ICONS.star+'</div>'+
+        '<span class="hero-cat num">'+n+' / '+n+'</span></div>'+
       '<h2 class="hero-name">All '+n+' puzzles solved!</h2>'+
-      '<p class="hero-sub">All '+n+' daily puzzles cleared and '+totalStars+' gold stars collected.</p>'+
+      '<p class="hero-sub">All '+n+' daily puzzles cleared. Come back tomorrow for a new rainbow.</p>'+
       '<div class="hero-acts">'+
         '<button class="btn hero-mind" data-act="nav" data-v="live">See rankings</button>'+
         '<button class="btn sm hero-rand" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share</button>'+
@@ -122,7 +114,7 @@ function heroHTML(next, n, totalStars){
 
 function gameTile(g, size, done, idx){
   const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-  const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+  const label=(solved?'Solved ':'Play ')+g.name+(solved?', score '+sc+'. Tap to play again':'');
   /* staggered cascading delay so a rhythmic wave of white shine glides across the mosaic while idling */
   const sd=((idx||0)*0.28).toFixed(2)+'s';
   return '<button class="lt '+size+(solved?' solved':'')+'" style="--c:'+(solved?SOLVED_GREY:g.c)+';--sd:'+sd+'"'+(solved?' data-lit=""':'')+' data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
@@ -141,7 +133,7 @@ const BOARD_MAX=14;
 const BOARD_SEATS=(()=>{
   const kinds=PLAYABLE.map(k=>({ids:GAMES.filter(g=>g.intel===k).map(g=>g.id),q:1}));
   for(let left=Math.min(BOARD_MAX,GAMES.length)-kinds.length;left>0;left--)
-    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>a.q/a.ids.length-b.q/b.ids.length)[0].q++;
+    kinds.filter(k=>k.q<k.ids.length).sort((a,b)=>(a.q+1)/a.ids.length-(b.q+1)/b.ids.length)[0].q++;
   return kinds;
 })();
 function boardShuffle(a,seed){ a=a.slice(); let s=seed|0; for(let i=a.length-1;i>0;i--){ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; const j=((t^t>>>14)>>>0)%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -165,12 +157,21 @@ const RAINBOW=['#D92D2D','#A81F2A','#E2631A','#B4480E','#C98A00','#94650A','#1E8
 /* band geometry in a 360-wide box: the top edge peaks at y=0 and meets the sides at y=RB_S; each band is RB_T thick */
 const RB_W=360, RB_S=60, RB_T=92, RB_H=RB_S+RB_T;
 const RB_PATH='M0 '+RB_S+'Q'+(RB_W/2)+' '+(-RB_S)+' '+RB_W+' '+RB_S+'V'+RB_H+'Q'+(RB_W/2)+' '+(RB_T-RB_S)+' 0 '+RB_H+'Z';
+/* each game on the day's board takes its band's colour as its own colour (g.c), so the game screen, its logo, how-to sheet
+   and progress bar all match the band you tapped: two games per colour, red outside to violet inside. The board rotates
+   daily, so this runs for the date being shown; games off the board go back to their own colour, kept in g.c0. */
+function paintBoard(board){
+  GAMES.forEach(g=>{ if(g.c0==null) g.c0=g.c; g.c=g.c0; });
+  board.forEach((g,i)=>{ g.c=RAINBOW[i%RAINBOW.length]; });
+}
+try{ paintBoard(dayBoard(todayStr())); }catch(e){}
+
 function rainbowHTML(list, done){
   const N=list.length;
   const bands=list.map((g,i)=>{
     const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const col=solved?SOLVED_GREY:RAINBOW[(Math.floor(i/2)%7)*2+i%2];
-    const label=(solved?'Solved ':'Play ')+g.name+(solved?', '+st+' gold '+(st===1?'star':'stars')+', score '+sc+'. Tap to play again':'');
+    const col=solved?SOLVED_GREY:g.c;
+    const label=(solved?'Solved ':'Play ')+g.name+(solved?', score '+sc+'. Tap to play again':'');
     return '<button class="rb'+(solved?' solved':'')+'" style="--c:'+col+';z-index:'+(N-i)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
       '<svg class="rb-arc" viewBox="0 0 '+RB_W+' '+RB_H+'" aria-hidden="true"><path d="'+RB_PATH+'"/></svg>'+
       '<span class="rb-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
@@ -184,8 +185,8 @@ function vDaily(){
   freshToday();
   const today=todayStr();
   const done=dayDone(playDate);
-  const board=adminAll()?allGamesBoard():dayBoard(playDate);
-  const ordered=spectrumGroups().flatMap(b=>b.list).filter(g=>board.includes(g));
+  const board=(typeof adminAll==='function'&&adminAll())?allGamesBoard():dayBoard(playDate);
+  paintBoard(board);
   const n=board.filter(g=>done[g.id]!=null).length;
   const totalStars=board.reduce((a,g)=>a+starsFor(done[g.id]),0);
   const next=board.find(g=>done[g.id]==null)||null;
@@ -196,12 +197,7 @@ function vDaily(){
   /* LOBBY sets the order; a game missing from GAMES (deleted) is skipped, a game missing from LOBBY (new) joins at the end */
   const boardHTML=rainbowHTML(board,done);
 
-  /* interactive 22-segment rainbow progress bar: tap any segment to jump straight to that puzzle */
-  const specBar='<div class="lspec" role="group" aria-label="Daily rainbow progress">'+ordered.map(g=>{
-    const sc=done[g.id], solved=sc!=null, st=starsFor(sc);
-    const tip=g.name+(solved?' · '+'★'.repeat(st)+' '+sc:' · '+DIFFS[dayDiff(playDate,g.id)].n);
-    return '<button class="lseg'+(solved?' on':'')+'" data-act="open" data-g="'+g.id+'" data-seg="'+g.id+'" data-intel="'+g.intel+'" style="--c:'+g.c+'" title="'+esc(tip)+'" aria-label="Open '+esc(tip)+'"></button>';
-  }).join('')+'</div>';
+  /* the rainbow progress lines were removed: the board itself shows what is left */
 
   return '<h1 class="sr">'+(isToday()?'Today':'Puzzles for '+esc(dateLabel))+'</h1><div class="daybar">'+
       '<button class="dtbtn" data-act="caltoggle" aria-expanded="'+(calOpen?'true':'false')+'"'+(calOpen?' aria-controls="daycal"':'')+' aria-label="'+esc(dateLabel)+', '+(calOpen?'hide':'show')+' activity calendar">'+
@@ -214,7 +210,6 @@ function vDaily(){
       '</div>'+
     '</div>'+
     (calOpen?calendarHTML():'')+
-    specBar+
     (next?'':heroHTML(next, n, totalStars))+
     boardHTML+
     (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+

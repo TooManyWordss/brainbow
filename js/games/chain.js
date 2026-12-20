@@ -134,7 +134,7 @@ IMPL.chain=function(el){
     else { over=true; if(held) document.activeElement.blur(); }
     row.className='chrow done a-pop'; row.removeAttribute('aria-label'); row.innerHTML=tiles(w);
     say(esc(prev)+' + '+esc(w)+' ✓','ok');
-    if(over) gLater(()=>stageClear('All aboard!','+'+Math.round(total)+' pts',()=>showResult(Math.round(total))),500);
+    if(over) gLater(()=>stageClear('All aboard!',gPts(total),()=>showResult(Math.round(total))),500);
   }
   function applyRun(b,fresh,isPaste){
     const all=boxes(), at=all.indexOf(b);

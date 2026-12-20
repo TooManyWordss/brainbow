@@ -49,8 +49,6 @@ function buildPuzzleShareText(R,g,dateStr){
   const game=g||(typeof curGame!=='undefined'&&curGame)||(res&&res.gameId&&typeof GAMES!=='undefined'?GAMES.find(x=>x.id===res.gameId):null);
   const d=dateStr||(res&&res.date)||(typeof playDate!=='undefined'&&playDate)||(typeof todayStr==='function'?todayStr():'');
   const score=Math.max(0,Math.min(100,Math.round(Number(res&&res.score)||0)));
-  const st=score>=90?3:score>=60?2:1;
-  const stars='★'.repeat(st)+'☆'.repeat(3-st);
   const lv=(res&&res.diff!=null)?res.diff
     :(game&&typeof dayDiff==='function'?dayDiff(d,game.id):(typeof diffLv==='function'?diffLv():1));
   const diffName=(typeof DIFFS!=='undefined'&&DIFFS[lv])?DIFFS[lv].n:'Medium';
@@ -60,7 +58,7 @@ function buildPuzzleShareText(R,g,dateStr){
   return [
     'Brainbow · '+shareDateLabel(d),
     name+' · '+diffName,
-    stars+' '+score+'/100 · '+shareTimeLabel(secs),
+    score+'/100 · '+shareTimeLabel(secs),
     spec.bar+' '+spec.count+'/'+spec.of+' spectrum'
   ].join('\n');
 }
@@ -70,17 +68,12 @@ function buildDailyShareText(dateStr){
   const done=typeof dayDone==='function'?dayDone(d):((typeof S!=='undefined'&&S&&S.days&&S.days[d])||{});
   const list=typeof dayBoard==='function'?dayBoard(d):[];
   const solvedCount=list.filter(x=>done[x.id]!=null).length;
-  const goldStars=list.reduce((a,x)=>{
-    const sc=done[x.id];
-    return a+(sc==null?0:(sc>=90?3:sc>=60?2:1));
-  },0);
   const spec=shareSpectrumBar(d);
-  const mind=(typeof S!=='undefined'&&S&&S.iq!=null)?S.iq:70;
   const streak=(typeof S!=='undefined'&&S&&S.streakN!=null)?S.streakN:0;
   return [
     'Brainbow · '+shareDateLabel(d),
     'Daily Spectrum: '+spec.count+'/'+spec.of+' · '+solvedCount+'/'+list.length+' solved',
-    '★ '+goldStars+' gold '+(goldStars===1?'star':'stars')+' · Mind '+mind+' · Streak '+streak,
+    'Streak '+streak,
     spec.bar
   ].join('\n');
 }

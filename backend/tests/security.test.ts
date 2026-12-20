@@ -305,7 +305,7 @@ test('Brainbow backend production hardening, security & Phase 2.5 suite', async 
     const cfg = await jsonReq('/v1/config');
     assert.equal(cfg.status, 200);
     assert.equal(cfg.data.features.freeArchiveDays, 7);
-    assert.equal(cfg.data.features.totalGames, 25);
+    assert.equal(cfg.data.features.totalGames, 22);
     assert.equal(cfg.data.contentPacks[testPackKey].version, 1);
 
     // Fetch content pack + verify ETag 304

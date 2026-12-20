@@ -141,7 +141,7 @@ IMPL.stack=function(el){
   function finish(){
     busy=true; patch();
     const pts=Math.max(per*.3,per-wrong*per*.1-hints*per*.15); total+=pts;
-    gLater(()=>stageClear('✓ Stacked','+'+Math.round(pts)+' pts',()=>{ pi++; if(pi<pyr.length) start(); else showResult(Math.round(total)); }),420);
+    gLater(()=>stageClear('✓ Stacked',gPts(pts),()=>{ pi++; if(pi<pyr.length) start(); else showResult(Math.round(total)); }),420);
   }
   el.onpointerdown=e=>{
     if(e.button!==0||!e.isPrimary||gPaused||busy) return;

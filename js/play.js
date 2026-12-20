@@ -18,7 +18,6 @@ const ICO={
   arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2.5h4"/></svg>'
 };
-const AUDIO_GAMES=new Set(['echo','beat']);
 const whenLabel=()=>isToday()?'Today':fmtDay(playDate,{month:'short',day:'numeric'});
 const avgTime=id=>{ const h=S.hist[id]; return h&&h.n?h.t/h.n:null; };
 
@@ -38,15 +37,13 @@ if(typeof onAct==='function'){
 
 function drawIntro(){
   const g=curGame, I=INTEL[g.intel], lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
-  const mutedAudio=AUDIO_GAMES.has(g.id)&&S.prefs&&S.prefs.sound===false;
   $('#gbody').innerHTML='<div class="intro">'+
     '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.back+'</button>'+
       '<span class="ichip">'+esc(whenLabel())+'</span></div>'+
     '<div class="ihero">'+logoHTML(g,'xl')+
       '<div class="imeta"><span>'+esc(I.n)+'</span><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
       '<p class="igoal">'+esc(HOWTO[g.id].goal)+'</p>'+
-      (mutedAudio?'<div class="isolved" role="status" style="flex-wrap:wrap;justify-content:center;gap:8px 10px;border-radius:16px;padding:8px 14px;border-color:rgba(255,255,255,.38);max-width:340px"><span style="white-space:normal">Sound is muted. This puzzle uses audio.</span><button class="btn sm" data-act="unmuteplay" style="background:#fff;color:var(--c);border-color:transparent;box-shadow:0 2px 0 rgba(0,0,0,.22);min-height:32px;padding:4px 12px;font-weight:800">Turn sound on</button></div>':'')+
-      (sc!=null?'<div class="isolved"><span class="istars" aria-hidden="true">'+[0,1,2].map(i=>ICO.star.replace('<svg','<svg class="'+(i<(sc>=90?3:sc>=60?2:1)?'on':'')+'"')).join('')+'</span><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
+      (sc!=null?'<div class="isolved"><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="play">'+ICO.play+(sc!=null?'Play again':'Play puzzle')+'</button>'+
       '<button class="btn block iline" data-act="howto">How to play</button>'+
@@ -83,7 +80,7 @@ function openHintAsk(){
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
-/* results: the headline, then one large panel (points · time · gold and the intelligence / Mind score gains), Continue and Play again */
+/* results: the headline, then one large panel (points · time · gold), Continue and Play again */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
   const g=curGame, st=R.score>=90?3:R.score>=60?2:1;
@@ -108,10 +105,8 @@ function drawResult(R){
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+(R.prevAvg!=null?'Avg '+fmtT(R.prevAvg):'First solve')+'</small></div>'+
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
       '</div>'+
-      '<div class="rgain">'+Object.keys(R.gains||{}).map(k=>{ const G=R.gains[k];
-          return '<div class="lbl"><span>'+esc(INTEL[k].n)+(G.add>0?'<span class="plus num">+'+G.add+'</span>':'')+'</span><span class="num">'+(G.after!==G.before?G.before+' → ':'')+G.after+'</span></div>'+
-            '<div class="bar"><i style="width:'+G.before+'%" data-to="'+G.after+'"></i>'+(G.after>G.before?'<span class="was" style="width:'+G.before+'%"></span>':'')+'</div>'; }).join('')+
-        '<div class="rnote">Mind score <b class="num">'+S.iq+'</b>'+(R.usedStreakFreeze?'<div style="margin-top:4px;font-weight:700;color:#fff">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+'</div></div>'+
+      '<div class="rnote">Solving <b class="num">'+R.skillPts+'</b> of '+SKILL_MAX+' · Speed <b class="num">'+R.speedPts+'</b> of '+SPEED_MAX+'</div>'+
+      (R.usedStreakFreeze?'<div class="rnote rfreeze">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '</div>'+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
@@ -120,7 +115,6 @@ function drawResult(R){
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
-  gLater(()=>{ body.querySelectorAll('.rgain .bar i').forEach(b=>{ b.style.width=b.dataset.to+'%'; }); },60);
   if(st>=2||R.justCompletedSpectrum) burst(st===3||R.justCompletedSpectrum?60:34);
   if(reducedMotion()){
     sfx('win');

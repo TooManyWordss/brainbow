@@ -47,12 +47,9 @@ export const GAMES: readonly GameDef[] = [
   { id: 'forge', name: 'Shape Forge', intel: 'spatial' },
   { id: 'path', name: 'Path & Paradox', intel: 'spatial', w: { logical: 0.3 } },
   { id: 'locks', name: 'Number Locks', intel: 'logical', w: { intrapersonal: 0.2 } },
-  { id: 'echo', name: 'Echo Beat', intel: 'musical', w: { kinaesthetic: 0.2 } },
   { id: 'trail', name: 'Tap Trail', intel: 'kinaesthetic', w: { spatial: 0.2 } },
   { id: 'anagram', name: 'Letter Swap', intel: 'linguistic' },
   { id: 'pairs', name: 'Word Pairs', intel: 'linguistic', w: { logical: 0.2 } },
-  { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },
-  { id: 'beat', name: 'Beat Keeper', intel: 'musical', w: { kinaesthetic: 0.3 } },
   { id: 'rotate', name: 'Turn It', intel: 'spatial' },
   { id: 'odd', name: 'Odd One Out', intel: 'naturalistic', w: { logical: 0.2 } },
   { id: 'catch', name: 'Quick Catch', intel: 'kinaesthetic', w: { spatial: 0.2 } },
@@ -70,6 +67,9 @@ export const GAMES: readonly GameDef[] = [
 
 /* no longer offered, but plays from older app versions (or queued offline) still sync */
 export const RETIRED_GAMES: readonly GameDef[] = [
+  { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },
+  { id: 'beat', name: 'Beat Keeper', intel: 'musical', w: { kinaesthetic: 0.3 } },
+  { id: 'echo', name: 'Echo Beat', intel: 'musical', w: { kinaesthetic: 0.2 } },
   { id: 'sequence', name: 'Number Run', intel: 'logical' },
   {
     id: 'kind',

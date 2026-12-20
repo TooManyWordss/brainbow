@@ -135,7 +135,7 @@ IMPL.pairs=function(el){
         busy=true;
         const pts=Math.max(per*.3,per-wrong*per*.12); total+=pts;
         setMsg('All matched!','ok');
-        gLater(()=>stageClear('Matched!','+'+Math.round(pts)+' pts',()=>{
+        gLater(()=>stageClear('Matched!',gPts(pts),()=>{
           ri++; if(ri<rounds.length) start(); else showResult(Math.round(total));
         },480),220);
         return;

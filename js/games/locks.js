@@ -63,9 +63,9 @@ IMPL.locks=function(el){
     return [makeLevel(),makeLevel(),makeLevel()];
   })();
 
-  let li=0,v,sel=0,total=0,busy=false;
+  let li=0,v,sel=0,total=0,hints=0,busy=false;
   let prevV=[],prevOk=[],prevNows=[],prevSel=-1,prevCur=-1,prevBusy=false;
-  let clueEls=[],clueNowEls=[],digitBtns=[],slotEls=[],valEls=[],pmBtns=[],msgEl=null,resetBtn=null;
+  let clueEls=[],clueNowEls=[],digitBtns=[],digitMap=new Array(10),slotEls=[],valEls=[],pmBtns=[],msgEl=null,resetBtn=null;
   let holdDelay=null,holdInt=null,holdBtn=null,activeBtn=null;
 
   function clearActiveBtn(){
@@ -96,7 +96,7 @@ IMPL.locks=function(el){
     pips(li,levels.length);
     el.innerHTML='<div class="gwrap">'+
       L.clues.map(cl=>'<div class="clue"><span>'+cl[0]+'</span><span class="now num"></span></div>').join('')+
-      '<div class="digits">'+[0,1,2,3,4,5,6,7,8,9].map(d=>'<button class="tac" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
+      '<div class="digits">'+[1,2,3,4,5,6,7,8,9,0].map(d=>'<button class="tac" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
       '<div class="steppers'+(CFG.n>3?' n4':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>
         '<div class="stepper" data-slot="'+i+'" role="group" aria-label="Slot '+n+'">'+
           '<div class="eyebrow">'+n+'</div><div class="val num"><span>0</span></div>'+
@@ -107,6 +107,8 @@ IMPL.locks=function(el){
     clueEls=[...el.querySelectorAll('.clue')];
     clueNowEls=clueEls.map(c=>c.querySelector('.now'));
     digitBtns=[...el.querySelectorAll('.digits [data-d]')];
+    digitMap=new Array(10);
+    digitBtns.forEach(b=>{ digitMap[+b.dataset.d]=b; });
     slotEls=[...el.querySelectorAll('.stepper[data-slot]')];
     valEls=slotEls.map(s=>s.querySelector('.val'));
     pmBtns=[...el.querySelectorAll('.stepper .pm button')];
@@ -131,14 +133,14 @@ IMPL.locks=function(el){
       const isSel=sel===i&&!busy;
       if(initial||sel!==prevSel||busy!==prevBusy){
         slotEls[i].classList.toggle('sel',isSel);
-        slotEls[i].setAttribute('aria-label','Slot '+NM[i]+(isSel?', active':''));
+        slotEls[i].setAttribute('aria-label','Slot '+NM[i]+', '+v[i]+(isSel?', active':''));
       }
     }
     /* patch keypad current-digit highlight & disabled state */
     const curDigit=busy?-1:v[sel];
     if(initial||curDigit!==prevCur){
-      if(prevCur>=0&&digitBtns[prevCur]) digitBtns[prevCur].classList.remove('cur');
-      if(curDigit>=0&&digitBtns[curDigit]) digitBtns[curDigit].classList.add('cur');
+      if(prevCur>=0&&digitMap[prevCur]) digitMap[prevCur].classList.remove('cur');
+      if(curDigit>=0&&digitMap[curDigit]) digitMap[curDigit].classList.add('cur');
       prevCur=curDigit;
     }
     if(initial||busy!==prevBusy){
@@ -167,7 +169,7 @@ IMPL.locks=function(el){
   function start(){
     stopHold();
     v=new Array(CFG.n).fill(0);
-    sel=0; busy=false;
+    sel=0; hints=0; busy=false;
     buildBoard();
   }
 
@@ -178,18 +180,18 @@ IMPL.locks=function(el){
     if(nv!==v[i]){
       const d=dir!=null?dir:(nv>v[i]?1:-1);
       roll={i,d}; v[i]=nv;
-      tone(330+nv*30,.05);
+      tone(330+nv*30,.04);
     } else {
       sfx('tap');
     }
     if(advance) sel=(i+1)%CFG.n;
     const L=levels[li];
     if(L.clues.every(cl=>cl[1](v))){
-      const pts=34; busy=true; stopHold();
+      const pts=Math.max(10,100/3-hints*7); busy=true; stopHold();
       patch('Unlocked!','ok',roll);
-      gLater(()=>stageClear('🔓 Lock opened','+'+pts+' pts',()=>{
-        total+=pts; li++; if(li<levels.length) start(); else showResult(Math.min(100,total));
-      },480),100);
+      gLater(()=>stageClear('🔓 Lock opened',gPts(pts),()=>{
+        total+=pts; li++; if(li<levels.length) start(); else showResult(Math.round(total));
+      },380),60);
       return;
     }
     patch(undefined,undefined,roll);
@@ -217,8 +219,9 @@ IMPL.locks=function(el){
     },320);
   }
 
+  /* every finger counts the instant it lands: two thumbs can type at once */
   el.onpointerdown=e=>{
-    if(e.button!==0||!e.isPrimary||gPaused||busy) return;
+    if(e.button>0||gPaused||busy) return;
     const b=e.target.closest('button');
     if(b&&!b.disabled){
       if(b.dataset.d!=null){
@@ -268,7 +271,6 @@ IMPL.locks=function(el){
     const st=e.target.closest('.stepper');
     if(st){ const i=+st.dataset.slot; clearHints(); if(sel!==i){ sel=i; sfx('tap'); patch(); } }
   };
-
   function onKey(e){
     if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
     if(/^[0-9]$/.test(e.key)){ e.preventDefault(); setDigit(sel,+e.key,true); return; }
@@ -295,7 +297,7 @@ IMPL.locks=function(el){
     const i=s.findIndex((x,k)=>v[k]!==x);
     if(i<0) return 'Lock is opening!';
     return ()=>{
-      clearHints(); sel=i; patch();
+      hints++; clearHints(); sel=i; patch();
       hintShow(el,'Digit '+NM[i]+' is '+s[i],'.stepper[data-slot="'+i+'"],.digits [data-d="'+s[i]+'"]');
     };
   });
