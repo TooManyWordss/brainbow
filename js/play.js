@@ -36,12 +36,12 @@ if(typeof onAct==='function'){
 }
 
 function drawIntro(){
-  const g=curGame, I=INTEL[g.intel], lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
+  const g=curGame, lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
   $('#gbody').innerHTML='<div class="intro">'+
     '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.back+'</button>'+
       '<span class="ichip">'+esc(whenLabel())+'</span></div>'+
-    '<div class="ihero">'+logoHTML(g,'xl')+
-      '<div class="imeta"><span>'+esc(I.n)+'</span><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
+    '<div class="ihero"><div class="imark" role="img" aria-label="'+esc(g.name)+'">'+wordmarkSVG(g.id,g.name)+'</div>'+
+      '<div class="imeta"><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
       '<p class="igoal">'+esc(HOWTO[g.id].goal)+'</p>'+
       (sc!=null?'<div class="isolved"><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
