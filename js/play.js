@@ -105,7 +105,7 @@ function drawResult(R){
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result rbig">'+
     '<div class="itop rtop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
-      logoHTML(g,'sm')+
+      '<span class="rname">'+esc(g.name)+'</span>'+
       '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
     '<div class="rhero">'+
       '<h2 class="rhead">'+head+'</h2>'+

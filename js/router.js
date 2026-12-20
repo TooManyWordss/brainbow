@@ -3,7 +3,6 @@
 let cur='daily';
 const VIEWS=['daily','live','profile'];
 /* each tab carries its own vivid Brainbow colour (AA-safe under white icon in both light & dark themes) */
-const TAB_COLORS={daily:'#D44406',live:'#B07200',profile:'#0A826D'};
 const NAVICONS={
   daily:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
   live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 21h8M12 17v4M5 4h14v4a7 7 0 0 1-14 0z"/><path d="M5 6H3a2 2 0 0 0 2 4M19 6h2a2 2 0 0 1-2 4"/></svg>',
@@ -15,7 +14,7 @@ function renderNav(){
   const nb=$('#navbar');
   nb.innerHTML = VIEWS.map(v=>'<button class="navbtn'+(v===cur?' on':'')+'" data-act="nav" data-v="'+v+'">'+NAVICONS[v]+'<span>'+(v==='daily'?'Today':v==='live'?'Ranks':'Profile')+'</span></button>').join('');
   if(!navInd){ navInd=document.createElement('span'); navInd.className='navind'; navInd.setAttribute('aria-hidden','true'); navInd.innerHTML='<i></i>'; navInd.style.setProperty('--n',VIEWS.length); }
-  navInd.style.setProperty('--tc',TAB_COLORS[cur]||'#4D3DD8');
+  navInd.style.setProperty('--tc','var(--accent)'); /* one active colour for every tab */
   nb.appendChild(navInd); MOTION.nav(navInd,VIEWS.indexOf(cur));
 }
 /* the header's streak and gold: count up when they change. While a puzzle covers the header the old numbers stay,
