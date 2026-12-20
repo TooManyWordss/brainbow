@@ -2,17 +2,42 @@
 /* ---------- views ---------- */
 let cur='daily';
 const VIEWS=['daily','live','profile'];
-/* each tab carries its own vivid Brainbow colour (AA-safe under white icon in both light & dark themes) */
-const NAVICONS={
-  daily:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>',
-  live:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 21h8M12 17v4M5 4h14v4a7 7 0 0 1-14 0z"/><path d="M5 6H3a2 2 0 0 0 2 4M19 6h2a2 2 0 0 1-2 4"/></svg>',
-  profile:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.6-3.4 4.3-5 7.5-5s5.9 1.6 7.5 5"/></svg>'
-};
-/* the coloured pill behind the active tab slides between tabs (MOTION.nav) and shifts hue per tab */
+/* chunky game-style bottom nav icons: solid silhouettes with crisp negative-space cutouts (--nav-cut) */
+function navIcon(v){
+  if(v==='daily'){
+    const day=new Date().getDate();
+    return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
+      '<rect x="8.4" y="2.2" width="3.2" height="5" rx="1.6" fill="currentColor"/>'+
+      '<rect x="16.4" y="2.2" width="3.2" height="5" rx="1.6" fill="currentColor"/>'+
+      '<rect x="3" y="5" width="22" height="20" rx="5.5" fill="currentColor"/>'+
+      '<rect x="5.4" y="10.4" width="17.2" height="12.2" rx="3" fill="var(--nav-cut)"/>'+
+      '<text x="14" y="19.8" text-anchor="middle" fill="currentColor" class="nav-day" font-size="10.2">'+day+'</text>'+
+    '</svg>';
+  }
+  if(v==='live'){
+    return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
+      '<path d="M9.4 9.5L8.4 4.8l3.2 2.1L14 3.5l2.4 3.4 3.2-2.1-1 4.7z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>'+
+      '<rect x="2.2" y="15.2" width="6.4" height="9.6" rx="2" fill="currentColor"/>'+
+      '<rect x="10.2" y="11.2" width="7.6" height="13.6" rx="2.2" fill="currentColor"/>'+
+      '<rect x="19.4" y="18" width="6.4" height="6.8" rx="2" fill="currentColor"/>'+
+      '<path d="M13.1 15.8l1.1-.8v6" fill="none" stroke="var(--nav-cut)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '</svg>';
+  }
+  return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
+    '<path d="M10.2 5.4c.7-2.4 3.6-3.4 5.8-1.9-1.1.2-1.8.9-2 1.9z" fill="currentColor"/>'+
+    '<rect x="6.9" y="4.6" width="14.2" height="12.2" rx="5.7" fill="currentColor"/>'+
+    '<rect x="10.5" y="9" width="2" height="3" rx="1" fill="var(--nav-cut)"/>'+
+    '<rect x="15.5" y="9" width="2" height="3" rx="1" fill="var(--nav-cut)"/>'+
+    '<path d="M12 13.6q2 1.7 4 0" fill="none" stroke="var(--nav-cut)" stroke-width="1.6" stroke-linecap="round"/>'+
+    '<path d="M4.6 23.8c.4-3.8 3.9-6.2 9.4-6.2s9 2.4 9.4 6.2a1.4 1.4 0 0 1-1.4 1.5H6a1.4 1.4 0 0 1-1.4-1.5z" fill="currentColor"/>'+
+    '<path d="M11.4 18.2l2.6 2.5 2.6-2.5" fill="none" stroke="var(--nav-cut)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'+
+  '</svg>';
+}
+/* the coloured pill behind the active tab slides between tabs (MOTION.nav) */
 let navInd=null;
 function renderNav(){
   const nb=$('#navbar');
-  nb.innerHTML = VIEWS.map(v=>'<button class="navbtn'+(v===cur?' on':'')+'" data-act="nav" data-v="'+v+'">'+NAVICONS[v]+'<span>'+(v==='daily'?'Today':v==='live'?'Ranks':'Profile')+'</span></button>').join('');
+  nb.innerHTML = VIEWS.map(v=>'<button class="navbtn'+(v===cur?' on':'')+'" data-act="nav" data-v="'+v+'">'+navIcon(v)+'<span>'+(v==='daily'?'Today':v==='live'?'Ranks':'Profile')+'</span></button>').join('');
   if(!navInd){ navInd=document.createElement('span'); navInd.className='navind'; navInd.setAttribute('aria-hidden','true'); navInd.innerHTML='<i></i>'; navInd.style.setProperty('--n',VIEWS.length); }
   navInd.style.setProperty('--tc','var(--accent)'); /* one active colour for every tab */
   nb.appendChild(navInd); MOTION.nav(navInd,VIEWS.indexOf(cur));
