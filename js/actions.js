@@ -10,6 +10,8 @@ onAct({
   resume:()=>gResume(),
   usehint:()=>takeHint(),
   closegame:()=>closeGame(),
+  /* the play bar's X pauses first (the pause screen has Leave), so a stray tap never throws a run away */
+  exitplay:()=>{ if(gStage==='play'&&!gPaused) gPause(true); else if(gStage!=='play') closeGame(); },
   hint:()=>useHint(),
   calm:d=>{ calMonth=addMonths(calMonth+'-01',Number(d.k)).slice(0,7); renderView(); },
   godate:d=>goDate(d.d),
@@ -72,5 +74,6 @@ document.addEventListener('keydown',e=>{
     return;
   }
   e.preventDefault();
+  if(gStage==='play'){ if(gPaused) gResume(); else gPause(true); return; }
   closeGame();
 });

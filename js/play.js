@@ -85,11 +85,11 @@ function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
   const g=curGame, st=R.score>=90?3:R.score>=60?2:1;
   const isFirst=R.isFirstSolve!==false;
-  const head=st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
+  const head=R.failed||R.score<20?'Round over':st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
-  const ptsSub=isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
+  const ptsSub=R.failed?'Not counted':isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
     :(R.pointsDelta>0?'+'+R.pointsDelta+' rank pts':'Practice replay');
-  const goldSub=R.reward===0?'Daily replay cap'
+  const goldSub=R.failed?'Solve some to earn gold':R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result rbig">'+

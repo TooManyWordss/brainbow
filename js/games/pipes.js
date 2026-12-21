@@ -6,7 +6,7 @@ IMPL.pipes=function(el){
   const turn=m=>((m<<1)|(m>>3))&15; /* one quarter turn clockwise */
   const deg=m=>(m&1)+(m>>1&1)+(m>>2&1)+(m>>3&1);
   const turnK=(m,k)=>{ for(let i=0;i<k;i++) m=turn(m); return m; };
-  const CFG=byDiff([{s:[4,5]},{s:[5,6]},{s:[6]},{s:[7]},{s:[8]}]);
+  const CFG=byDiff([{s:[4]},{s:[5]},{s:[6]},{s:[7]},{s:[8]}]);
   function checkMasks(n,src,getMask){
     const total=n*n, seen=new Uint8Array(total), q=new Int32Array(total);
     seen[src]=1; q[0]=src;
@@ -74,7 +74,7 @@ IMPL.pipes=function(el){
     B=boards[bi]; turns=B.base.map(()=>0); moves=0; hints=0; busy=false;
     pips(bi,boards.length);
     el.innerHTML='<div class="gwrap">'+head()+
-      '<div class="ppgrid" style="--n:'+B.n+';touch-action:manipulation">'+B.base.map((m,i)=>{
+      '<div class="ppgrid'+(B.n>=7?' big':'')+'" style="--n:'+B.n+';touch-action:manipulation">'+B.base.map((m,i)=>{
         const fixed=m===15;
         return '<button class="ppc'+(fixed?' ppfixed':'')+'" data-i="'+i+'"'+(fixed?' disabled':'')+
           ' style="touch-action:manipulation" aria-label="'+(fixed?'Four-way junction, fixed':'Pipe tile')+', row '+(((i/B.n)|0)+1)+', column '+(i%B.n+1)+'">'+svg(m,i)+'</button>';
@@ -94,9 +94,9 @@ IMPL.pipes=function(el){
     }
     return L;
   }
-  function tap(i){
+  function tap(i,dir){
     if(busy||gPaused||B.base[i]===15) return;
-    turns[i]++; moves++; sfx('tap');
+    turns[i]+=dir||1; moves++; sfx('tap');
     cells[i].svg.style.transform='rotate('+(turns[i]*90)+'deg)';
     if(movesEl) movesEl.textContent=moves;
     check(syncFlow());
@@ -117,6 +117,11 @@ IMPL.pipes=function(el){
     const b=e.target.closest('.ppc'); if(!b||b.disabled) return;
     e.preventDefault();
     tap(+b.dataset.i);
+  };
+  /* right-click turns a tile back the other way */
+  el.oncontextmenu=e=>{
+    const b=e.target.closest('.ppc'); if(!b) return;
+    e.preventDefault(); if(!gPaused&&!busy&&!b.disabled) tap(+b.dataset.i,-1);
   };
   el.onclick=e=>{
     if(e.detail!==0||gPaused||busy) return;

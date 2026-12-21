@@ -3,7 +3,7 @@
    Blanks are chosen so the pyramid can always be worked out one block at a time (so there is exactly one answer). */
 IMPL.stack=function(el){
   /* b = base widths (one pyramid each), hi = biggest base number, keep = share of blocks left showing (the fewest that still solve) */
-  const CFG=byDiff([{b:[3,4],hi:6,keep:.55},{b:[4,4],hi:9,keep:.45},{b:[5],hi:9,keep:.38},{b:[5,6],hi:12,keep:0},{b:[6],hi:15,keep:0}]);
+  const CFG=byDiff([{b:[3,3],hi:6,keep:.55},{b:[4,4],hi:9,keep:.45},{b:[5,5],hi:9,keep:.38},{b:[5,6],hi:12,keep:0},{b:[6,6],hi:15,keep:0}]);
   /* cells are numbered row by row from the top: row r has r+1 cells; cell (r,c) sits on (r+1,c) and (r+1,c+1) */
   const idx=(r,c)=>r*(r+1)/2+c;
   function triples(n){ const t=[]; for(let r=0;r<n-1;r++) for(let c=0;c<=r;c++) t.push([idx(r,c),idx(r+1,c),idx(r+1,c+1)]); return t; }

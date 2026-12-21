@@ -77,17 +77,17 @@ IMPL.trail=function(el){
         }
       ])();
     }
-    /* Omega — 5×5 with 20 targets, 5 ultra-close decoys, shuffles every 2 taps */
+    /* Omega — 5×5 with 20 targets, 5 ultra-close decoys, reshuffles after every tap */
     return pick([
       ()=>{
         const targets=[]; for(let i=0;i<10;i++){ targets.push(String((10-i)*3),String.fromCharCode(65+i*2)); }
         const decoys=['28','19','11','B','H'];
-        return {c:5,targets,decoys,rule:'30 → A → 27 → C → 24 → E … 3 → S',lookSec:3.5,shuf:2,k:2.3};
+        return {c:5,targets,decoys,rule:'30 → A → 27 → C → 24 → E … 3 → S',lookSec:3.5,shuf:1,k:2.3};
       },
       ()=>{
         const targets=[]; for(let i=0;i<10;i++){ targets.push(String((10-i)*2),String.fromCharCode(74-i)); }
         const decoys=['19','15','9','K','L'];
-        return {c:5,targets,decoys,rule:'20 → J → 18 → I … 2 → A',lookSec:3.5,shuf:2,k:2.3};
+        return {c:5,targets,decoys,rule:'20 → J → 18 → I … 2 → A',lookSec:3.5,shuf:1,k:2.3};
       }
     ])();
   };

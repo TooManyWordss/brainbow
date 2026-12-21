@@ -2,7 +2,7 @@
 /* Slide Safari — one square of an animal picture is missing. Slide tiles into the gap until the picture is whole. */
 IMPL.safari=function(el){
   /* n = tiles per side, walk = random legal slides used to mix it up (so it can always be undone) */
-  const CFG=byDiff([{n:3,walk:16},{n:3,walk:60},{n:4,walk:70},{n:4,walk:220},{n:5,walk:420}]);
+  const CFG=byDiff([{n:3,walk:16},{n:4,walk:30},{n:4,walk:120},{n:5,walk:120},{n:5,walk:420}]);
   const n=CFG.n, N=n*n, GAP=N-1;
   const pic=SAFARI_ART.ids[dayNo()%SAFARI_ART.ids.length];
   const url='url("data:image/svg+xml,'+encodeURIComponent(SAFARI_ART.svg(pic))+'")';
@@ -58,7 +58,27 @@ IMPL.safari=function(el){
   }
   let at=mix(), moves=0, hints=0, busy=false;
   const shakeT=new Array(N).fill(null);
-  const target=Math.max(8,Math.round(plan(at).reduce((a,s)=>a+s.length,0)*1.3));
+  /* exact shortest solve (IDA* with Manhattan distance) — cheap on 3x3 */
+  function optimal(at0){
+    const a=at0.slice(), md=(t,i)=>Math.abs(((t/n)|0)-((i/n)|0))+Math.abs(t%n-i%n);
+    let h0=0; for(let i=0;i<N;i++) if(a[i]!==GAP) h0+=md(a[i],i);
+    let g=a.indexOf(GAP), bound=h0;
+    const dfs=(d,h,prev)=>{
+      if(h===0) return d; if(d+h>bound) return -(d+h);
+      let mn=1e9;
+      for(const j of NEAR[g]){ if(j===prev) continue;
+        const t=a[j], nh=h-md(t,j)+md(t,g), gg=g;
+        a[g]=t; a[j]=GAP; g=j;
+        const r=dfs(d+1,nh,gg);
+        g=gg; a[j]=t; a[g]=GAP;
+        if(r>=0) return r; if(-r<mn) mn=-r; }
+      return -mn; };
+    for(let it=0;it<60;it++){ const r=dfs(0,h0,-1); if(r>=0) return r; bound=-r; }
+    return null;
+  }
+  const planLen=plan(at).reduce((a,s)=>a+s.length,0), opt=n===3?optimal(at):null;
+  /* target sits about 40% above the best possible solve, so it actually means something */
+  const target=Math.max(8,opt!=null?Math.round(opt*1.4)+2:Math.round(planLen*0.7));
   pips(0,1);
   el.innerHTML='<div class="gwrap"><div class="ppbar sfbar"><span>Moves <b class="num" id="sfm">0</b></span>'+
     '<i class="sfthumb" role="img" aria-label="Finished picture: '+esc(SAFARI_ART.title(pic))+'"></i><span>Target <b class="num">'+target+'</b></span></div>'+

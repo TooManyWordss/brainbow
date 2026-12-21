@@ -96,8 +96,8 @@ IMPL.slip=function(el){
     }
     return [a,z];
   }
-  function undo(){ if(!past.length||busy||gPaused) return; const [i,p]=past.pop(); pos[i]=p; sfx('tap'); refresh(); }
-  function reset(){ if(!past.length||busy||gPaused) return; pos=start.slice(); past=[]; sfx('tap'); refresh(); }
+  function undo(){ if(!past.length||busy||gPaused) return; const h=past.pop(); if(h[0]==='all') pos=h[1]; else pos[h[0]]=h[1]; sfx('tap'); refresh(); }
+  function reset(){ if(!past.length||busy||gPaused) return; past.push(['all',pos.slice()]); pos=start.slice(); sfx('tap'); refresh(); }
   function move(i,p){
     if(!Number.isFinite(p)||p===pos[i]){ put(i); return; }
     /* pushing the same bar again carries on the same move */

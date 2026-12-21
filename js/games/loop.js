@@ -64,8 +64,16 @@ IMPL.loop=function(el){
     if(x&&!x.done){ x.done=true; x.cells.forEach(k=>shown.add(k)); if(!tally()){ draw(pick2(),'ok'); sfx('good'); } glow(x,'a-pop'); }
     else if(x){ glow(x,'seen'); draw(w+' is already in'); sfx('tap'); }
     else if(extra.has(w)) draw(w+' already counted');
-    else if(w.length>2&&bonus.has(w)){ extra.add(w); draw(w+' is a bonus word!','ok'); sfx('good'); }
+    else if(w.length>2&&(bonus.has(w)||knownWord(w))){ extra.add(w); draw(w+' is a bonus word!','ok'); sfx('good'); }
     else { if(w.length>2) misses++; draw(w.length>2?w+' isn’t in this one':'Words have 3 letters or more','bad'); sfx('bad'); }
+  }
+  /* any real word counts as a bonus, not only the ones listed with the puzzle */
+  const RW_ALL={};
+  function knownWord(w){
+    if(typeof WORD_DICT!=='undefined'&&WORD_DICT.has(w)) return true;
+    const R=typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS[w.length];
+    if(!R) return false;
+    return (RW_ALL[w.length]||(RW_ALL[w.length]=new Set(R.all.split(' ')))).has(w);
   }
   let praise=0; const pick2=()=>['Nice!','Found it!','Great word!','Lovely!'][praise++%4];
   const atIn=(rect,x,y)=>[(x-rect.left)/rect.width*100,(y-rect.top)/rect.height*100];

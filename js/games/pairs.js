@@ -46,10 +46,21 @@ IMPL.pairs=function(el){
     {n:5,r:[['same',SAME2],['opp',OPP2]],x:1},{n:6,r:[['same',SAME2],['opp',OPP2],['same',SAME2]],x:2}]);
   /* a word used in one round never comes back in a later round of the same puzzle (Omega reuses a list) */
   const usedW=new Set();
-  const rounds=CFG.r.map(([kind,L])=>{ const ps=shuffle(L.filter(p=>!usedW.has(p[0])&&!usedW.has(p[1]))).slice(0,CFG.n+CFG.x); ps.forEach(p=>{ usedW.add(p[0]); usedW.add(p[1]); });
+  /* words close enough in meaning that two pairs (or a pair and a decoy) from one group would give two fair answers */
+  const CLASH=['BRIGHT RADIANT VIVID VIBRANT','NIMBLE AGILE RAPID SWIFT','SHY TIMID HUMBLE MODEST','GLOOMY DISMAL DULL TEDIOUS',
+    'EXACT PRECISE SHARP ACUTE CLEAR','STRICT STERN','REFUSE FORBID','DRY ARID DAMP HUMID','RARE SCARCE','BRAVE VALIANT BOLD'];
+  const GID=new Map(); CLASH.forEach((g,i)=>g.split(' ').forEach(w=>GID.set(w,i)));
+  const rounds=CFG.r.map(([kind,L])=>{ const ps=[], gUsed=new Set();
+    for(const p of shuffle(L.filter(p=>!usedW.has(p[0])&&!usedW.has(p[1])))){
+      if(ps.length>=CFG.n+CFG.x) break;
+      const g=p.map(w=>GID.get(w)).filter(x=>x!=null);
+      if(g.some(x=>gUsed.has(x))) continue;
+      g.forEach(x=>gUsed.add(x)); ps.push(p);
+    }
+    ps.forEach(p=>{ usedW.add(p[0]); usedW.add(p[1]); });
     const used=ps.slice(0,CFG.n), dec=ps.slice(CFG.n).map(p=>p[1]);
     return {kind,left:used.map(p=>p[0]),ans:Object.fromEntries(used.map(p=>[p[0],p[1]])),right:shuffle(used.map(p=>p[1]).concat(dec))}; });
-  let ri=0,done={},wrong=0,total=0,busy=false,sel=null;
+  let ri=0,done={},wrong=0,hints=0,total=0,busy=false,sel=null;
   let leftBtns=[],rightBtns=[],leftMap=new Map(),rightMap=new Map(),msgEl=null;
   let badTimer=null,badNodes=[],shakeRaf=0;
   const per=100/rounds.length;
@@ -101,7 +112,7 @@ IMPL.pairs=function(el){
     rightMap=new Map(rightBtns.map(b=>[b.dataset.r,b]));
     msgEl=el.querySelector('.gmsg');
   }
-  function start(){ clearBad(); done={}; wrong=0; busy=false; sel=null; buildBoard(); }
+  function start(){ clearBad(); done={}; wrong=0; hints=0; busy=false; sel=null; buildBoard(); }
 
   function patchMatch(l,r){
     const lb=leftMap.get(l), rb=rightMap.get(r);
@@ -133,7 +144,7 @@ IMPL.pairs=function(el){
       patchMatch(l,r);
       if(Object.keys(done).length===R.left.length){
         busy=true;
-        const pts=Math.max(per*.3,per-wrong*per*.12); total+=pts;
+        const pts=Math.max(per*.3,per-wrong*per*.12-hints*per*.15); total+=pts;
         setMsg('All matched!','ok');
         gLater(()=>stageClear('Matched!',gPts(pts),()=>{
           ri++; if(ri<rounds.length) start(); else showResult(Math.round(total));
@@ -221,7 +232,7 @@ IMPL.pairs=function(el){
     const R=rounds[ri], l=R.left.find(w=>!done[w]);
     if(!l) return null;
     return ()=>{
-      clearBad(); clearHints(); sel=null; syncSel();
+      hints++; clearBad(); clearHints(); sel=null; syncSel();
       hintShow(el,l+' goes with '+R.ans[l],'.pleft[data-w="'+l+'"],.pright[data-r="'+R.ans[l]+'"]');
     };
   });

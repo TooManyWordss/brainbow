@@ -46,7 +46,7 @@ const DEMOS={
 /* goal: one line on the title screen. Sections open as little accordions. */
 const HOWTO={
   ripple:{goal:'Change one letter at a time to climb from the start word to the goal.',
-    Instructions:['There is one ladder a day. Harder days need far more steps: 3 on Easy, 13 or more on Omega.','Tap any letter tile and type a new letter to swap it in.','Every step must be a real four-letter English word. Unfamiliar real words are checked online.'],
+    Instructions:['There is one ladder a day. Words grow with the level: 3 letters on Easy, 4 on Medium and Hard, 5 on Super Hard and Omega, and the climb gets longer too.','Tap any letter tile and type a new letter to swap it in.','Every step must be a real English word of the same length. Unfamiliar four-letter words are checked online.'],
     Hints:['A hint lights up the letter to change next and what it becomes, and tells you how many steps are left.'],
     Points:['Match the best number of steps for all 70.','Extra steps cost points, down to 21 for any finished ladder. Giving up scores 0.'],
     Tips:['On long ladders you often have to move away from the goal before you can get closer.','Vowels are the hinge of most ladders: changing one opens new words. Undo lets you backtrack freely.']},
@@ -61,7 +61,7 @@ const HOWTO={
     Points:['Each sum is worth a third of 70.','Every full sum that misses costs about 3 points, and each hint about 5.'],
     Tips:['Do the × and ÷ parts first: they change the total the most.','If you are a little off, swap two numbers that are close together.']},
   forge:{goal:'Fit every piece onto the dashed shape so it is covered exactly.',
-    Instructions:['Drag a piece onto the board, or tap a piece then tap the board to place it.','Tap an already-selected piece (or Rotate) to turn it 90°. Tap a placed piece in the tray to lift it back.','The level is done when every dashed cell is covered.'],
+    Instructions:['Drag a piece onto the board, or tap a piece then tap the board to place it.','Tap an already-selected piece (or Rotate) to turn it 90°. Tap a placed piece in the tray to lift it back.','The level is done when every dashed cell is covered.','On Easy and Medium a piece turns itself to fit where you drop it. From Hard on, turn it yourself first.'],
     Hints:['A hint turns one piece the right way and lights up exactly where it goes.'],
     Points:['Each level is worth 35. Every piece that did not fit costs about 4.'],
     Tips:['Start with the corners and narrow spots: they have the fewest ways to fit.','Big pieces first, small pieces last.']},
@@ -71,7 +71,7 @@ const HOWTO={
     Points:['Each filled board is worth 35, and there are 2 boards.'],
     Tips:['Dots on the edge usually hug the edge.','Watch the squares-left counter at the top as you fill the board.']},
   locks:{goal:'Set the digits so every clue is true at the same time.',
-    Instructions:['Type on the keypad: each digit goes in the lit slot and the next slot lights up.','Tap a slot to choose it, or use − and + to nudge it.','The lock opens by itself once every clue turns green.'],
+    Instructions:['Type on the keypad: each digit goes in the lit slot and the next slot lights up.','Tap a slot to choose it, or use − and + to nudge it.','The lock opens by itself once every clue turns green.','Harder levels add more slots (up to 5, A to E) and new clue types: products, differences, “double”, odd or even, and “÷ 3 leaves”.'],
     Hints:['A hint tells you one digit of the code.'],
     Points:['Each lock is worth a third of 70. Each hint costs about 5.'],
     Tips:['Start with the clue that allows the fewest numbers: a product or a “double”.','The number on the right of each clue shows what you have now.']},

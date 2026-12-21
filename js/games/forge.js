@@ -1,16 +1,17 @@
 'use strict';
 /* Shape Forge — drag pieces onto the board to cover the dashed silhouette exactly */
 IMPL.forge=function(el){
-  const PCOL=['var(--c)','var(--w4)','var(--w3)','var(--w5)','var(--w2)','var(--w1)'];
+  const PCOL=['var(--w3)','var(--w2)','var(--w5)','var(--w7)','var(--w1)','var(--w8)','var(--w6)'];
   const SHAPES={
     '2-bar':[[0,0],[1,0]], '3-bar':[[0,0],[1,0],[2,0]], 'Corner':[[0,0],[1,0],[1,1]],
     'T piece':[[0,0],[0,1],[0,2],[1,1]], 'L piece':[[0,0],[1,0],[2,0],[2,1]], 'S piece':[[0,1],[0,2],[1,0],[1,1]],
     'Square':[[0,0],[0,1],[1,0],[1,1]], '4-bar':[[0,0],[1,0],[2,0],[3,0]]
   };
   /* board size, pieces per level, which shapes can appear */
-  const CFG=byDiff([{N:5,k:2,s:['2-bar','Corner','3-bar']},{N:5,k:3,s:['2-bar','Corner','3-bar','T piece']},
-    {N:6,k:4,s:['Corner','3-bar','T piece','L piece','Square']},{N:6,k:5,s:['Corner','T piece','L piece','S piece','Square','3-bar']},
-    {N:7,k:6,s:['T piece','L piece','S piece','Square','4-bar','Corner']}]);
+  /* assist: auto-turn a piece and nudge it to a spot that still works (Easy and Medium only) */
+  const CFG=byDiff([{N:5,k:3,assist:1,s:['2-bar','Corner','3-bar']},{N:6,k:4,assist:1,s:['2-bar','Corner','3-bar','T piece']},
+    {N:6,k:5,s:['Corner','3-bar','T piece','L piece','Square']},{N:7,k:6,s:['Corner','T piece','L piece','S piece','Square','3-bar']},
+    {N:7,k:7,s:['T piece','L piece','S piece','Square','4-bar','Corner']}]);
   const N=CFG.N;
   const ptKey=x=>x[0]+','+x[1];
   function rotCells(cells,r){ let c=cells.map(x=>[x[0],x[1]]);
@@ -103,7 +104,7 @@ IMPL.forge=function(el){
     const ghost=pieceRot(L,p,rot[p]).map(x=>[x[0]-grab[0]+fr,x[1]-grab[1]+fc]), gm=mid(ghost);
     const area=cs=>cs.reduce((s,x)=>s+ghost.reduce((t,g)=>t+Math.max(0,1-Math.abs(g[0]-x[0]))*Math.max(0,1-Math.abs(g[1]-x[1])),0),0);
     const seen=new Set(), out=[];
-    for(let i=0;i<4;i++){ const r=(rot[p]+i)%4, base=pieceRot(L,p,r);
+    for(let i=0;i<(CFG.assist?4:1);i++){ const r=(rot[p]+i)%4, base=pieceRot(L,p,r);
       for(let dr=0;dr<N;dr++) for(let dc=0;dc<N;dc++){ const cs=base.map(x=>[x[0]+dr,x[1]+dc]), id=cs.map(ptKey).join(' ');
         if(seen.has(id)||!cs.every(free)) continue; seen.add(id);
         const hit=area(cs); if(hit<1e-6) continue;
@@ -112,6 +113,7 @@ IMPL.forge=function(el){
   }
   const near=list=>list.slice(0,24);
   function choose(p,list){
+    if(!CFG.assist){ const keep=placed.slice(); keep[p]=list[0].cells; return {c:list[0],ok:!!solve(keep,4000)}; }
     for(const c of near(list)){
       const keep=placed.slice(); keep[p]=c.cells; if(solve(keep,4000)) return {c,ok:true}; }
     return {c:list[0],ok:false};

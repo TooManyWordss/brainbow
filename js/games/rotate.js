@@ -83,7 +83,8 @@ IMPL.rotate=function(el){
         '<button class="tac shpopt" data-i="'+i+'" aria-label="Choice '+(i+1)+'">'+shapeHTML(o.cs)+'</button>').join('')+'</div>'+
       gMsg('')+'</div>';
   }
-  function begin(){ draw(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose(-1); },CFG.sec*1000); }
+  let shownAt=0;
+  function begin(){ draw(); shownAt=performance.now(); const t=++tok; if(CFG.sec) gLater(()=>{ if(t===tok&&!busy) choose(-1); },CFG.sec*1000); }
   function advance(){
     if(!busy) return;
     gCancel(advT); gCancel(skipT); advT=null; skipT=null;
@@ -119,13 +120,13 @@ IMPL.rotate=function(el){
     if(e.button>0||gPaused) return;
     if(busy){ if(canSkip){ e.preventDefault(); advance(); } return; }
     const b=e.target.closest('.shpopt');
-    if(b&&!b.disabled){ e.preventDefault(); choose(+b.dataset.i); }
+    if(b&&!b.disabled){ e.preventDefault(); if(performance.now()-shownAt>=250) choose(+b.dataset.i); }
   };
   el.onclick=e=>{
     if(e.detail!==0||gPaused) return;
     if(busy){ if(canSkip) advance(); return; }
     const b=e.target.closest('.shpopt');
-    if(b&&!b.disabled) choose(+b.dataset.i);
+    if(b&&!b.disabled&&performance.now()-shownAt>=250) choose(+b.dataset.i);
   };
   function onKey(e){
     if(gPaused||e.repeat||e.metaKey||e.ctrlKey||e.altKey) return;

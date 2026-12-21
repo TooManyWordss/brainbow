@@ -113,10 +113,11 @@ IMPL.chain=function(el){
   }
   function check(){
     const w=letters.join(''), prev=words[cur-1], row=el.querySelector('.chrow.now'), held=row.contains(document.activeElement);
-    const repeat=usedBefore(w);
+    const repeat=usedBefore(w), dead=!repeat&&chainLinked(prev,w);
     if(repeat||!accepts(w)){
-      busy=true; wrong++; sfx('bad');
-      say(repeat?'Already used — try a different word':esc(prev)+' + '+esc(w)+' isn’t a pair we know','bad');
+      /* a real pair that just doesn't lead on to the next word isn't a mistake */
+      busy=true; if(!dead) wrong++; sfx('bad');
+      say(repeat?'Already used — try a different word':dead?esc(prev)+' '+esc(w)+' works, but it doesn’t lead on — try another':esc(prev)+' + '+esc(w)+' isn’t a pair we know','bad');
       row.classList.remove('shake','bad'); void row.offsetWidth; row.classList.add('shake','bad');
       gCancel(shakeT);
       shakeT=gLater(()=>{
@@ -165,7 +166,7 @@ IMPL.chain=function(el){
     put(b,had);
     applyRun(b,fresh,false);
   };
-  el.onfocusin=e=>{ const b=e.target.closest('.chin'); if(b) caretEnd(b); };
+  gOn(el,'focusin',e=>{ const b=e.target.closest('.chin'); if(b) caretEnd(b); });
   el.onkeydown=e=>{
     const b=e.target.closest('.chin'); if(!b) return;
     if(gPaused||over||busy){ if(e.key.length===1||e.key==='Backspace'||e.key==='Delete'||e.key==='Enter') e.preventDefault(); return; }

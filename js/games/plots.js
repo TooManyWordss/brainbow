@@ -1,7 +1,7 @@
 'use strict';
 /* Plot It — split the field into rectangles. Each holds exactly one number, and the number is how many squares it covers. */
 IMPL.plots=function(el){
-  const CFG=byDiff([{w:5,h:5,max:6},{w:6,h:6,max:8},{w:6,h:7,max:9},{w:7,h:8,max:10},{w:8,h:9,max:12}]);
+  const CFG=byDiff([{w:5,h:5,max:6},{w:6,h:6,max:8},{w:7,h:7,max:9},{w:7,h:8,max:10},{w:8,h:9,max:12}]);
   const {w,h}=CFG, N=w*h;
   const area=r=>(r.r2-r.r1+1)*(r.c2-r.c1+1), has=(r,i)=>{ const a=(i/w)|0, c=i%w; return a>=r.r1&&a<=r.r2&&c>=r.c1&&c<=r.c2; };
   const hits=(a,b)=>a.r1<=b.r2&&b.r1<=a.r2&&a.c1<=b.c2&&b.c1<=a.c2, same=(a,b)=>a.r1===b.r1&&a.r2===b.r2&&a.c1===b.c1&&a.c2===b.c2;

@@ -1,7 +1,8 @@
 'use strict';
 /* Path & Paradox — connect every pair of matching dots and fill the whole board: no square may stay empty */
 IMPL.path=function(el){
-  const COLS={rose:'var(--w5)',blue:'var(--w2)',teal:'var(--w6)',gold:'var(--w3)',violet:'var(--w4)',orange:'var(--w1)',sky:'var(--w8)',brown:'var(--w7)'};
+  /* teal and sky sit closest to the board colour, so they come last */
+  const COLS={rose:'var(--w5)',blue:'var(--w2)',gold:'var(--w3)',violet:'var(--w4)',orange:'var(--w1)',green:'var(--w7)',sky:'var(--w8)',teal:'var(--w6)'};
   /* grid size and number of pairs; bigger boards with long winding paths are harder */
   const CFG=byDiff([{N:5,k:4},{N:6,k:5},{N:7,k:6},{N:8,k:7},{N:9,k:8}]);
   const N=CFG.N, D=[[1,0],[-1,0],[0,1],[0,-1]], same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
@@ -205,7 +206,7 @@ IMPL.path=function(el){
     blkSet=new Set(L.blocks.map(x=>x[0]+','+x[1]));
     el.innerHTML='<div class="gwrap">'+
       '<div class="ghud"><span class="gpill num" data-hud="pairs"></span><span class="gpill num" data-hud="left"></span></div>'+
-      '<div class="grid5 trace" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>7?4:N>5?5:6)+'px">'+
+      '<div class="grid5 trace" style="grid-template-columns:repeat('+N+',1fr);gap:'+(N>8?2:N>7?3:N>5?5:6)+'px">'+
         Array.from({length:N*N},(_,idx)=>{
           const r=Math.floor(idx/N), c=idx%N;
           if(blkSet.has(r+','+c)) return '<span class="gcell blk"></span>';

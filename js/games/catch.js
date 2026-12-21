@@ -104,7 +104,7 @@ IMPL.catch=function(el){
     if(areaEl) areaEl.textContent='';
     const sc=Math.max(0,Math.min(100,Math.round(100*hits/Math.max(1,spawned)-boom*10)));
     showResult(sc,hits+' of '+spawned+' caught'+(boom?' · '+boom+' bomb'+(boom>1?'s':'')+' tapped':''),
-      hits?(1-quick/hits)/.4:0); /* speed points: how soon each one was caught after it appeared */
+      hits?(900-quick/hits)/500:0); /* speed points: average reaction time — full under 0.4 s, none past 0.9 s, the same on every tier */
   }
 
   function startGame(){
@@ -140,7 +140,7 @@ IMPL.catch=function(el){
         gLater(()=>fl.remove(),550);
       }
     } else {
-      hits++; quick+=Math.min(1,(gNow()-b.dataset.at)/b.dataset.life); tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit');
+      hits++; quick+=gNow()-b.dataset.at; tone(600+Math.min(hits,20)*20,.05); b.classList.add('hit');
     }
     stat(); gLater(()=>b.remove(),180);
   }

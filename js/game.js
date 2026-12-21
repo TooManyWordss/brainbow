@@ -66,6 +66,16 @@ function rand(){ if(rngS===null) return Math.random();
 const rnd=n=>Math.floor(rand()*n);
 const pick=a=>a[rnd(a.length)];
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+/* a fixed order of a list (the same on every day and device), stepped through n items a day,
+   so a word or city doesn't come back until the whole list has been seen */
+function daily(arr,n,salt){
+  let h=0; for(let i=0;i<salt.length;i++) h=Math.imul(h^salt.charCodeAt(i),2654435761);
+  const r=()=>{ h=h+0x6D2B79F5|0; let t=Math.imul(h^h>>>15,1|h); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  if(!a.length) return a;
+  const s=((dayNo()*n)%a.length+a.length)%a.length;
+  return Array.from({length:Math.min(n,a.length)},(_,i)=>a[(s+i)%a.length]);
+}
 /* pick a per-difficulty value: byDiff([easy,medium,hard,super,omega]) */
 /* whole days since 1970 for the puzzle date: games with a stored set of puzzles step through it one a day */
 const dayNo=()=>Math.round(Date.parse(playDate+'T00:00:00Z')/864e5);
@@ -77,11 +87,13 @@ const reducedMotion=()=>!!(_rmMq&&_rmMq.matches);
 /* the round shows cleanly in the play bar ("2 / 5" + compact dots) instead of cluttering the board */
 function renderRoundBar(){
   const r=$('#pround'); if(!r) return;
-  if(!gRound||gRound[1]<=1){ r.hidden=true; r.innerHTML=''; return; }
+  /* the level always shows while playing, so a tougher day explains itself */
+  const tier=gStage==='play'&&curGame&&DIFFS[diffLv()]?'<span class="ptier">'+DIFFS[diffLv()].n+'</span>':'';
+  if(!gRound||gRound[1]<=1){ r.hidden=!tier; r.innerHTML=tier; return; }
   const [cur,n]=gRound;
   r.hidden=false;
   const dots=n<=8?'<span class="pdots" aria-hidden="true">'+Array.from({length:n},(_,i)=>'<i class="'+(i<cur-1?'done':i===cur-1?'now':'')+'"></i>').join('')+'</span>':'';
-  r.innerHTML=dots+'<span class="pround-tx num">'+cur+' / '+n+'</span>';
+  r.innerHTML=tier+dots+'<span class="pround-tx num">'+cur+' / '+n+'</span>';
 }
 function pips(cur,n){ gRound=n>1?[Math.min(cur+1,n),n]:null; renderRoundBar(); return ''; }
 /* the bar under each board: only the game's own action buttons (Hint lives in the top bar) */
@@ -278,10 +290,12 @@ function flushTime(){ if(playT0===null||playT0<0){ playT0=null; return; } const 
   if(s>1){ const d=todayStr(); S.time[d]=Math.round((S.time[d]!=null?S.time[d]:Object.keys(dayDone(d)).length*120)+s);
     if(typeof queueSyncEvent==='function') queueSyncEvent('time_logged',{playDate:d,seconds:Math.round(s)}); else save(); } }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(playT0!==null){ flushTime(); playT0=-1; } } else if(playT0===-1) playT0=Date.now(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden) gResume(); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) gPause(false); else if(gStage==='play'&&gPaused&&!pendingHint&&$('#sheetwrap').hidden&&!$('#pausescr')) gResume(); });
 /* Opening a puzzle shows its intro screen first (How to play / Play puzzle); "Play puzzle" starts the clock. */
 function openGame(id){
   if(id==='?'){ const b=dayBoard(playDate); id=b[Math.floor(Math.random()*b.length)].id; }
+  /* Globe Drop builds its world map once: do it while the intro screen is up, not on Play */
+  if(id==='globe'&&typeof globeGL==='function'&&typeof requestIdleCallback==='function') requestIdleCallback(()=>{ try{ globeGL()||globeMap(); }catch(_){} },{timeout:1200});
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   if(typeof onLeaveLeaderboard==='function') onLeaveLeaderboard();
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
@@ -420,10 +434,10 @@ function countUp(el,to,ms){
    Seconds for full speed points, Easy to Omega; they fade to none at three times that. */
 const SKILL_MAX=70, SPEED_MAX=30;
 const SPEED_SECS={
-  ripple:[30,60,110,170,240], link:[25,45,75,110,150], anagram:[25,45,75,110,150], tumble:[25,50,90,150,220], locks:[40,60,80,130,180],
-  forge:[40,60,90,130,180], path:[30,50,80,120,170], pairs:[25,35,45,55,65], rotate:[18,30,42,60,70], odd:[20,30,35,45,50],
-  pipes:[30,50,80,110,150], globe:[40,45,50,55,60], chain:[40,50,65,80,100], stack:[40,70,100,140,190], spill:[30,40,50,60,75],
-  safari:[45,75,150,200,300], slip:[30,60,100,160,240], plots:[25,45,70,110,160], catnap:[20,40,70,120,180], loop:[25,50,80,110,150]
+  ripple:[25,50,100,130,170], link:[25,45,75,110,150], anagram:[25,45,75,110,150], tumble:[25,50,90,150,220], locks:[40,60,90,130,200],
+  forge:[40,70,110,150,200], path:[30,50,80,120,170], pairs:[25,35,45,55,65], rotate:[18,30,42,60,70], odd:[20,30,40,50,70],
+  pipes:[15,30,50,70,95], globe:[40,45,50,55,60], chain:[40,50,65,80,100], stack:[30,70,120,150,200], spill:[30,40,50,60,75],
+  safari:[45,90,150,220,300], slip:[30,60,100,160,240], plots:[25,45,80,110,160], catnap:[20,40,70,120,180], loop:[25,50,80,110,150]
 };
 const gPts=p=>'+'+Math.round(p*SKILL_MAX/100)+' pts';
 /* 1 = full speed points, 0 = none */
@@ -436,9 +450,12 @@ function showResult(score,sub,speed){
   score=skillPts+speedPts; stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
-  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze}=finishGame(score,secs);
+  /* nothing solved at all: no gold, no lit day, no streak — the player just gets to try again */
+  const failed=well<=0;
+  if(failed) flushTime();
+  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze}=failed?{reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false,usedStreakFreeze:false}:finishGame(score,secs);
   gStage='done'; $('#playbar').hidden=true;
-  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,skillPts,speedPts,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv()};
+  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,skillPts,speedPts,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv(),failed};
   if(typeof window!=='undefined') window._lastResult=resultData;
   drawResult(resultData);
 }

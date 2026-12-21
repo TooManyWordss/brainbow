@@ -6,28 +6,26 @@ IMPL.odd=function(el){
     {g:'mammals',m:[['🐕','Dog'],['🐄','Cow'],['🐘','Elephant'],['🐒','Monkey'],['🐻','Bear'],['🐇','Rabbit'],['🐋','Whale'],['🦇','Bat'],['🐬','Dolphin']],
       t:[['🦈','Shark','A shark is a fish, not a mammal'],['🐧','Penguin','A penguin is a bird'],['🐊','Crocodile','A crocodile is a reptile'],['🐸','Frog','A frog is an amphibian']],e:[['🌻','Sunflower'],['🍄','Mushroom'],['🪨','Rock']]},
     {g:'birds',m:[['🦅','Eagle'],['🦉','Owl'],['🐧','Penguin'],['🦜','Parrot'],['🦆','Duck'],['🦩','Flamingo'],['🐓','Rooster'],['🦚','Peacock'],['🦢','Swan']],
-      t:[['🦇','Bat','A bat flies, but it’s a mammal'],['🦋','Butterfly','A butterfly is an insect'],['🐝','Bee','A bee is an insect'],['🦖','Pterosaur','A pterosaur was a flying reptile, not a bird']],e:[['🐟','Fish'],['🌵','Cactus'],['🌋','Volcano']]},
-    {g:'fish',m:[['🐟','Salmon'],['🐠','Clownfish'],['🦈','Shark'],['🐡','Pufferfish'],['🎣','Trout'],['🐟','Tuna'],['🐠','Goldfish']],
+      t:[['🦇','Bat','A bat flies, but it’s a mammal'],['🦋','Butterfly','A butterfly is an insect'],['🐝','Bee','A bee is an insect']],e:[['🐟','Fish'],['🌵','Cactus'],['🌋','Volcano']]},
+    {g:'fish',m:[['🐟','Salmon'],['🐠','Clownfish'],['🦈','Shark'],['🐡','Pufferfish'],['🐟','Trout'],['🐟','Tuna'],['🐠','Goldfish']],
       t:[['🐬','Dolphin','A dolphin breathes air — it’s a mammal'],['🐋','Whale','A whale is a mammal'],['🦭','Seal','A seal is a mammal'],['🐙','Octopus','An octopus is a mollusc, not a fish']],e:[['🐎','Horse'],['🌲','Pine'],['🍌','Banana']]},
     {g:'insects',m:[['🐝','Bee'],['🐜','Ant'],['🦋','Butterfly'],['🐞','Ladybird'],['🦗','Cricket'],['🪲','Beetle'],['🪰','Fly'],['🦟','Mosquito']],
       t:[['🕷️','Spider','A spider has 8 legs — it’s an arachnid'],['🦂','Scorpion','A scorpion is an arachnid'],['🐌','Snail','A snail is a mollusc'],['🪱','Earthworm','An earthworm has no legs or exoskeleton']],e:[['🐸','Frog'],['🌷','Tulip'],['☁️','Cloud']]},
-    {g:'reptiles',m:[['🐍','Snake'],['🦎','Lizard'],['🐢','Turtle'],['🐊','Crocodile'],['🦕','Gecko'],['🦎','Iguana'],['🐢','Tortoise']],
+    {g:'reptiles',m:[['🐍','Snake'],['🦎','Lizard'],['🐢','Turtle'],['🐊','Crocodile'],['🦎','Gecko'],['🦎','Iguana'],['🐢','Tortoise']],
       t:[['🐸','Frog','A frog is an amphibian with moist skin'],['🦭','Seal','A seal is a warm-blooded mammal'],['🐟','Eel','An eel is a fish, not a reptile'],['🪱','Worm','A worm has no backbone']],e:[['🐦','Bird'],['🍎','Apple'],['❄️','Snow']]},
     {g:'fruits',m:[['🍎','Apple'],['🍌','Banana'],['🍇','Grapes'],['🍓','Strawberry'],['🍊','Orange'],['🍍','Pineapple'],['🍅','Tomato'],['🥑','Avocado'],['🥭','Mango']],
       t:[['🥕','Carrot','A carrot is an underground root'],['🥔','Potato','A potato is a tuber (a swollen stem)'],['🧅','Onion','An onion is a bulb'],['🥬','Lettuce','Lettuce is a leaf, not a fruit']],e:[['🐟','Fish'],['🌧️','Rain'],['🪨','Stone']]},
-    {g:'trees',m:[['🌲','Pine'],['🌳','Oak'],['🌴','Palm'],['🎄','Fir'],['🍁','Maple'],['🌳','Birch'],['🌲','Cedar'],['🌸','Cherry tree']],
+    {g:'trees',m:[['🌲','Pine'],['🌳','Oak'],['🎄','Fir'],['🍁','Maple'],['🌳','Birch'],['🌲','Cedar'],['🌸','Cherry tree']],
       t:[['🌵','Cactus','A cactus is a succulent, not a tree'],['🌻','Sunflower','A sunflower is a flowering herb'],['🍄','Mushroom','A mushroom is a fungus, not a plant'],['🎋','Bamboo','Bamboo is actually a giant grass']],e:[['🦊','Fox'],['❄️','Snow'],['🐙','Octopus']]},
     {g:'weather',m:[['🌧️','Rain'],['❄️','Snow'],['🌩️','Lightning'],['🌫️','Fog'],['🌪️','Tornado'],['🌈','Rainbow'],['💨','Wind'],['🌨️','Hail']],
       t:[['🌋','Volcano','A volcano is a landform, not weather'],['🌊','Ocean wave','A wave is moving seawater, not weather'],['🪨','Rock','A rock is part of the earth, not weather'],['☄️','Comet','A comet travels through outer space']],e:[['🐢','Turtle'],['🍋','Lemon'],['🎻','Violin']]},
     {g:'flowers',m:[['🌹','Rose'],['🌷','Tulip'],['🌻','Sunflower'],['🌺','Hibiscus'],['🌸','Cherry blossom'],['🪷','Lotus'],['🌼','Daisy'],['🪻','Hyacinth']],
-      t:[['🌿','Fern','A fern reproduces with spores and never flowers'],['🍄','Mushroom','A mushroom is a fungus, not a flowering plant'],['🌵','Barrel cactus','A cactus body is a stem, not a flower'],['🌲','Pine cone','Pine trees make cones instead of flowers']],e:[['🐬','Dolphin'],['🧀','Cheese'],['🚌','Bus']]},
+      t:[['🌿','Fern','A fern reproduces with spores and never flowers'],['🍄','Mushroom','A mushroom is a fungus, not a flowering plant'],['🌲','Pine cone','Pine trees make cones instead of flowers']],e:[['🐬','Dolphin'],['🧀','Cheese'],['🚌','Bus']]},
     {g:'ocean invertebrates',m:[['🐙','Octopus'],['🦑','Squid'],['🪼','Jellyfish'],['🦀','Crab'],['🦞','Lobster'],['🦐','Shrimp'],['🦪','Oyster'],['🪸','Coral']],
       t:[['🦈','Shark','A shark is a fish with an internal skeleton'],['🐋','Whale','A whale is a mammal with a backbone'],['🐢','Sea turtle','A sea turtle is a reptile with a spine'],['🐟','Clownfish','A clownfish is a bony fish']],e:[['🌳','Oak'],['🍎','Apple'],['🦅','Eagle']]},
-    {g:'root vegetables',m:[['🥕','Carrot'],['🍠','Sweet potato'],['🫚','Parsnip'],['🥗','Radish'],['🟣','Beetroot'],['🫜','Turnip'],['🍠','Yam']],
-      t:[['🥔','White potato','A white potato is a stem tuber, not a root'],['🧅','Onion','An onion is a layered bulb'],['🥦','Broccoli','Broccoli is a cluster of flower buds'],['🥬','Spinach','Spinach is an edible leaf']],e:[['🐝','Bee'],['🌈','Rainbow'],['🐬','Dolphin']]},
     {g:'wild cats',m:[['🦁','Lion'],['🐅','Tiger'],['🐆','Leopard'],['🐆','Cheetah'],['🐈‍⬛','Panther'],['🐅','Jaguar'],['🦁','Cougar']],
       t:[['🐺','Wolf','A wolf belongs to the dog family, not cats'],['🦊','Fox','A fox is a canine, not a cat'],['🐻','Bear','A bear belongs to its own ursid family'],['🦝','Raccoon','A raccoon is not a cat']],e:[['🍌','Banana'],['🌲','Pine'],['🦀','Crab']]},
-    {g:'egg-laying animals',m:[['🐓','Chicken'],['🦆','Duck'],['🐢','Turtle'],['🐸','Frog'],['🐧','Penguin'],['🐍','Snake'],['🐊','Crocodile'],['🦋','Butterfly']],
+    {g:'egg-laying animals',m:[['🐓','Chicken'],['🦆','Duck'],['🐢','Turtle'],['🦎','Lizard'],['🐧','Penguin'],['🐍','Snake'],['🐊','Crocodile'],['🦅','Eagle']],
       t:[['🐋','Whale','Whales are mammals that give birth to live calves'],['🦇','Bat','Bats are mammals that give live birth'],['🐬','Dolphin','Dolphins are mammals that give live birth'],['🦘','Kangaroo','Kangaroos give birth to tiny live joeys']],e:[['🌻','Sunflower'],['🌋','Volcano'],['🪨','Boulder']]},
     {g:'nocturnal animals',m:[['🦉','Owl'],['🦇','Bat'],['🦝','Raccoon'],['🦔','Hedgehog'],['🦡','Badger'],['🦊','Red fox'],['🦋','Luna moth'],['🪲','Firefly']],
       t:[['🦅','Eagle','Eagles rely on sharp daylight vision to hunt'],['🐝','Honeybee','Honeybees forage for nectar in sunlight'],['🐿️','Squirrel','Tree squirrels are active during the day'],['🦩','Flamingo','Flamingos wade and feed by day']],e:[['🍉','Watermelon'],['🏔️','Mountain'],['⚓','Anchor']]},
@@ -37,7 +35,7 @@ IMPL.odd=function(el){
       t:[['🌪️','Tornado','A tornado is spinning air, not land'],['🌈','Rainbow','A rainbow is sunlight bent by raindrops'],['☄️','Comet','A comet is an icy body in space'],['⚡','Lightning','Lightning is an electrical discharge in the sky']],e:[['🐕','Dog'],['🍓','Strawberry'],['🐝','Bee']]},
     {g:'space objects',m:[['☀️','Sun'],['🌕','Moon'],['☄️','Comet'],['🪐','Saturn'],['🌍','Earth'],['⭐','Star'],['🌌','Galaxy'],['🌠','Meteor']],
       t:[['☁️','Cloud','Clouds float inside Earth’s atmosphere'],['🌈','Rainbow','Rainbows only form in Earth’s rainy air'],['🌋','Volcano','A volcano is part of Earth’s rocky crust'],['🛰️','Satellite','A satellite is a human-made machine']],e:[['🐸','Frog'],['🥕','Carrot'],['🌳','Oak']]},
-    {g:'pollinators',m:[['🐝','Honeybee'],['🦋','Butterfly'],['🐦','Hummingbird'],['🐝','Bumblebee'],['🦋','Moth'],['🪲','Flower beetle'],['🦇','Fruit bat']],
+    {g:'pollinators',m:[['🐝','Honeybee'],['🦋','Butterfly'],['🪰','Hoverfly'],['🐝','Bumblebee'],['🦋','Moth'],['🪲','Flower beetle'],['🐝','Mason bee']],
       t:[['🕷️','Spider','Spiders spin webs to catch prey, not gather pollen'],['🪱','Earthworm','Earthworms aerate soil underground'],['🐌','Snail','Snails graze on leaves rather than pollinating flowers'],['🦈','Shark','Sharks live in the ocean, far from blossoms']],e:[['🏔️','Mountain'],['❄️','Snow'],['🪨','Rock']]},
     {g:'herbivores',m:[['🐄','Cow'],['🐘','Elephant'],['🦒','Giraffe'],['🐇','Rabbit'],['🦌','Deer'],['🐨','Koala'],['🐼','Panda'],['🐎','Horse']],
       t:[['🦁','Lion','A lion is a meat-eating carnivore'],['🦈','Shark','A shark hunts other sea animals'],['🦅','Eagle','An eagle is a meat-eating bird of prey'],['🐺','Wolf','A wolf hunts prey for meat']],e:[['🌋','Volcano'],['🍄','Mushroom'],['☁️','Cloud']]},
@@ -49,7 +47,7 @@ IMPL.odd=function(el){
       t:[['🐸','Frog','A frog has smooth, moist skin with no shell'],['🐙','Octopus','An octopus has a completely soft body'],['🪼','Jellyfish','A jellyfish has a soft, translucent bell'],['🐍','Snake','A snake is covered in scales, not a shell']],e:[['🌳','Oak'],['☀️','Sun'],['🍌','Banana']]},
     {g:'seeds and grains',m:[['🍚','Rice'],['🌾','Wheat'],['🌽','Corn'],['🌾','Oats'],['🌻','Sunflower seed'],['🎃','Pumpkin seed'],['🌾','Barley']],
       t:[['🥔','Potato','A potato is a swollen underground stem'],['🥕','Carrot','A carrot is a taproot'],['🍎','Apple','An apple is a fleshy orchard fruit'],['🍄','Mushroom','A mushroom is a fungus that makes spores']],e:[['🐧','Penguin'],['⚡','Lightning'],['🐟','Fish']]},
-    {g:'desert dwellers',m:[['🐫','Camel'],['🦂','Scorpion'],['🌵','Cactus'],['🐍','Rattlesnake'],['🦎','Desert lizard'],['🦊','Fennec fox'],['🦅','Roadrunner']],
+    {g:'desert dwellers',m:[['🐫','Camel'],['🦂','Scorpion'],['🐁','Jerboa'],['🐍','Rattlesnake'],['🦎','Desert lizard'],['🦊','Fennec fox'],['🦅','Roadrunner']],
       t:[['🐧','Penguin','Penguins live in cold coastal waters'],['🐬','Dolphin','Dolphins need the open ocean'],['🐸','Tree frog','Frogs need damp habitats to keep their skin moist'],['🐻‍❄️','Polar bear','Polar bears hunt on Arctic sea ice']],e:[['🍎','Apple'],['⛵','Sailboat'],['❄️','Snowflake']]},
     {g:'woodland animals',m:[['🦊','Fox'],['🦌','Deer'],['🦉','Owl'],['🐻','Brown bear'],['🐿️','Squirrel'],['🦔','Hedgehog'],['🦡','Badger'],['🐇','Woodland rabbit']],
       t:[['🐋','Whale','Whales live in the deep ocean'],['🐫','Camel','Camels live in arid deserts'],['🐧','Penguin','Penguins live near icy southern seas'],['🪸','Coral','Coral grows on warm ocean reefs']],e:[['🪐','Saturn'],['🍍','Pineapple'],['⚡','Lightning']]},
@@ -61,26 +59,27 @@ IMPL.odd=function(el){
       t:[['🐧','Penguin','A penguin is a bird, but its wings are flippers for swimming'],['🕷️','Spider','Spiders crawl and spin silk rather than fly with wings'],['🐸','Frog','Frogs leap and swim without powered flight'],['🐢','Turtle','Turtles walk or swim and cannot fly']],e:[['🍄','Mushroom'],['🪨','Rock'],['🥕','Carrot']]}
   ];
   /* rounds, items shown, use tricky outsiders */
-  const CFG=byDiff([{r:5,n:4,t:0},{r:6,n:4,t:.5},{r:6,n:5,t:1},{r:7,n:6,t:1},{r:7,n:7,t:1}]);
+  const CFG=byDiff([{r:5,n:4,t:0},{r:6,n:5,t:.5},{r:6,n:6,t:1},{r:7,n:7,t:1},{r:8,n:8,t:1}]);
   const rounds=shuffle(SETS.filter(s=>s.m.length>=CFG.n-1)).slice(0,CFG.r).map(S=>{
     const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2], odd=tricky?pick(S.t.filter(x=>x[2])):(()=>{ const e=pick(S.e); return [e[0],e[1],e[1]+(S.g==='weather'?' isn’t a type of weather':' is the odd one out — the others are '+S.g)]; })();
     return {g:S.g,odd,items:shuffle(shuffle(S.m).slice(0,CFG.n-1).concat([odd]))}; });
   let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
-  let wrapEl=null, msgEl=null, itemBtns=[];
+  let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0;
   const per=100/CFG.r;
   const groupPhrase=g=>g==='weather'?'types of weather':g;
   function draw(){
     pips(ri,rounds.length);
-    const Q=rounds[ri], cols=Q.items.length<=4?2:3;
+    const Q=rounds[ri], cols=Q.items.length<=4?2:Q.items.length>=7?4:3;
     el.innerHTML='<div class="gwrap">'+
       '<div class="gcue">Tap the odd one out</div>'+
-      '<div class="oddgrid" style="grid-template-columns:repeat('+cols+',1fr)">'+Q.items.map((it,i)=>
+      '<div class="oddgrid c'+cols+'" style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+Q.items.map((it,i)=>
         '<button class="tac oddb" data-i="'+i+'"><span class="em">'+it[0]+'</span><span>'+it[1]+'</span></button>'
       ).join('')+'</div>'+
       gMsg('')+'</div>';
     wrapEl=el.querySelector('.gwrap');
     msgEl=el.querySelector('.gmsg');
     itemBtns=Array.from(el.querySelectorAll('.oddb'));
+    shownAt=performance.now();
   }
   function advance(){
     if(!busy) return;
@@ -89,7 +88,7 @@ IMPL.odd=function(el){
     if(ri<rounds.length) draw(); else showResult(Math.round(total));
   }
   function pickItem(idx){
-    const Q=rounds[ri]; if(busy||gPaused||idx<0||idx>=Q.items.length) return;
+    const Q=rounds[ri]; if(busy||gPaused||idx<0||idx>=Q.items.length||performance.now()-shownAt<250) return;
     busy=true; picked=idx; canAdvance=false;
     const ok=Q.items[picked]===Q.odd;
     if(ok){ total+=hinted?per*.6:per; sfx('good'); } else sfx('bad');
@@ -132,7 +131,7 @@ IMPL.odd=function(el){
       if(canAdvance&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); advance(); }
       return;
     }
-    if(e.key>='1'&&e.key<='7'){
+    if(e.key>='1'&&e.key<='9'){
       const idx=+e.key-1;
       if(idx<rounds[ri].items.length){ e.preventDefault(); pickItem(idx); }
     }

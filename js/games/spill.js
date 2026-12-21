@@ -4,7 +4,7 @@
 IMPL.spill=function(el){
   const PAL=[['#E5484D','●'],['#F5A524','▲'],['#2FA84F','■'],['#2F7CF6','◆'],['#8E4EC6','★'],['#0FB5AE','✚']];
   /* n = board size, k = colours, slack = spare moves over the target */
-  const CFG=byDiff([{n:8,k:4,slack:5},{n:10,k:5,slack:4},{n:12,k:5,slack:3},{n:12,k:6,slack:2},{n:14,k:6,slack:1}]);
+  const CFG=byDiff([{n:8,k:4,slack:5},{n:10,k:5,slack:4},{n:11,k:5,slack:3},{n:12,k:6,slack:2},{n:14,k:6,slack:1}]);
   const n=CFG.n, K=CFG.k, N=n*n;
   const start=new Uint8Array(N);
   for(let i=0;i<N;i++) start[i]=rnd(K);
@@ -68,7 +68,27 @@ IMPL.spill=function(el){
     return m;
   }
 
-  const par=solveLen(start), limit=par+CFG.slack;
+  /* small beam search: finds near-optimal solutions so the target really tightens with the tier */
+  function beamLen(src,W){
+    let beam=[src.slice()];
+    for(let m=1;m<=200;m++){
+      const next=[];
+      for(const g of beam){
+        flood(g,seenA,stackA); const cur=g[0];
+        for(let a=0;a<K;a++){
+          if(a===cur) continue;
+          const h=new Uint8Array(N); applyMask(g,h,seenA,a);
+          const sz=flood(h,seen1,stackA); if(sz===N) return m;
+          const left=new Uint8Array(K); let lc=0;
+          for(let i=0;i<N;i++) if(!seen1[i]&&!left[h[i]]){ left[h[i]]=1; lc++; }
+          next.push({h,sc:sz-lc*N/K/2});
+        }
+      }
+      next.sort((x,y)=>y.sc-x.sc); beam=next.slice(0,W).map(x=>x.h);
+    }
+    return 200;
+  }
+  const par=Math.min(solveLen(start),beamLen(start,14)), limit=par+CFG.slack;
   const grid=new Uint8Array(start);
   const inRegion=new Uint8Array(N);
   const regList=new Int32Array(N);
@@ -162,7 +182,8 @@ IMPL.spill=function(el){
       gLater(()=>showResult(Math.round(35*ratio),'Out of moves at '+Math.round(ratio*100)+'%'),550);
     } else {
       syncPal();
-      setMsg('');
+      const left=limit-moves;
+      setMsg(left<=3?(left===1?'Last move':left+' moves left'):'',left<=3?'bad':'');
     }
   }
   el.onpointerdown=e=>{

@@ -2,9 +2,10 @@
 /* Number Locks — tap digits or steppers until every clue is true at once */
 IMPL.locks=function(el){
   /* digits in the lock and which kinds of clue can appear */
-  const CFG=byDiff([{n:3,t:['sum2']},{n:3,t:['sum2','prod','sumall']},{n:3,t:['sum2','prod','diff','sumall']},
-    {n:4,t:['sum2','prod','diff','sumall','double']},{n:4,t:['prod','diff','double','odd','gt','sumall','mod']}]);
-  const NM='ABCD'.slice(0,CFG.n).split('');
+  /* Super Hard drops the easy "all digits" total and brings in remainders; Omega caps clues so the lock fits one screen */
+  const CFG=byDiff([{n:3,t:['sum2'],max:6},{n:3,t:['sum2','prod','diff','sumall'],max:6},{n:4,t:['sum2','prod','diff','sumall'],max:7},
+    {n:4,t:['sum2','prod','diff','double','gt','mod'],max:7},{n:5,t:['sum2','prod','diff','double','odd','gt','sumall','mod'],max:6}]);
+  const NM='ABCDE'.slice(0,CFG.n).split('');
   /* clue makers: each returns [text, test(v), "now" readout(v)] for the hidden solution s */
   function pair(){ const i=rnd(CFG.n); let j=rnd(CFG.n-1); if(j>=i) j++; return [i,j]; }
   function pairOrd(){ let [i,j]=pair(); if(i>j) [i,j]=[j,i]; return [i,j]; }
@@ -16,7 +17,7 @@ IMPL.locks=function(el){
     double:s=>{ const [i,j]=pair(); if(s[j]===0||s[i]!==2*s[j]) return null; return [NM[i]+' is double '+NM[j],v=>v[i]===2*v[j],v=>v[i]===2*v[j]?'yes':'no']; },
     odd:s=>{ const i=rnd(CFG.n), o=s[i]%2===1; return [NM[i]+' is '+(o?'odd':'even'),v=>(v[i]%2===1)===o,v=>v[i]%2?'odd':'even']; },
     gt:s=>{ let [i,j]=pair(); if(s[i]===s[j]) return null; if(s[i]<s[j]) [i,j]=[j,i]; return [NM[i]+' is bigger than '+NM[j],v=>v[i]>v[j],v=>v[i]>v[j]?'yes':'no']; },
-    mod:s=>{ const [i,j]=pairOrd(), k=(s[i]+s[j])%3; return ['('+NM[i]+' + '+NM[j]+') leaves '+k+' when split into 3s',v=>(v[i]+v[j])%3===k,v=>(v[i]+v[j])%3]; }
+    mod:s=>{ const [i,j]=pairOrd(), k=(s[i]+s[j])%3; return ['('+NM[i]+' + '+NM[j]+') ÷ 3 leaves '+k,v=>(v[i]+v[j])%3===k,v=>(v[i]+v[j])%3]; }
   };
   /* build all 3 levels inside a short-lived scope so the 10^n search table is immediately GC-eligible */
   const levels=(()=>{
@@ -49,15 +50,16 @@ IMPL.locks=function(el){
           const t=cl.filter((_,k)=>k!==i);
           if(t.length&&isUnique(t)) cl=t;
         }
-        if(cl.length<=CFG.n+3) return {clues:cl,sol:s};
+        if(cl.length<=CFG.max) return {clues:cl,sol:s};
       }
-      const sol=CFG.n===3?[2,5,3]:[2,5,3,4];
+      const sol=[2,5,3,4,6].slice(0,CFG.n);
       const clues=[
         ['A + B = 7',v=>v[0]+v[1]===7,v=>v[0]+v[1]],
         ['B + C = 8',v=>v[1]+v[2]===8,v=>v[1]+v[2]],
         ['A + C = 5',v=>v[0]+v[2]===5,v=>v[0]+v[2]]
       ];
-      if(CFG.n===4) clues.push(['C + D = 7',v=>v[2]+v[3]===7,v=>v[2]+v[3]]);
+      if(CFG.n>=4) clues.push(['C + D = 7',v=>v[2]+v[3]===7,v=>v[2]+v[3]]);
+      if(CFG.n>=5) clues.push(['D + E = 10',v=>v[3]+v[4]===10,v=>v[3]+v[4]]);
       return {clues,sol};
     }
     return [makeLevel(),makeLevel(),makeLevel()];
@@ -97,7 +99,7 @@ IMPL.locks=function(el){
     el.innerHTML='<div class="gwrap">'+
       L.clues.map(cl=>'<div class="clue"><span>'+cl[0]+'</span><span class="now num"></span></div>').join('')+
       '<div class="digits">'+[1,2,3,4,5,6,7,8,9,0].map(d=>'<button class="tac" data-d="'+d+'" aria-label="Digit '+d+'">'+d+'</button>').join('')+'</div>'+
-      '<div class="steppers'+(CFG.n>3?' n4':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>
+      '<div class="steppers'+(CFG.n>3?' n4':'')+(CFG.n>4?' n5':'')+'" style="grid-template-columns:repeat('+CFG.n+',1fr)">'+NM.map((n,i)=>
         '<div class="stepper" data-slot="'+i+'" role="group" aria-label="Slot '+n+'">'+
           '<div class="eyebrow">'+n+'</div><div class="val num"><span>0</span></div>'+
           '<div class="pm"><button class="tac" data-s="'+i+',-1" aria-label="Decrease '+n+'">−</button><button class="tac" data-s="'+i+',1" aria-label="Increase '+n+'">+</button></div></div>'
