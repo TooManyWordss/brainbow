@@ -49,6 +49,7 @@
 .pround[hidden]{display:none}
 .ptier{font-weight:700;opacity:.72;white-space:nowrap}
 @media (max-width:380px){#pround:has(.ptier) .pdots{display:none}}
+@media (max-width:440px){.playbar{gap:6px}.pright{gap:6px}#playbar .pbtn.phint{width:42px;padding:0}#playbar .pbtn.phint>span{display:none}.pround{min-width:0;gap:6px;padding:6px 10px;overflow:hidden}.ptier{overflow:hidden;text-overflow:ellipsis}}
 .pdots{display:inline-flex;align-items:center;gap:4px}
 .pdots i{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.32);transition:background-color .2s,width .2s}
 .pdots i.done{background:rgba(255,255,255,.88)}
