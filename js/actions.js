@@ -13,6 +13,8 @@ onAct({
   /* the play bar's X pauses first (the pause screen has Leave), so a stray tap never throws a run away */
   exitplay:()=>{ if(gStage==='play'&&!gPaused) gPause(true); else if(gStage!=='play') closeGame(); },
   hint:()=>useHint(),
+  greset:()=>askReset(),
+  gresetgo:()=>doReset(),
   calm:d=>{ calMonth=addMonths(calMonth+'-01',Number(d.k)).slice(0,7); renderView(); },
   godate:d=>goDate(d.d),
   gold:()=>openGold(),

@@ -255,6 +255,29 @@ function resetBody(body){ ['onclick','onpointerdown','onpointerup','onpointercan
    when no hint applies right now (nothing is charged then). */
 const HINT_COST=5;
 let hintFn=null, pendingHint=null;
+/* ---------- Reset: every game has one, in the same place (top bar, next to Hint) ----------
+   A game with its own board reset (Reset / Restart / Clear / Start over) has that one pressed, so earlier rounds are kept;
+   any other game starts the same puzzle again from the beginning. The clock keeps running and paid hints stay spent. */
+function gResetTarget(){ return $('#gbody').querySelector('.abtn[data-r="reset"],.abtn[data-r="clear"]'); }
+function askReset(){
+  if(!curGame||gStage!=='play'||gPaused) return;
+  const t=gResetTarget();
+  if(t&&t.disabled){ toast('Nothing to reset yet'); return; }
+  gPause(false); openResetAsk(!!t);
+}
+function doReset(){
+  const g=curGame; closeSheet(); /* closing resumes the clock */
+  if(!g||gStage!=='play') return;
+  const t=gResetTarget();
+  if(t){ if(!t.disabled) t.click(); }
+  else {
+    const body=$('#gbody'); newSession(); clearFx();
+    seedRng(playDate+'|'+g.id+'|'+diffLv());
+    gRound=null; renderRoundBar(); resetBody(body); body.innerHTML=''; gHint(null);
+    IMPL[g.id](body); startClock(); $('#gameovl').scrollTop=0;
+  }
+  sfx('tap'); toast('Puzzle reset');
+}
 function gHint(fn){ hintFn=fn; const b=$('#phint'); if(b) b.hidden=!fn; }
 /* asking for a hint pauses the clock and asks first; the gold is only taken on "Use hint" */
 function useHint(){

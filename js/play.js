@@ -36,12 +36,12 @@ if(typeof onAct==='function'){
 }
 
 function drawIntro(){
-  const g=curGame, I=INTEL[g.intel], lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
+  const g=curGame, lv=diffLv(), sc=dayDone(playDate)[g.id], best=S.best[g.id], avg=avgTime(g.id);
   $('#gbody').innerHTML='<div class="intro">'+
     '<div class="itop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.back+'</button>'+
       '<span class="ichip">'+esc(whenLabel())+'</span></div>'+
-    '<div class="ihero">'+logoHTML(g,'xl')+
-      '<div class="imeta"><span>'+esc(I.n)+'</span><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
+    '<div class="ihero"><div class="imark" role="img" aria-label="'+esc(g.name)+'">'+wordmarkSVG(g.id,g.name)+'</div>'+
+      '<div class="imeta"><span class="idiff">'+diffBars(lv)+DIFFS[lv].n+'</span></div>'+
       '<p class="igoal">'+esc(HOWTO[g.id].goal)+'</p>'+
       (sc!=null?'<div class="isolved"><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
@@ -80,6 +80,17 @@ function openHintAsk(){
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
+/* asks before a reset: it cannot be undone, so the sheet says what goes and offers a clear way out */
+function openResetAsk(board){
+  openSheet('<div class="hask" style="--c:'+curGame.c+'">'+
+    '<div class="hbulb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v5h5"/></svg></div>'+
+    '<b>Reset this puzzle?</b>'+
+    '<p class="muted">'+(board?'This board goes back to how it started.':'The puzzle starts again from the beginning.')+' The clock keeps running.</p>'+
+    '<button class="btn primary block" data-act="gresetgo">Reset puzzle</button>'+
+    '<button class="btn ghost block" data-act="closesheet">Keep playing</button></div>',
+    {center:true,onClose:()=>gResume()});
+}
+
 /* results: the headline, then one large panel (points · time · gold), Continue and Play again */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
@@ -94,7 +105,7 @@ function drawResult(R){
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result rbig">'+
     '<div class="itop rtop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
-      logoHTML(g,'sm')+
+      '<span class="rname">'+esc(g.name)+'</span>'+
       '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
     '<div class="rhero">'+
       '<h2 class="rhead">'+head+'</h2>'+
