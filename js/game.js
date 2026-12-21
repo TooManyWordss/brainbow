@@ -89,11 +89,8 @@ function renderRoundBar(){
   const r=$('#pround'); if(!r) return;
   /* the level always shows while playing, so a tougher day explains itself */
   const tier=gStage==='play'&&curGame&&DIFFS[diffLv()]?'<span class="ptier">'+DIFFS[diffLv()].n+'</span>':'';
-  if(!gRound||gRound[1]<=1){ r.hidden=!tier; r.innerHTML=tier; return; }
-  const [cur,n]=gRound;
-  r.hidden=false;
-  const dots=n<=8?'<span class="pdots" aria-hidden="true">'+Array.from({length:n},(_,i)=>'<i class="'+(i<cur-1?'done':i===cur-1?'now':'')+'"></i>').join('')+'</span>':'';
-  r.innerHTML=tier+dots+'<span class="pround-tx num">'+cur+' / '+n+'</span>';
+  /* one puzzle per difficulty: the bar shows the level only, never a round count */
+  r.hidden=!tier; r.innerHTML=tier;
 }
 function pips(cur,n){ gRound=n>1?[Math.min(cur+1,n),n]:null; renderRoundBar(); return ''; }
 /* the bar under each board: only the game's own action buttons (Hint lives in the top bar) */
@@ -457,9 +454,9 @@ function countUp(el,to,ms){
    Seconds for full speed points, Easy to Omega; they fade to none at three times that. */
 const SKILL_MAX=70, SPEED_MAX=30;
 const SPEED_SECS={
-  ripple:[25,50,100,130,170], link:[25,45,75,110,150], anagram:[25,45,75,110,150], tumble:[25,50,90,150,220], locks:[40,60,90,130,200],
-  forge:[40,70,110,150,200], path:[30,50,80,120,170], pairs:[25,35,45,55,65], rotate:[18,30,42,60,70], odd:[20,30,40,50,70],
-  pipes:[15,30,50,70,95], globe:[40,45,50,55,60], chain:[40,50,65,80,100], stack:[30,70,120,150,200], spill:[30,40,50,60,75],
+  ripple:[25,50,100,130,170], link:[10,15,20,28,32], anagram:[10,15,25,35,50], tumble:[10,18,30,50,75], locks:[15,20,30,45,65],
+  forge:[20,35,55,75,100], path:[15,25,40,60,85], pairs:[15,20,25,30,35], rotate:[5,7,9,11,12], odd:[6,7,8,9,10],
+  pipes:[15,30,50,70,95], globe:[12,14,16,18,20], chain:[40,50,65,80,100], stack:[20,40,60,80,100], spill:[30,40,50,60,75],
   safari:[45,90,150,220,300], slip:[30,60,100,160,240], plots:[25,45,80,110,160], catnap:[20,40,70,120,180], loop:[25,50,80,110,150]
 };
 const gPts=p=>'+'+Math.round(p*SKILL_MAX/100)+' pts';

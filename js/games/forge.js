@@ -59,7 +59,7 @@ IMPL.forge=function(el){
     }
     return prepLevel(guides,pieces);
   }
-  const levels=[makeLevel(),makeLevel()];
+  const levels=[makeLevel()];
   let li=0,placed,pi=0,rot,hist=[],miss,total=0,freshP=-1,busy=false,shakeG=false,dragging=false,dragLi=-1,dragCells=[];
   let dragGeo=null,dragScrollTop=-1,lastHoverCell=null;
   /* the block you "hold" a piece by from the tray: its top row's leftmost block */
@@ -126,7 +126,7 @@ IMPL.forge=function(el){
     placed[p]=c.cells; rot[p]=c.r; freshP=p; tone(392+p*130,.08);
     const nxt=placed.findIndex(x=>!x); pi=nxt>=0?nxt:p;
     if(checkWin()){
-      const pts=Math.max(25,50-5*miss); busy=true; draw('Every cell covered!','ok');
+      const pts=Math.max(50,100-10*miss); busy=true; draw('Every cell covered!','ok');
       gLater(()=>stageClear(miss===0?'Flawless forge!':'Shape forged',gPts(pts),()=>{
         total+=pts; li++; if(li<levels.length) start(); else showResult(Math.min(100,total));
       },480),260);

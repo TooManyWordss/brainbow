@@ -59,12 +59,12 @@ IMPL.odd=function(el){
       t:[['🐧','Penguin','A penguin is a bird, but its wings are flippers for swimming'],['🕷️','Spider','Spiders crawl and spin silk rather than fly with wings'],['🐸','Frog','Frogs leap and swim without powered flight'],['🐢','Turtle','Turtles walk or swim and cannot fly']],e:[['🍄','Mushroom'],['🪨','Rock'],['🥕','Carrot']]}
   ];
   /* rounds, items shown, use tricky outsiders */
-  const CFG=byDiff([{r:5,n:4,t:0},{r:6,n:5,t:.5},{r:6,n:6,t:1},{r:7,n:7,t:1},{r:8,n:8,t:1}]);
+  const CFG=byDiff([{r:1,n:4,t:0},{r:1,n:5,t:.5},{r:1,n:6,t:1},{r:1,n:7,t:1},{r:1,n:8,t:1}]);
   const rounds=shuffle(SETS.filter(s=>s.m.length>=CFG.n-1)).slice(0,CFG.r).map(S=>{
     const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2], odd=tricky?pick(S.t.filter(x=>x[2])):(()=>{ const e=pick(S.e); return [e[0],e[1],e[1]+(S.g==='weather'?' isn’t a type of weather':' is the odd one out — the others are '+S.g)]; })();
     return {g:S.g,odd,items:shuffle(shuffle(S.m).slice(0,CFG.n-1).concat([odd]))}; });
   let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
-  let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0;
+  let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0, retried=false;
   const per=100/CFG.r;
   const groupPhrase=g=>g==='weather'?'types of weather':g;
   function draw(){
@@ -89,9 +89,13 @@ IMPL.odd=function(el){
   }
   function pickItem(idx){
     const Q=rounds[ri]; if(busy||gPaused||idx<0||idx>=Q.items.length||performance.now()-shownAt<250) return;
+    /* one puzzle a day, so a first slip gets one more try for fewer points */
+    if(Q.items[idx]!==Q.odd&&!retried){ retried=true; sfx('bad'); const b=itemBtns[idx];
+      if(b){ b.classList.add('bad','shake'); b.disabled=true; b.style.pointerEvents='none'; }
+      if(msgEl){ msgEl.className='gmsg bad'; msgEl.innerHTML='<span class="a-fade">Not that one — one more try</span>'; } return; }
     busy=true; picked=idx; canAdvance=false;
     const ok=Q.items[picked]===Q.odd;
-    if(ok){ total+=hinted?per*.6:per; sfx('good'); } else sfx('bad');
+    if(ok){ total+=(retried?.4:1)*(hinted?per*.6:per); sfx('good'); } else sfx('bad');
     if(wrapEl) wrapEl.classList.add('busy');
     for(let i=0;i<itemBtns.length;i++){
       const b=itemBtns[i], it=Q.items[i];

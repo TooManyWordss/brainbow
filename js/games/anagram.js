@@ -2,7 +2,7 @@
 /* Letter Swap — tap or type scrambled letters into the slots to spell a word (any real word counts) */
 IMPL.anagram=function(el){
   /* rounds, and letters in the word. Longer words come from SWAP_WORDS (anagram-data.js) with every other word their letters make */
-  const CFG=byDiff([{r:4,n:4},{r:4,n:5},{r:5,n:6},{r:5,n:7},{r:5,n:8}]), N=CFG.n, blank=()=>new Array(N).fill(null);
+  const CFG=byDiff([{r:1,n:4},{r:1,n:5},{r:1,n:6},{r:1,n:7},{r:1,n:8}]), N=CFG.n, blank=()=>new Array(N).fill(null);
   const hasWord=w=>typeof WORD_DICT!=='undefined'?WORD_DICT.has(w):DICT.has(w);
   const safeText=s=>typeof esc==='function'?esc(s):String(s).replace(/[&<>"]/g,'');
   const LIST=shuffle(N===4?[...DICT]:SWAP_WORDS[N].split(' ')).slice(0,CFG.r).map(x=>x.split('/'));

@@ -118,7 +118,7 @@ IMPL.globe=function(el){
   /* names shared by more than one well-known place keep their country on every tier */
   const AMBIG=new Set(['Perth','La Paz','Panama City','Santiago','San José','San Jose','Valencia','Hyderabad','Córdoba','Cordoba','Victoria','Kingston','Georgetown','Birmingham','Alexandria','Portland','London','Tripoli','San Juan','Guadalajara']);
   const CFG=byDiff([{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}]);
-  const R5=5, rounds=shuffle(daily(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier)),R5,'globe'));
+  const R5=1, rounds=shuffle(daily(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier)),R5,'globe'));
   const per=100/R5, D=Math.PI/180;
   let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0, zoom=1, GL=null;
   const ZMAX=8; let cv, ctx, img, css=330, S=0, R=0, map=null;

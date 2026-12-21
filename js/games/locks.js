@@ -62,7 +62,7 @@ IMPL.locks=function(el){
       if(CFG.n>=5) clues.push(['D + E = 10',v=>v[3]+v[4]===10,v=>v[3]+v[4]]);
       return {clues,sol};
     }
-    return [makeLevel(),makeLevel(),makeLevel()];
+    return [makeLevel()];
   })();
 
   let li=0,v,sel=0,total=0,hints=0,busy=false;
@@ -189,7 +189,7 @@ IMPL.locks=function(el){
     if(advance) sel=(i+1)%CFG.n;
     const L=levels[li];
     if(L.clues.every(cl=>cl[1](v))){
-      const pts=Math.max(10,100/3-hints*7); busy=true; stopHold();
+      const pts=Math.max(30,100-hints*20); busy=true; stopHold();
       patch('Unlocked!','ok',roll);
       gLater(()=>stageClear('🔓 Lock opened',gPts(pts),()=>{
         total+=pts; li++; if(li<levels.length) start(); else showResult(Math.round(total));

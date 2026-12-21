@@ -38,7 +38,7 @@ IMPL.tumble=function(el){
     let tiles; for(let t=0;t<40;t++){ tiles=shuffle(best.n); if(!same(value(tiles,best.ops),best.t)) break; }
     return {ops:best.ops,t:best.t,sol:best.n,tiles};
   }
-  const rounds=[make(),make(),make()];
+  const rounds=[make()];
   let ri=0,slots,total=0,tries=0,hints=0,locked,busy=false;
   const R=()=>rounds[ri];
   function start(){ slots=R().sol.map(()=>-1); locked=new Set(); tries=0; hints=0; busy=false; draw('Use every number once'); }
@@ -55,7 +55,7 @@ IMPL.tumble=function(el){
   function settle(){
     if(slots.includes(-1)){ sfx('tap'); draw(); return; }
     const P=R(), v=value(slots.map(i=>P.tiles[i]),P.ops);
-    if(same(v,P.t)){ busy=true; const pts=Math.max(10,100/3-tries*4-hints*7); draw('That is it!','ok'); sfx('good');
+    if(same(v,P.t)){ busy=true; const pts=Math.max(30,100-tries*12-hints*20); draw('That is it!','ok'); sfx('good');
       gLater(()=>stageClear('✓ '+P.t,gPts(pts),()=>{ total+=pts; ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); },450),200); return; }
     tries++; sfx('bad'); draw('That makes '+String(Math.abs(v-Math.round(v))<1e-9?Math.round(v):v.toFixed(1)).replace('-','−')+', not '+P.t+'. Swap some numbers','bad');
   }

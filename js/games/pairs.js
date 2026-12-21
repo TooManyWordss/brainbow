@@ -42,8 +42,10 @@ IMPL.pairs=function(el){
     ['OPTIMIST','PESSIMIST'],['PERMANENT','TEMPORARY'],['PUBLIC','PRIVATE'],['RURAL','URBAN'],['THRIVE','WITHER']
   ];
   /* pairs per round, word lists for each round, extra decoy words on the right */
-  const CFG=byDiff([{n:3,r:[['same',SAME1],['opp',OPP1]],x:0},{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:4,r:[['same',SAME2],['opp',OPP1]],x:1},
-    {n:5,r:[['same',SAME2],['opp',OPP2]],x:1},{n:6,r:[['same',SAME2],['opp',OPP2],['same',SAME2]],x:2}]);
+  const CFG=byDiff([{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME2],['opp',OPP1]],x:1},
+    {n:6,r:[['same',SAME2],['opp',OPP2]],x:1},{n:7,r:[['same',SAME2],['opp',OPP2]],x:2}]);
+  /* one board a day: the day picks whether it is a "same meaning" or an "opposite" board */
+  CFG.r=[CFG.r[dayNo()%CFG.r.length]];
   /* a word used in one round never comes back in a later round of the same puzzle (Omega reuses a list) */
   const usedW=new Set();
   /* words close enough in meaning that two pairs (or a pair and a decoy) from one group would give two fair answers */

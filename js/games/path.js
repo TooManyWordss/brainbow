@@ -73,7 +73,7 @@ IMPL.path=function(el){
     names.forEach((nm,i)=>{ const seg=p.slice(at,at+lens[i]); at+=lens[i]; pairs[nm]=[seg[0],seg[seg.length-1]]; sol[nm]=seg; });
     return {pairs,sol,blocks:[]};
   }
-  const levels=[makeLevel(),makeLevel()];
+  const levels=[makeLevel()];
   let li=0,paths,active=null,hist=[],total=0,freshRC=null,busy=false;
   let gridEl=null,pairsEl=null,leftEl=null,msgEl=null,undoBtn=null,resetBtn=null;
   let cellEls=[],dotEls=[],epMap=[],blkSet=new Set();
@@ -246,7 +246,7 @@ IMPL.path=function(el){
     const empty=cellsTotal()-filled();
     if(empty>0){ sfx('bad'); patchGrid(empty+' empty square'+(empty>1?'s':'')+' left','bad',keepHints); return; }
     busy=true; patchGrid('Board filled!','ok',keepHints);
-    gLater(()=>stageClear('Board filled!',gPts(50),()=>{ total+=50; li++;
+    gLater(()=>stageClear('Board filled!',gPts(100),()=>{ total+=100; li++;
       if(li<levels.length) start(); else showResult(Math.min(100,total)); },480),220);
   }
   function canEnter(r,c){

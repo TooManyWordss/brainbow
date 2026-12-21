@@ -2,7 +2,7 @@
 /* Turn It — which shape is the same piece just turned around? The others are mirror images, or (from Medium up) have one block out of place. */
 IMPL.rotate=function(el){
   /* rounds, cells per shape, answer choices, how many are near misses (one block moved) rather than flips, seconds per round (0 = untimed) */
-  const CFG=byDiff([{r:5,k:5,o:3,near:0,sec:0},{r:6,k:7,o:4,near:1,sec:0},{r:6,k:9,o:6,near:3,sec:0},{r:7,k:11,o:6,near:3,sec:16},{r:7,k:13,o:6,near:4,sec:12}]);
+  const CFG=byDiff([{r:1,k:5,o:3,near:0,sec:0},{r:1,k:7,o:4,near:1,sec:0},{r:1,k:9,o:6,near:3,sec:0},{r:1,k:11,o:6,near:3,sec:16},{r:1,k:13,o:6,near:4,sec:12}]);
   const SPAN=CFG.k>10?6:CFG.k>6?5:4; /* longest side, so big shapes stay chunky enough to read */
   const norm=cs=>{ const mx=Math.min(...cs.map(c=>c[0])), my=Math.min(...cs.map(c=>c[1])); return cs.map(c=>[c[0]-mx,c[1]-my]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]); };
   const key=cs=>norm(cs).map(c=>c.join(',')).join(';');
@@ -62,7 +62,7 @@ IMPL.rotate=function(el){
       wrong=shuffle([...new Map(M.map(m=>[key(m),m])).values()]).slice(0,CFG.o-1-near.length).map(cs=>({cs,ok:false})).concat(near.map(cs=>({cs,ok:false,near:true})));
     const opts=shuffle([{cs:ans,ok:true}].concat(wrong));
     return {base:R[0],opts}; });
-  let ri=0,total=0,busy=false,picked=null,tok=0,hint=false,canSkip=false,advT=null,skipT=null;
+  let ri=0,total=0,busy=false,picked=null,tok=0,hint=false,canSkip=false,advT=null,skipT=null,retried=false;
   const per=100/CFG.r;
   function shapeHTML(cs,cls){
     const n=norm(cs), w=Math.max(...n.map(c=>c[0]))+1, h=Math.max(...n.map(c=>c[1]))+1, S=Math.max(w,h);
@@ -93,6 +93,11 @@ IMPL.rotate=function(el){
   }
   function choose(i){
     if(busy||gPaused) return;
+    /* one puzzle a day, so a first wrong pick gets one more try for fewer points (running out of time does not) */
+    if(i>=0&&!rounds[ri].opts[i].ok&&!retried){ retried=true; sfx('bad');
+      const b=el.querySelector('.shpopt[data-i="'+i+'"]'); if(b){ b.classList.add('bad','shake'); b.disabled=true; }
+      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">'+(rounds[ri].opts[i].near?'That one has a block out of place':'That one is flipped')+' — one more try</span>'; }
+      return; }
     busy=true; tok++; picked=i; canSkip=false;
     const Q=rounds[ri], ok=i>=0&&Q.opts[i].ok;
     const bar=el.querySelector('.moodclock i');
@@ -107,7 +112,7 @@ IMPL.rotate=function(el){
       if(i===-1){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">Out of time</span>'; }
       else if(!ok){ m.className='gmsg bad'; m.innerHTML='<span class="a-fade">'+(Q.opts[i].near?'That one has a block out of place':'That one is flipped')+'</span>'; }
     }
-    if(ok){ total+=hint?per*.5:per; sfx('good'); }
+    if(ok){ total+=(retried?.4:1)*(hint?per*.5:per); sfx('good'); }
     else {
       sfx('bad');
       const wrap=el.querySelector('.gwrap');

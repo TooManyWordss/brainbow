@@ -41,7 +41,7 @@ IMPL.link=function(el){
   const AVOID={TREE:'FROG LEMON BANANA PEAR MANGO AVOCADO',GREEN:'TURTLE GRAPE FROG',SEA:'TURTLE LION',PAPER:'LION',CAKE:'BANANA CARROT LEMON PINEAPPLE MANGO DONUT',BOARD:'PIZZA',RED:'GRAPE LION',WATER:'LEMON',
     BLUE:'PARROT PENGUIN',SHELL:'TACO TURTLE',HEART:'LION',KING:'PENGUIN LION',FISH:'PARROT LION TACO FROG',AIR:'GUITAR',DROP:'LEMON',RING:'DONUT',FOOT:'SOCK',BOX:'PIZZA GLOVE',HOUSE:'LION',TOOTH:'LION',STAR:'GUITAR',LIGHT:'VOLCANO'};
   /* rounds, cards on the table, how many of the decoys are lookalikes */
-  const CFG=byDiff([{r:3,n:6,near:0},{r:3,n:9,near:4},{r:4,n:12,near:6},{r:4,n:15,near:7},{r:5,n:16,near:7}]), EMO=diffLv()===0, TRIES=2;
+  const CFG=byDiff([{r:1,n:6,near:0},{r:1,n:9,near:4},{r:1,n:12,near:6},{r:1,n:15,near:7},{r:1,n:16,near:7}]), EMO=diffLv()===0, TRIES=2;
   const rounds=daily(POOL,5,'link').slice(0,CFG.r).map(P=>{
     const bad=((AVOID[P.a]||'')+' '+P.a).split(' '), near=shuffle(P.d).slice(0,CFG.near), far=shuffle(PLAIN.filter(x=>!bad.includes(x[1])&&!P.d.includes(x[1])&&!P.c.some(c=>c[1]===x[1]))).slice(0,CFG.n-3-CFG.near);
     return {a:P.a,cards:shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))))}; });
