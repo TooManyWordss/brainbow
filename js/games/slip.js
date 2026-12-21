@@ -1,8 +1,20 @@
 'use strict';
 /* Slip Out — slide the bars along their own lines until the red one can slip out of the door.
    Boards come from slip-data.js: each was solved by computer, so the target is the fewest moves possible. */
-IMPL.slip=function(el){
-  const bank=SLIP_BOARDS[diffLv()], day=dayNo(), code=bank[day%bank.length], flip=((day/bank.length)|0)%2===1;
+GEN.slip=function(lv,opts){
+  const L=typeof lv==='number'?lv:diffLv();
+  const bank=SLIP_BOARDS[L];
+  if(opts&&opts.pickRandom){
+    return {code:bank[rnd(bank.length)],flip:rnd(2)===1};
+  }
+  const day=dayNo();
+  const idx=((day%bank.length)+bank.length)%bank.length;
+  const flip=(Math.floor(day/bank.length)&1)===1;
+  return {code:bank[idx],flip};
+};
+IMPL.slip=function(el,preset){
+  const raw=preset||GEN.slip(diffLv());
+  const code=raw.code, flip=!!raw.flip;
   /* four digits per bar: upright?, length, line, start. The first bar is the red one. Every second lap through the set is mirrored. */
   const bars=code.match(/\d{4}/g).map(q=>{ const v=+q[0], len=+q[1], f=+q[2], p=+q[3]; return flip?{v,len,f:v?f:5-f,p:v?6-len-p:p}:{v,len,f,p}; });
   const start=bars.map(b=>b.p), EXIT=bars[0].f, M=bars.length;

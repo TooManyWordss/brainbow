@@ -1,9 +1,9 @@
 'use strict';
 /* Target Tumble — the sum is already laid out, like _ × _ + _ − _ = 24. Put every number in a blank so it comes true.
    Normal maths rules: × and ÷ before + and −. */
-IMPL.tumble=function(el){
+(function(){
   /* k = numbers, ops allowed, biggest number, biggest target, most arrangements that may work out of all the different ones */
-  const CFG=byDiff([{k:3,ops:'+−',mx:12,t:30,sol:2},{k:4,ops:'+−×',mx:12,t:80,sol:3},{k:5,ops:'+−×',mx:14,t:150,sol:4},{k:6,ops:'+−×÷',mx:16,t:250,sol:5},{k:7,ops:'+−×÷',mx:20,t:400,sol:6}]);
+  const CFGS=[{k:3,ops:'+−',mx:12,t:30,sol:2},{k:4,ops:'+−×',mx:12,t:80,sol:3},{k:5,ops:'+−×',mx:14,t:150,sol:4},{k:6,ops:'+−×÷',mx:16,t:250,sol:5},{k:7,ops:'+−×÷',mx:20,t:400,sol:6}];
   const OPN={'+':'plus','−':'minus','×':'times','÷':'divided by'};
   function value(n,ops){
     let sum=0, cur=n[0], sign=1;
@@ -18,7 +18,9 @@ IMPL.tumble=function(el){
       for(let i=0;i<a.length;i++){ if(used[i]||(i&&a[i]===a[i-1]&&!used[i-1])) continue; used[i]=true; p.push(a[i]); go(); p.pop(); used[i]=false; } };
     go(); return c;
   }
-  function make(){
+  GEN.tumble=function(lv,opts){
+    const L=typeof lv==='number'?lv:diffLv();
+    const CFG=CFGS[L];
     let best=null;
     for(let t=0;t<400&&!(best&&(best.c<=CFG.sol||t>60&&best.c<=CFG.sol*3));t++){
       const ops=Array.from({length:CFG.k-1},()=>pick([...CFG.ops]));
@@ -36,59 +38,62 @@ IMPL.tumble=function(el){
     }
     /* tapping the numbers in the order shown must never be an answer */
     let tiles; for(let t=0;t<40;t++){ tiles=shuffle(best.n); if(!same(value(tiles,best.ops),best.t)) break; }
-    return {ops:best.ops,t:best.t,sol:best.n,tiles};
-  }
-  const rounds=[make()];
-  let ri=0,slots,total=0,tries=0,hints=0,locked,busy=false;
-  const R=()=>rounds[ri];
-  function start(){ slots=R().sol.map(()=>-1); locked=new Set(); tries=0; hints=0; busy=false; draw('Use every number once'); }
-  function draw(msg,kind){
-    pips(ri,rounds.length); const P=R(), full=!slots.includes(-1), val=full?value(slots.map(i=>P.tiles[i]),P.ops):null, hit=full&&same(val,P.t);
-    el.innerHTML='<div class="gwrap"><div class="ttgoal"><span>Make</span><b class="num">'+P.t+'</b></div>'+
-      '<div class="ttrow" role="group" aria-label="The sum">'+slots.map((t,i)=>{
-        const cell='<button class="tts tac'+(t>=0?' full drg':'')+(locked.has(i)?' lock':'')+(full?(hit?' good':' bad'):'')+'" data-s="'+i+'"'+(busy||locked.has(i)?' disabled':'')+' aria-label="Blank '+(i+1)+(t>=0?', '+P.tiles[t]:', empty')+'">'+(t>=0?P.tiles[t]:'')+'</button>';
-        /* a sign stays on the same line as the number after it */
-        return '<span class="ttp">'+(i?'<i aria-label="'+OPN[P.ops[i-1]]+'">'+P.ops[i-1]+'</i>':'')+cell+(i===slots.length-1?'<i>=</i><b class="num">'+P.t+'</b>':'')+'</span>'; }).join('')+'</div>'+
-      '<div class="tilerow">'+P.tiles.map((v,t)=>{ const u=slots.includes(t); return '<button class="tac ntile'+(u?' gone':' drg')+'" data-t="'+t+'"'+(u||busy?' disabled':'')+'>'+v+'</button>'; }).join('')+'</div>'+
-      gMsg(msg,kind)+gBar([['clear','Clear',busy||slots.every((t,i)=>t<0||locked.has(i))]])+'</div>';
-  }
-  function settle(){
-    if(slots.includes(-1)){ sfx('tap'); draw(); return; }
-    const P=R(), v=value(slots.map(i=>P.tiles[i]),P.ops);
-    if(same(v,P.t)){ busy=true; const pts=Math.max(30,100-tries*12-hints*20); draw('That is it!','ok'); sfx('good');
-      gLater(()=>stageClear('✓ '+P.t,gPts(pts),()=>{ total+=pts; ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); },450),200); return; }
-    tries++; sfx('bad'); draw('That makes '+String(Math.abs(v-Math.round(v))<1e-9?Math.round(v):v.toFixed(1)).replace('-','−')+', not '+P.t+'. Swap some numbers','bad');
-  }
-  function put(t,s){ if(busy) return; if(s==null) s=slots.indexOf(-1); if(s<0||locked.has(s)) return;
-    const from=slots.indexOf(t); if(from===s) return; if(from>=0) slots[from]=slots[s]; slots[s]=t; settle(); }
-  let held=-1; /* a filled blank tapped while the sum is full: the next blank tapped swaps with it */
-  el.onclick=e=>{ if(gPaused||busy) return; const b=e.target.closest('button'); if(!b||b.disabled) return;
-    if(b.dataset.t!=null){ held=-1; put(+b.dataset.t); return; }
-    if(b.dataset.r==='clear'){ held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); return; }
-    if(b.dataset.s!=null){ const s=+b.dataset.s; if(slots[s]<0) return;
-      if(slots.includes(-1)){ slots[s]=-1; sfx('tap'); draw(); return; }
-      if(held<0){ held=s; sfx('tap'); b.classList.add('held'); const m=el.querySelector('.gmsg'); m.className='gmsg'; m.textContent='Now tap the number to swap it with'; return; }
-      const h=held; held=-1; if(h===s){ slots[s]=-1; sfx('tap'); draw(); return; } put(slots[h],s); } };
-  gDrag(el,{src:'.ntile.drg,.tts.full:not(.lock)',drop:'.tts',touchLift:24,onDrop:(d,t)=>{ if(busy||gPaused) return; held=-1; const tile=d.t!=null?+d.t:slots[+d.s];
-    if(t) put(tile,+t.dataset.s); else if(d.s!=null){ slots[+d.s]=-1; sfx('tap'); draw(); } }});
-  function onKey(e){
-    if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
-    if(e.key==='Backspace'){
-      for(let i=slots.length-1;i>=0;i--) if(slots[i]>=0&&!locked.has(i)){ e.preventDefault(); slots[i]=-1; held=-1; sfx('tap'); draw(); return; }
-    } else if(e.key==='Escape'){
-      if(slots.some((t,i)=>t>=0&&!locked.has(i))){ e.preventDefault(); held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); }
-    } else if(/^[1-7]$/.test(e.key)){
-      const t=+e.key-1;
-      if(t<R().tiles.length&&!slots.includes(t)){ e.preventDefault(); held=-1; put(t); }
+    return {ops:best.ops.slice(),t:best.t,sol:best.n.slice(),tiles:tiles.slice()};
+  };
+  IMPL.tumble=function(el,preset){
+    const raw=preset||GEN.tumble(diffLv());
+    const rounds=[{ops:raw.ops.slice(),t:raw.t,sol:raw.sol.slice(),tiles:raw.tiles.slice()}];
+    let ri=0,slots,total=0,tries=0,hints=0,locked,busy=false;
+    const R=()=>rounds[ri];
+    function start(){ slots=R().sol.map(()=>-1); locked=new Set(); tries=0; hints=0; busy=false; draw('Use every number once'); }
+    function draw(msg,kind){
+      pips(ri,rounds.length); const P=R(), full=!slots.includes(-1), val=full?value(slots.map(i=>P.tiles[i]),P.ops):null, hit=full&&same(val,P.t);
+      el.innerHTML='<div class="gwrap"><div class="ttgoal"><span>Make</span><b class="num">'+P.t+'</b></div>'+
+        '<div class="ttrow" role="group" aria-label="The sum">'+slots.map((t,i)=>{
+          const cell='<button class="tts tac'+(t>=0?' full drg':'')+(locked.has(i)?' lock':'')+(full?(hit?' good':' bad'):'')+'" data-s="'+i+'"'+(busy||locked.has(i)?' disabled':'')+' aria-label="Blank '+(i+1)+(t>=0?', '+P.tiles[t]:', empty')+'">'+(t>=0?P.tiles[t]:'')+'</button>';
+          /* a sign stays on the same line as the number after it */
+          return '<span class="ttp">'+(i?'<i aria-label="'+OPN[P.ops[i-1]]+'">'+P.ops[i-1]+'</i>':'')+cell+(i===slots.length-1?'<i>=</i><b class="num">'+P.t+'</b>':'')+'</span>'; }).join('')+'</div>'+
+        '<div class="tilerow">'+P.tiles.map((v,t)=>{ const u=slots.includes(t); return '<button class="tac ntile'+(u?' gone':' drg')+'" data-t="'+t+'"'+(u||busy?' disabled':'')+'>'+v+'</button>'; }).join('')+'</div>'+
+        gMsg(msg,kind)+gBar([['clear','Clear',busy||slots.every((t,i)=>t<0||locked.has(i))]])+'</div>';
     }
-  }
-  gOn(document,'keydown',onKey);
-  /* hint: fix one number of the answer in place */
-  gHint(()=>{
-    if(busy) return null; const P=R(), s=P.sol.findIndex((_,i)=>!locked.has(i)); if(s<0) return null;
-    return ()=>{ hints++; held=-1; let t=slots[s]>=0&&P.tiles[slots[s]]===P.sol[s]?slots[s]:P.tiles.findIndex((v,i)=>v===P.sol[s]&&![...locked].some(k=>slots[k]===i));
-      const from=slots.indexOf(t); if(from>=0) slots[from]=-1; slots[s]=t; locked.add(s);
-      if(slots.includes(-1)){ draw(); hintShow(el,P.sol[s]+' belongs here','.tts[data-s="'+s+'"]'); } else settle(); };
-  });
-  start();
-};
+    function settle(){
+      if(slots.includes(-1)){ sfx('tap'); draw(); return; }
+      const P=R(), v=value(slots.map(i=>P.tiles[i]),P.ops);
+      if(same(v,P.t)){ busy=true; const pts=Math.max(30,100-tries*12-hints*20); draw('That is it!','ok'); sfx('good');
+        gLater(()=>stageClear('✓ '+P.t,gPts(pts),()=>{ total+=pts; ri++; if(ri<rounds.length) start(); else showResult(Math.round(total)); },450),200); return; }
+      tries++; sfx('bad'); draw('That makes '+String(Math.abs(v-Math.round(v))<1e-9?Math.round(v):v.toFixed(1)).replace('-','−')+', not '+P.t+'. Swap some numbers','bad');
+    }
+    function put(t,s){ if(busy) return; if(s==null) s=slots.indexOf(-1); if(s<0||locked.has(s)) return;
+      const from=slots.indexOf(t); if(from===s) return; if(from>=0) slots[from]=slots[s]; slots[s]=t; settle(); }
+    let held=-1; /* a filled blank tapped while the sum is full: the next blank tapped swaps with it */
+    el.onclick=e=>{ if(gPaused||busy) return; const b=e.target.closest('button'); if(!b||b.disabled) return;
+      if(b.dataset.t!=null){ held=-1; put(+b.dataset.t); return; }
+      if(b.dataset.r==='clear'){ held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); return; }
+      if(b.dataset.s!=null){ const s=+b.dataset.s; if(slots[s]<0) return;
+        if(slots.includes(-1)){ slots[s]=-1; sfx('tap'); draw(); return; }
+        if(held<0){ held=s; sfx('tap'); b.classList.add('held'); const m=el.querySelector('.gmsg'); m.className='gmsg'; m.textContent='Now tap the number to swap it with'; return; }
+        const h=held; held=-1; if(h===s){ slots[s]=-1; sfx('tap'); draw(); return; } put(slots[h],s); } };
+    gDrag(el,{src:'.ntile.drg,.tts.full:not(.lock)',drop:'.tts',touchLift:24,onDrop:(d,t)=>{ if(busy||gPaused) return; held=-1; const tile=d.t!=null?+d.t:slots[+d.s];
+      if(t) put(tile,+t.dataset.s); else if(d.s!=null){ slots[+d.s]=-1; sfx('tap'); draw(); } }});
+    function onKey(e){
+      if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
+      if(e.key==='Backspace'){
+        for(let i=slots.length-1;i>=0;i--) if(slots[i]>=0&&!locked.has(i)){ e.preventDefault(); slots[i]=-1; held=-1; sfx('tap'); draw(); return; }
+      } else if(e.key==='Escape'){
+        if(slots.some((t,i)=>t>=0&&!locked.has(i))){ e.preventDefault(); held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); }
+      } else if(/^[1-7]$/.test(e.key)){
+        const t=+e.key-1;
+        if(t<R().tiles.length&&!slots.includes(t)){ e.preventDefault(); held=-1; put(t); }
+      }
+    }
+    gOn(document,'keydown',onKey);
+    /* hint: fix one number of the answer in place */
+    gHint(()=>{
+      if(busy) return null; const P=R(), s=P.sol.findIndex((_,i)=>!locked.has(i)); if(s<0) return null;
+      return ()=>{ hints++; held=-1; let t=slots[s]>=0&&P.tiles[slots[s]]===P.sol[s]?slots[s]:P.tiles.findIndex((v,i)=>v===P.sol[s]&&![...locked].some(k=>slots[k]===i));
+        const from=slots.indexOf(t); if(from>=0) slots[from]=-1; slots[s]=t; locked.add(s);
+        if(slots.includes(-1)){ draw(); hintShow(el,P.sol[s]+' belongs here','.tts[data-s="'+s+'"]'); } else settle(); };
+    });
+    start();
+  };
+})();

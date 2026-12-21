@@ -224,5 +224,7 @@ function goDate(d){
     if(typeof openPaywall==='function') openPaywall();
     return;
   }
-  playDate=d; calMonth=d.slice(0,7); if(cur!=='daily') setView('daily'); else renderView();
+  playDate=d; calMonth=d.slice(0,7);
+  if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.ensureDay) DAILY_FEED.ensureDay(d);
+  if(cur!=='daily') setView('daily'); else renderView();
 }

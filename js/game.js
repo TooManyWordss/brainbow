@@ -269,9 +269,9 @@ function doReset(){
   if(t){ if(!t.disabled) t.click(); }
   else {
     const body=$('#gbody'); newSession(); clearFx();
-    seedRng(playDate+'|'+g.id+'|'+diffLv());
+    seedRng(curPuzzleSeed||(playDate+'|'+g.id+'|'+diffLv()));
     gRound=null; renderRoundBar(); resetBody(body); body.innerHTML=''; gHint(null);
-    IMPL[g.id](body); startClock(); $('#gameovl').scrollTop=0;
+    IMPL[g.id](body, curPuzzleData||undefined); startClock(); $('#gameovl').scrollTop=0;
   }
   sfx('tap'); toast('Puzzle reset');
 }
@@ -319,7 +319,12 @@ function openGame(id){
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   if(typeof onLeaveLeaderboard==='function') onLeaveLeaderboard();
   closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
-  flushTime(); curDiff=dayDiff(playDate,id);
+  flushTime();
+  const dailyEntry=(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,id):null;
+  curDiff=(dailyEntry&&Number.isInteger(dailyEntry.level))?dailyEntry.level:dayDiff(playDate,id);
+  curPuzzleId=(dailyEntry&&dailyEntry.puzzleId)||null;
+  curPuzzleSeed=(dailyEntry&&dailyEntry.seed)||null;
+  curPuzzleData=(dailyEntry&&dailyEntry.puzzle)||null;
   gStage='intro'; gPaused=false; gRound=null;
   const ov=$('#gameovl'); ov.classList.remove('paused','pscreen'); ov.style.setProperty('--c',g.c);
   ov.hidden=false; ov.setAttribute('aria-label',g.name); document.body.style.overflow='hidden';
@@ -331,20 +336,29 @@ function openGame(id){
 function startPlay(){
   const g=curGame; if(!g) return;
   closeSheet(); newSession(); clearFx();
+  const dailyEntry=(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,g.id):null;
+  if(dailyEntry){
+    if(Number.isInteger(dailyEntry.level)) curDiff=dailyEntry.level;
+    curPuzzleId=dailyEntry.puzzleId||null;
+    curPuzzleSeed=dailyEntry.seed||null;
+    curPuzzleData=dailyEntry.puzzle||null;
+  }
   gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow(); renderRoundBar();
-  seedRng(playDate+'|'+g.id+'|'+diffLv());
+  seedRng(curPuzzleSeed||(playDate+'|'+g.id+'|'+diffLv()));
   playT0=Date.now();
   $('#playbar').hidden=false;
   const body=$('#gbody'); resetBody(body); body.innerHTML='';
   gHint(null);
-  IMPL[g.id](body);
+  IMPL[g.id](body, curPuzzleData||undefined);
   startClock(); $('#gameovl').scrollTop=0;
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
-  document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gRound=null; renderRoundBar(); gHint(null); curGame=null; renderView();
+  document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gRound=null; renderRoundBar(); gHint(null); curGame=null;
+  if(typeof applyPendingDayRollover==='function') applyPendingDayRollover();
+  renderView();
   if(typeof cur!=='undefined'&&cur==='live'&&typeof onEnterLeaderboard==='function') onEnterLeaderboard();
   /* keyboard focus lands on this puzzle's tile instead of falling back to the top of the page */
   const t=id&&$('#view [data-act="open"][data-g="'+id+'"]'); if(t) t.focus({preventScroll:true}); }
@@ -424,7 +438,9 @@ function finishGame(score,secs){
   recomputeIQ();
   if(typeof ensureFreezeRefill==='function') ensureFreezeRefill();
   if(typeof queueSyncEvent==='function'){
-    queueSyncEvent('run_completed',{playDate,gameId:g.id,score,durationSec:Math.round(secs||0),hintsUsed:gHints});
+    const evPayload={playDate,gameId:g.id,score,durationSec:Math.round(secs||0),hintsUsed:gHints};
+    if(curPuzzleId) evPayload.puzzleId=curPuzzleId;
+    queueSyncEvent('run_completed',evPayload);
   } else {
     save();
   }
@@ -480,8 +496,9 @@ function showResult(score,sub,speed){
   drawResult(resultData);
 }
 
-/* ---------- game implementations ---------- */
-const IMPL={};
+/* ---------- game implementations, shared generators & graders ---------- */
+let curPuzzleId=null, curPuzzleSeed=null, curPuzzleData=null;
+const IMPL={}, GEN={}, GRADE={};
 
 /* Games redraw their board after each move, which drops keyboard focus to <body>.
    After a key press inside a puzzle, put focus back on the same control (matched by its data-* attributes),

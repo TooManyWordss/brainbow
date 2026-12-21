@@ -1,6 +1,6 @@
 'use strict';
 /* Odd One Out — all but one belong to the same group in nature. Find the one that doesn't. */
-IMPL.odd=function(el){
+(function(){
   /* g: group name, m: members, t: tricky outsiders (look like they belong but don't), why: told after */
   const SETS=[
     {g:'mammals',m:[['🐕','Dog'],['🐄','Cow'],['🐘','Elephant'],['🐒','Monkey'],['🐻','Bear'],['🐇','Rabbit'],['🐋','Whale'],['🦇','Bat'],['🐬','Dolphin']],
@@ -59,14 +59,26 @@ IMPL.odd=function(el){
       t:[['🐧','Penguin','A penguin is a bird, but its wings are flippers for swimming'],['🕷️','Spider','Spiders crawl and spin silk rather than fly with wings'],['🐸','Frog','Frogs leap and swim without powered flight'],['🐢','Turtle','Turtles walk or swim and cannot fly']],e:[['🍄','Mushroom'],['🪨','Rock'],['🥕','Carrot']]}
   ];
   /* rounds, items shown, use tricky outsiders */
-  const CFG=byDiff([{r:1,n:4,t:0},{r:1,n:5,t:.5},{r:1,n:6,t:1},{r:1,n:7,t:1},{r:1,n:8,t:1}]);
-  const rounds=shuffle(SETS.filter(s=>s.m.length>=CFG.n-1)).slice(0,CFG.r).map(S=>{
-    const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2], odd=tricky?pick(S.t.filter(x=>x[2])):(()=>{ const e=pick(S.e); return [e[0],e[1],e[1]+(S.g==='weather'?' isn’t a type of weather':' is the odd one out — the others are '+S.g)]; })();
-    return {g:S.g,odd,items:shuffle(shuffle(S.m).slice(0,CFG.n-1).concat([odd]))}; });
-  let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
-  let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0, retried=false;
-  const per=100/CFG.r;
-  const groupPhrase=g=>g==='weather'?'types of weather':g;
+  const CFGS=[{r:1,n:4,t:0},{r:1,n:5,t:.5},{r:1,n:6,t:1},{r:1,n:7,t:1},{r:1,n:8,t:1}];
+
+  GEN.odd=function(lv,opts){
+    const L=typeof lv==='number'?lv:diffLv();
+    const CFG=CFGS[L]||CFGS[0];
+    const S=shuffle(SETS.filter(s=>s.m.length>=CFG.n-1))[0];
+    const tricky=rand()<CFG.t&&S.t.length&&S.t[0][2];
+    const odd=tricky?pick(S.t.filter(x=>x[2])).slice():(()=>{ const e=pick(S.e); return [e[0],e[1],e[1]+(S.g==='weather'?' isn’t a type of weather':' is the odd one out — the others are '+S.g)]; })();
+    const items=shuffle(shuffle(S.m).slice(0,CFG.n-1).map(x=>x.slice()).concat([odd.slice()]));
+    return {g:S.g,odd,items};
+  };
+
+  IMPL.odd=function(el,preset){
+    const src=(preset&&typeof preset==='object')?preset:GEN.odd(diffLv());
+    const rounds=[{g:src.g,odd:(src.odd||[]).slice(),items:(src.items||[]).map(x=>x.slice())}];
+    let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
+    let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0, retried=false;
+    const per=100/rounds.length;
+    const isOdd=(Q,it)=>it===Q.odd||(Array.isArray(it)&&Array.isArray(Q.odd)&&it[0]===Q.odd[0]&&it[1]===Q.odd[1]&&it[2]===Q.odd[2]);
+    const groupPhrase=g=>g==='weather'?'types of weather':g;
   function draw(){
     pips(ri,rounds.length);
     const Q=rounds[ri], cols=Q.items.length<=4?2:Q.items.length>=7?4:3;
@@ -90,11 +102,11 @@ IMPL.odd=function(el){
   function pickItem(idx){
     const Q=rounds[ri]; if(busy||gPaused||idx<0||idx>=Q.items.length||performance.now()-shownAt<250) return;
     /* one puzzle a day, so a first slip gets one more try for fewer points */
-    if(Q.items[idx]!==Q.odd&&!retried){ retried=true; sfx('bad'); const b=itemBtns[idx];
+    if(!isOdd(Q,Q.items[idx])&&!retried){ retried=true; sfx('bad'); const b=itemBtns[idx];
       if(b){ b.classList.add('bad','shake'); b.disabled=true; b.style.pointerEvents='none'; }
       if(msgEl){ msgEl.className='gmsg bad'; msgEl.innerHTML='<span class="a-fade">Not that one — one more try</span>'; } return; }
     busy=true; picked=idx; canAdvance=false;
-    const ok=Q.items[picked]===Q.odd;
+    const ok=isOdd(Q,Q.items[picked]);
     if(ok){ total+=(retried?.4:1)*(hinted?per*.6:per); sfx('good'); } else sfx('bad');
     if(wrapEl) wrapEl.classList.add('busy');
     for(let i=0;i<itemBtns.length;i++){
@@ -102,7 +114,7 @@ IMPL.odd=function(el){
       b.classList.remove('hintglow');
       b.disabled=true;
       b.style.pointerEvents='none';
-      if(it===Q.odd){
+      if(isOdd(Q,it)){
         b.classList.add('good','ok');
         if(i===picked) b.classList.add('a-pop');
       } else if(i===picked){
@@ -148,10 +160,11 @@ IMPL.odd=function(el){
       const Q=rounds[ri];
       let shown=0;
       for(let i=0;i<Q.items.length&&shown<2;i++){
-        if(Q.items[i]!==Q.odd&&itemBtns[i]){ itemBtns[i].classList.add('hintglow'); shown++; }
+        if(!isOdd(Q,Q.items[i])&&itemBtns[i]){ itemBtns[i].classList.add('hintglow'); shown++; }
       }
       hintShow(el,'Most of these are '+groupPhrase(Q.g));
     };
   });
   draw();
-};
+  };
+})();

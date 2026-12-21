@@ -1,24 +1,35 @@
 'use strict';
 /* Letter Swap — tap or type scrambled letters into the slots to spell a word (any real word counts) */
-IMPL.anagram=function(el){
-  /* rounds, and letters in the word. Longer words come from SWAP_WORDS (anagram-data.js) with every other word their letters make */
-  const CFG=byDiff([{r:1,n:4},{r:1,n:5},{r:1,n:6},{r:1,n:7},{r:1,n:8}]), N=CFG.n, blank=()=>new Array(N).fill(null);
+(function(){
+/* rounds, and letters in the word. Longer words come from SWAP_WORDS (anagram-data.js) with every other word their letters make */
+const CFGS=[{r:1,n:4},{r:1,n:5},{r:1,n:6},{r:1,n:7},{r:1,n:8}];
+
+GEN.anagram=function(lv,opts){
+  const L=typeof lv==='number'?lv:diffLv();
+  const CFG=CFGS[L]||CFGS[0], N=CFG.n;
+  const words=shuffle(N===4?[...DICT]:SWAP_WORDS[N].split(' ')).slice(0,1)[0].split('/');
+  for(let tries=0;tries<60;tries++){
+    const tiles=shuffle(words[0].split(''));
+    if(words.includes(tiles.join(''))) continue;
+    return {n:N,w:words[0],ok:words.slice(),tiles:tiles.map((c,i)=>({c,i}))};
+  }
+  const base=words[0].split('');
+  if(base.length>=2){ const tmp=base[0]; base[0]=base[base.length-1]; base[base.length-1]=tmp; }
+  return {n:N,w:words[0],ok:words.slice(),tiles:base.map((c,i)=>({c,i}))};
+};
+
+IMPL.anagram=function(el,preset){
+  const src=(preset&&typeof preset==='object')?preset:GEN.anagram(diffLv());
+  const N=src.n||(src.w?src.w.length:(CFGS[diffLv()]||CFGS[0]).n), blank=()=>new Array(N).fill(null);
   const hasWord=w=>typeof WORD_DICT!=='undefined'?WORD_DICT.has(w):DICT.has(w);
   const safeText=s=>typeof esc==='function'?esc(s):String(s).replace(/[&<>"]/g,'');
-  const LIST=shuffle(N===4?[...DICT]:SWAP_WORDS[N].split(' ')).slice(0,CFG.r).map(x=>x.split('/'));
-  function makeRound(words){
-    for(let tries=0;tries<60;tries++){
-      const tiles=shuffle(words[0].split(''));
-      if(words.includes(tiles.join(''))) continue;
-      return {w:words[0],ok:words,tiles:tiles.map((c,i)=>({c,i}))};
-    }
-    const base=words[0].split('');
-    if(base.length>=2){ const tmp=base[0]; base[0]=base[base.length-1]; base[base.length-1]=tmp; }
-    return {w:words[0],ok:words,tiles:base.map((c,i)=>({c,i}))};
-  }
-  const rounds=LIST.map(makeRound);
+  const rounds=[{
+    w:src.w,
+    ok:Array.isArray(src.ok)?src.ok.slice():[src.w],
+    tiles:(src.tiles||[]).map(t=>({c:t.c,i:t.i}))
+  }];
   let ri=0,slots,total=0,wrong=0,hints=0,busy=false,checking=false,badWord=false,reqId=0;
-  const per=100/CFG.r;
+  const per=100/rounds.length;
   const tileById=id=>rounds[ri].tiles.find(x=>x.i===id);
   const used=id=>slots.includes(id);
   function start(){ reqId++; slots=blank(); wrong=0; hints=0; busy=false; checking=false; badWord=false; draw(); }
@@ -138,3 +149,4 @@ IMPL.anagram=function(el){
   });
   start();
 };
+})();

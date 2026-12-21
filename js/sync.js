@@ -15,6 +15,12 @@ function apiBase(){
      /^(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname)){
     return 'http://'+location.hostname+':3001';
   }
+  /* Hosted web production (e.g. Vercel): same-origin /v1/* API unless overridden.
+     Capacitor uses capacitor:// or https://localhost and stays excluded here. */
+  if(!u&&typeof location!=='undefined'&&location.protocol==='https:'&&
+     location.hostname&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){
+    return location.origin;
+  }
   return String(u||'').trim().replace(/\/+$/,'');
 }
 function jwtSub(token){

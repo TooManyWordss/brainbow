@@ -113,169 +113,220 @@ void main(){
 const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)*r;
   const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*6371*Math.asin(Math.min(1,Math.sqrt(h))); };
 
-IMPL.globe=function(el){
+(function(){
   /* tiers to draw from, whether the country is named, and the distance (km) for full points / no points */
+  const CFGS=[{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}];
   /* names shared by more than one well-known place keep their country on every tier */
   const AMBIG=new Set(['Perth','La Paz','Panama City','Santiago','San José','San Jose','Valencia','Hyderabad','Córdoba','Cordoba','Victoria','Kingston','Georgetown','Birmingham','Alexandria','Portland','London','Tripoli','San Juan','Guadalajara']);
-  const CFG=byDiff([{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}]);
-  const R5=1, rounds=shuffle(daily(GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier)),R5,'globe'));
-  const per=100/R5, D=Math.PI/180;
-  let ri=0, total=0, guess=null, shown=false, hinted=false, view={lon:rnd(360)-180,lat:rnd(40)-20}, raf=0, zoom=1, GL=null;
-  const ZMAX=8; let cv, ctx, img, css=330, S=0, R=0, map=null;
-  const ses=gSession;
 
-  function proj(lat,lon){
-    const cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D);
-    const x=Math.cos(lat*D)*Math.sin(lon*D), y=Math.sin(lat*D), z=Math.cos(lat*D)*Math.cos(lon*D);
-    const x1=x*cl-z*sl, z1=x*sl+z*cl, y2=y*ca-z1*sa, z2=y*sa+z1*ca;
-    return {x:S/2+x1*R, y:S/2-y2*R, vis:z2>0};
+  function dailyPick(arr,salt){
+    if(typeof daily==='function') return daily(arr,1,salt)[0];
+    let h=0; for(let i=0;i<salt.length;i++) h=Math.imul(h^salt.charCodeAt(i),2654435761);
+    const r=()=>{ h=(h+0x6D2B79F5)|0; let t=Math.imul(h^(h>>>15),1|h); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
+    const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+    const d=typeof dayNo==='function'?dayNo():0;
+    return a[((d%a.length)+a.length)%a.length];
   }
-  function unproj(px,py){
-    const x=(px-S/2)/R, y=-(py-S/2)/R, d=x*x+y*y; if(d>1) return null;
-    const z=Math.sqrt(1-d), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
-    const y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
-    return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))/D, lon:Math.atan2(x2,z2)/D};
-  }
-  const turn=()=>[Math.cos(view.lat*D),Math.sin(view.lat*D),Math.cos(view.lon*D),Math.sin(view.lon*D)];
-  function render(coarse){
-    raf=0; if(ses!==gSession||!cv||!cv.isConnected) return; R=S/2*.94*zoom;
-    if(GL){ /* ask for the sharper pieces once the whole-world picture would look soft */
-      const need=new Set(); if(R>700) for(let j=0;j<7;j++) for(let i=0;i<7;i++){ const g=unproj(S*i/6,S*j/6); if(g) need.add((g.lat<0?'1':'0')+Math.min(3,((g.lon+180)/90)|0)); }
-      GL.draw(S,R,...turn(),need); ctx.clearRect(0,0,S,S);
-    } else paint(coarse===true);
-    marks();
-  }
-  /* without WebGL: coarse = 3×3 blocks, many times quicker, used while the globe is moving */
-  function paint(coarse){
-    const q=coarse?3:1;
-    const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), K=720/Math.PI;
-    for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
-      for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
-        if(d>1){ { const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); } continue; }
-        const z=Math.sqrt(1-d), z1=-y*sa+z*ca, u=(Math.atan2(x*cl+z1*sl,-x*sl+z1*cl)+Math.PI)*K, v=(Math.PI/2-Math.asin(y*ca+z*sa))*K, sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
-        if(q>1){ const k=(Math.min(719,v|0)*1440+(u|0)%1440)*3; px[o]=map[k]*sh; px[o+1]=map[k+1]*sh; px[o+2]=map[k+2]*sh; px[o+3]=255; spread(px,o); continue; }
-        /* at rest, blend the four nearest map pixels so coasts are smooth */
-        const uu=u+1439.5, vv=Math.max(0,Math.min(718.999,v-.5)), u0=uu|0, v0=vv|0, fu=uu-u0, fv=vv-v0, w=v0*1440, a0=u0%1440, a1=(u0+1)%1440,
-          k0=(w+a0)*3, k1=(w+a1)*3, k2=k0+4320, k3=k1+4320, f3=fu*fv, f2=fv-f3, f1=fu-f3, f0=1-fu-f2;
-        for(let c=0;c<3;c++) px[o+c]=(map[k0+c]*f0+map[k1+c]*f1+map[k2+c]*f2+map[k3+c]*f3)*sh;
-        px[o+3]=255;
+
+  GEN.globe=function(lv,opts){
+    const lvl=Math.max(0,Math.min(4,lv==null?diffLv():lv));
+    const CFG=CFGS[lvl];
+    const pool=GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier));
+    const c=(opts&&opts.pickRandom)?pool[rnd(pool.length)]:dailyPick(pool,'globe');
+    const view={lon:rnd(360)-180,lat:rnd(40)-20};
+    return {
+      city:c.name,
+      country:c.country,
+      cont:c.cont,
+      lat:c.lat,
+      lon:c.lon,
+      tier:c.tier,
+      cty:CFG.cty,
+      full:CFG.full,
+      zero:CFG.zero,
+      view
+    };
+  };
+
+  IMPL.globe=function(el,preset){
+    const data=preset&&preset.city&&typeof preset.lat==='number'&&typeof preset.lon==='number'
+      ? preset
+      : GEN.globe(diffLv());
+    const found=GLOBE_CITIES.find(c=>c.name===data.city&&c.country===data.country)||GLOBE_CITIES.find(c=>c.name===data.city);
+    const Q0={
+      name:data.city,
+      country:data.country||(found?found.country:''),
+      lat:data.lat,
+      lon:data.lon,
+      tier:data.tier!=null?data.tier:(found?found.tier:0),
+      cont:data.cont||(found?found.cont:'the world')
+    };
+    const CFG={
+      cty:data.cty!=null?data.cty:1,
+      full:data.full!=null?data.full:400,
+      zero:data.zero!=null?data.zero:3500
+    };
+    const R5=1, rounds=[Q0];
+    const per=100/R5, D=Math.PI/180;
+    let ri=0, total=0, guess=null, shown=false, hinted=false,
+      view=data.view?{lon:+data.view.lon||0,lat:+data.view.lat||0}:{lon:rnd(360)-180,lat:rnd(40)-20},
+      raf=0, zoom=1, GL=null;
+    const ZMAX=8; let cv, ctx, img, css=330, S=0, R=0, map=null;
+    const ses=gSession;
+
+    function proj(lat,lon){
+      const cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D);
+      const x=Math.cos(lat*D)*Math.sin(lon*D), y=Math.sin(lat*D), z=Math.cos(lat*D)*Math.cos(lon*D);
+      const x1=x*cl-z*sl, z1=x*sl+z*cl, y2=y*ca-z1*sa, z2=y*sa+z1*ca;
+      return {x:S/2+x1*R, y:S/2-y2*R, vis:z2>0};
+    }
+    function unproj(px,py){
+      const x=(px-S/2)/R, y=-(py-S/2)/R, d=x*x+y*y; if(d>1) return null;
+      const z=Math.sqrt(1-d), ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
+      const y1=y*ca+z*sa, z1=-y*sa+z*ca, x2=x*cl+z1*sl, z2=-x*sl+z1*cl;
+      return {lat:Math.asin(Math.max(-1,Math.min(1,y1)))/D, lon:Math.atan2(x2,z2)/D};
+    }
+    const turn=()=>[Math.cos(view.lat*D),Math.sin(view.lat*D),Math.cos(view.lon*D),Math.sin(view.lon*D)];
+    function render(coarse){
+      raf=0; if(ses!==gSession||!cv||!cv.isConnected) return; R=S/2*.94*zoom;
+      if(GL){ /* ask for the sharper pieces once the whole-world picture would look soft */
+        const need=new Set(); if(R>700) for(let j=0;j<7;j++) for(let i=0;i<7;i++){ const g=unproj(S*i/6,S*j/6); if(g) need.add((g.lat<0?'1':'0')+Math.min(3,((g.lon+180)/90)|0)); }
+        GL.draw(S,R,...turn(),need); ctx.clearRect(0,0,S,S);
+      } else paint(coarse===true);
+      marks();
+    }
+    /* without WebGL: coarse = 3×3 blocks, many times quicker, used while the globe is moving */
+    function paint(coarse){
+      const q=coarse?3:1;
+      const px=img.data, ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D), K=720/Math.PI;
+      for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
+        for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
+          if(d>1){ { const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); } continue; }
+          const z=Math.sqrt(1-d), z1=-y*sa+z*ca, u=(Math.atan2(x*cl+z1*sl,-x*sl+z1*cl)+Math.PI)*K, v=(Math.PI/2-Math.asin(y*ca+z*sa))*K, sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
+          if(q>1){ const k=(Math.min(719,v|0)*1440+(u|0)%1440)*3; px[o]=map[k]*sh; px[o+1]=map[k+1]*sh; px[o+2]=map[k+2]*sh; px[o+3]=255; spread(px,o); continue; }
+          /* at rest, blend the four nearest map pixels so coasts are smooth */
+          const uu=u+1439.5, vv=Math.max(0,Math.min(718.999,v-.5)), u0=uu|0, v0=vv|0, fu=uu-u0, fv=vv-v0, w=v0*1440, a0=u0%1440, a1=(u0+1)%1440,
+            k0=(w+a0)*3, k1=(w+a1)*3, k2=k0+4320, k3=k1+4320, f3=fu*fv, f2=fv-f3, f1=fu-f3, f0=1-fu-f2;
+          for(let c=0;c<3;c++) px[o+c]=(map[k0+c]*f0+map[k1+c]*f1+map[k2+c]*f2+map[k3+c]*f3)*sh;
+          px[o+3]=255;
+        }
       }
+      ctx.putImageData(img,0,0);
     }
-    ctx.putImageData(img,0,0);
-  }
-  function marks(){
-    const Q=rounds[ri];
-    if(shown&&guess){ /* great-circle arc from the pin to the real spot */
-      ctx.strokeStyle='#fff'; ctx.lineWidth=S/150; ctx.setLineDash([S/60,S/90]); ctx.beginPath(); let pen=false;
-      const a=[Math.cos(guess.lat*D)*Math.cos(guess.lon*D),Math.cos(guess.lat*D)*Math.sin(guess.lon*D),Math.sin(guess.lat*D)];
-      const b=[Math.cos(Q.lat*D)*Math.cos(Q.lon*D),Math.cos(Q.lat*D)*Math.sin(Q.lon*D),Math.sin(Q.lat*D)];
-      const w=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])));
-      for(let k=0;k<=48;k++){ const t=k/48, s=Math.sin(w)||1, f1=w?Math.sin((1-t)*w)/s:1-t, f2=w?Math.sin(t*w)/s:t;
-        const v=[a[0]*f1+b[0]*f2,a[1]*f1+b[1]*f2,a[2]*f1+b[2]*f2], p=proj(Math.asin(Math.max(-1,Math.min(1,v[2])))/D,Math.atan2(v[1],v[0])/D);
-        if(p.vis){ pen?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); pen=true; } else pen=false; }
-      ctx.stroke(); ctx.setLineDash([]);
-      dot(Q.lat,Q.lon,'#FFD43B','★');
+    function marks(){
+      const Q=rounds[ri];
+      if(shown&&guess){ /* great-circle arc from the pin to the real spot */
+        ctx.strokeStyle='#fff'; ctx.lineWidth=S/150; ctx.setLineDash([S/60,S/90]); ctx.beginPath(); let pen=false;
+        const a=[Math.cos(guess.lat*D)*Math.cos(guess.lon*D),Math.cos(guess.lat*D)*Math.sin(guess.lon*D),Math.sin(guess.lat*D)];
+        const b=[Math.cos(Q.lat*D)*Math.cos(Q.lon*D),Math.cos(Q.lat*D)*Math.sin(Q.lon*D),Math.sin(Q.lat*D)];
+        const w=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])));
+        for(let k=0;k<=48;k++){ const t=k/48, s=Math.sin(w)||1, f1=w?Math.sin((1-t)*w)/s:1-t, f2=w?Math.sin(t*w)/s:t;
+          const v=[a[0]*f1+b[0]*f2,a[1]*f1+b[1]*f2,a[2]*f1+b[2]*f2], p=proj(Math.asin(Math.max(-1,Math.min(1,v[2])))/D,Math.atan2(v[1],v[0])/D);
+          if(p.vis){ pen?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); pen=true; } else pen=false; }
+        ctx.stroke(); ctx.setLineDash([]);
+        dot(Q.lat,Q.lon,'#FFD43B','★');
+      }
+      if(guess) dot(guess.lat,guess.lon,'#E5484D','');
     }
-    if(guess) dot(guess.lat,guess.lon,'#E5484D','');
-  }
-  function spread(px,o){ const w=S*4; for(let r=0;r<3;r++) for(let c=r?0:1;c<3;c++){ const t=o+r*w+c*4; px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
-  function dot(lat,lon,col,ch){
-    const p=proj(lat,lon); if(!p.vis) return;
-    const r=S/30; ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=S/120;
-    ctx.lineJoin='round'; ctx.beginPath(); ctx.arc(p.x,p.y-r*1.7,r,Math.PI*.82,Math.PI*.18); ctx.lineTo(p.x,p.y); ctx.closePath(); ctx.stroke(); ctx.fill();
-    if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.7); }
-  }
-  const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>render(true)); };
-  /* smooth spin (shortest way round) and zoom to a spot */
-  function spinTo(lat,lon,ms,zm){
-    const a={...view}, z0=zoom, dl=((lon-a.lon+540)%360)-180, t0=performance.now(), my=++spinId;
-    (function step(){ if(my!==spinId||ses!==gSession) return;
-      const t=Math.min(1,(performance.now()-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-      view.lon=a.lon+dl*e; view.lat=a.lat+(lat-a.lat)*e; if(zm) zoom=z0*Math.pow(zm/z0,e); render(t<1); if(t<1) requestAnimationFrame(step); else zoomBtns(); })();
-  }
-  const clampView=()=>{ view.lat=Math.max(-85,Math.min(85,view.lat)); view.lon=((view.lon+540)%360+360)%360-180; };
-  function zoomBtns(){ el.querySelectorAll('[data-z]').forEach(b=>{ b.disabled=b.dataset.z>0?zoom>ZMAX-.01:zoom<1.01; }); }
-  /* zoom, keeping the spot under (px,py) where it is */
-  function zoomAt(z,px,py){
-    z=Math.max(1,Math.min(ZMAX,z)); const g=px==null?null:unproj(px,py); zoom=z; R=S/2*.94*zoom;
-    if(g&&z>1) for(let k=0;k<3;k++){ const h=unproj(px,py); if(!h) break; view.lon+=((g.lon-h.lon+540)%360)-180; view.lat+=g.lat-h.lat; clampView(); }
-    zoomBtns();
-  }
-  function pan(dx,dy){ const k=(S/css)/R/D; view.lat+=dy*k; view.lon-=dx*k/Math.max(.3,Math.cos(view.lat*D)); clampView(); }
-  let spinId=0;
-  function draw(msg,kind){
-    pips(ri,R5); const Q=rounds[ri];
-    el.innerHTML='<div class="gwrap glwrap">'+
-      '<div class="glq">Where is <b>'+esc(Q.name)+'</b>?'+((CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
-      '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
-        '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
-      gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
-      '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
-    cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
-    GL=globeGL(); css=Math.min(box.clientWidth||320,360,Math.max(250,innerHeight*.5));
-    S=Math.round(Math.min(GL?1080:660,css*Math.min(GL?3:2,window.devicePixelRatio||1))/6)*6; /* a multiple of 3, so 3×3 blocks fit */
-    const vw=el.querySelector('.glview'); vw.style.width=vw.style.height=css+'px'; cv.width=cv.height=S; ctx=cv.getContext('2d');
-    if(GL){ GL.cv.className='glrelief'; GL.cv.setAttribute('aria-hidden','true'); vw.prepend(GL.cv); GL.changed=()=>{ if(ses===gSession&&cv.isConnected){ if(!globeGL()||globeGL()!==GL) draw(); else redraw(); } }; }
-    else { img=ctx.createImageData(S,S); map=globeMap(); }
-    zoom=1; R=S/2*.94; render(); zoomBtns(); bind();
-  }
-  function bind(){
-    const on=new Map(); let moved=false, vx=0, vy=0, at=0, travel=0, pinch=null;
-    const mid=()=>{ const p=[...on.values()], r=cv.getBoundingClientRect(), s=S/r.width; return {x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])||1,l:r.left,t:r.top,s}; };
-    cv.onpointerdown=e=>{ if(gPaused||e.button>0||on.size>1) return; if(!on.size){ moved=false; travel=0; } spinId++; vx=vy=0; at=performance.now();
-      on.set(e.pointerId,[e.clientX,e.clientY]); if(on.size===2){ moved=true; pinch=mid(); } try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
-    cv.onpointermove=e=>{ const p=on.get(e.pointerId); if(!p||gPaused) return; const dx=e.clientX-p[0], dy=e.clientY-p[1];
-      if(on.size===2){ on.set(e.pointerId,[e.clientX,e.clientY]); const m=mid(); pan(m.x-pinch.x,m.y-pinch.y); zoomAt(zoom*m.d/pinch.d,(m.x-m.l)*m.s,(m.y-m.t)*m.s); pinch=m; redraw(); return; }
-      if(!moved){ travel=Math.hypot(dx,dy); if(travel<6) return; moved=true; }
-      on.set(e.pointerId,[e.clientX,e.clientY]); pan(dx,dy); const now=performance.now(), dt=Math.max(1,now-at); at=now; vx=vx*.6+dx/dt*.4; vy=vy*.6+dy/dt*.4; redraw(); };
-    cv.onpointerup=e=>{ if(!on.delete(e.pointerId)) return; if(on.size){ vx=vy=0; return; }
-      if(moved){ if(performance.now()-at>80) vx=vy=0; fling(vx,vy); return; } if(shown||gPaused) return;
-      const r=cv.getBoundingClientRect(), s=S/r.width; place(unproj((e.clientX-r.left)*s,(e.clientY-r.top)*s)); };
-    cv.onpointercancel=cv.onlostpointercapture=e=>{ if(on.delete(e.pointerId)){ moved=true; if(!on.size) rest(); } };
-    cv.onwheel=e=>{ e.preventDefault(); if(gPaused) return; spinId++; const r=cv.getBoundingClientRect(), s=S/r.width, d=e.deltaY*(e.deltaMode===1?20:1);
-      zoomAt(zoom*Math.exp(-Math.max(-400,Math.min(400,d))*(e.ctrlKey?.01:.003)),(e.clientX-r.left)*s,(e.clientY-r.top)*s); redraw(); if(!GL) gLater(rest,200); };
-    cv.onkeydown=e=>{ if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return; const a={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];
-      if(a){ spinId++; pan(...a); } else if(e.key==='+'||e.key==='=') zoomAt(zoom*1.4); else if(e.key==='-') zoomAt(zoom/1.4); else if(e.key==='Enter'&&!shown) place({...view}); else return;
-      e.preventDefault(); e.stopPropagation(); render(); };
-  }
-  const rest=()=>{ if(!GL){ cancelAnimationFrame(raf); render(); } };
-  /* the globe keeps turning a little after a quick swipe */
-  function fling(vx,vy){
-    if(Math.hypot(vx,vy)<.15||reducedMotion()){ rest(); return; }
-    const cap=Math.min(1,1.2/Math.hypot(vx,vy)), my=++spinId; let t0=performance.now(); vx*=cap; vy*=cap;
-    requestAnimationFrame(function step(){ if(my!==spinId||ses!==gSession) return; if(gPaused){ rest(); return; } const t=performance.now(), dt=Math.min(50,t-t0); t0=t;
-      pan(vx*dt,vy*dt); const f=Math.exp(-dt/180); vx*=f; vy*=f; if(Math.hypot(vx,vy)<.02){ rest(); if(GL) render(); return; } render(true); requestAnimationFrame(step); });
-  }
-  function place(g){
-    if(!g||shown) return; guess={lat:g.lat,lon:g.lon}; sfx('tap'); render();
-    const b=el.querySelector('.glgo'); if(b) b.disabled=false;
-    const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'; m.innerHTML='<span class="a-fade">Happy? Tap <b>Drop pin</b>. Or tap again to move it.</span>'; }
-  }
-  function drop(){
-    if(!guess||shown) return; shown=true; const Q=rounds[ri];
-    const km=Math.round(globeKm(guess,Q));
-    let f=Math.max(0,Math.min(1,(CFG.zero-km)/(CFG.zero-CFG.full))); if(hinted) f*=.75;
-    const pts=per*f; total+=pts;
-    sfx(f>.5?'good':f>0?'tap':'bad');
-    const b=el.querySelector('.glgo'); if(b) b.disabled=true;
-    const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
-    /* swing round and zoom so both pins fill the view */
-    const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
-    gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
-      ri++; guess=null; shown=false; hinted=false;
-      if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
-  }
-  function unprojMid(a,b){
-    const va=[Math.cos(a.lat*D)*Math.cos(a.lon*D),Math.cos(a.lat*D)*Math.sin(a.lon*D),Math.sin(a.lat*D)];
-    const vb=[Math.cos(b.lat*D)*Math.cos(b.lon*D),Math.cos(b.lat*D)*Math.sin(b.lon*D),Math.sin(b.lat*D)];
-    const v=[va[0]+vb[0],va[1]+vb[1],va[2]+vb[2]], l=Math.hypot(...v)||1;
-    return {lat:Math.max(-70,Math.min(70,Math.asin(v[2]/l)/D)),lon:Math.atan2(v[1],v[0])/D};
-  }
-  el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); const z=e.target.closest('.glz'); if(z&&!shown) spinTo(view.lat,view.lon,220,Math.max(1,Math.min(ZMAX,zoom*(z.dataset.z>0?1.7:1/1.7)))); };
-  gHint(()=>{
-    if(shown) return null; const Q=rounds[ri];
-    if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
-    return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800,1.3); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
-  });
-  draw();
-};
+    function spread(px,o){ const w=S*4; for(let r=0;r<3;r++) for(let c=r?0:1;c<3;c++){ const t=o+r*w+c*4; px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
+    function dot(lat,lon,col,ch){
+      const p=proj(lat,lon); if(!p.vis) return;
+      const r=S/30; ctx.fillStyle=col; ctx.strokeStyle='#fff'; ctx.lineWidth=S/120;
+      ctx.lineJoin='round'; ctx.beginPath(); ctx.arc(p.x,p.y-r*1.7,r,Math.PI*.82,Math.PI*.18); ctx.lineTo(p.x,p.y); ctx.closePath(); ctx.stroke(); ctx.fill();
+      if(ch){ ctx.fillStyle='#5B3A00'; ctx.font='bold '+(r*1.3)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,p.x,p.y-r*1.7); }
+    }
+    const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>render(true)); };
+    /* smooth spin (shortest way round) and zoom to a spot */
+    function spinTo(lat,lon,ms,zm){
+      const a={...view}, z0=zoom, dl=((lon-a.lon+540)%360)-180, t0=performance.now(), my=++spinId;
+      (function step(){ if(my!==spinId||ses!==gSession) return;
+        const t=Math.min(1,(performance.now()-t0)/ms), e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+        view.lon=a.lon+dl*e; view.lat=a.lat+(lat-a.lat)*e; if(zm) zoom=z0*Math.pow(zm/z0,e); render(t<1); if(t<1) requestAnimationFrame(step); else zoomBtns(); })();
+    }
+    const clampView=()=>{ view.lat=Math.max(-85,Math.min(85,view.lat)); view.lon=((view.lon+540)%360+360)%360-180; };
+    function zoomBtns(){ el.querySelectorAll('[data-z]').forEach(b=>{ b.disabled=b.dataset.z>0?zoom>ZMAX-.01:zoom<1.01; }); }
+    /* zoom, keeping the spot under (px,py) where it is */
+    function zoomAt(z,px,py){
+      z=Math.max(1,Math.min(ZMAX,z)); const g=px==null?null:unproj(px,py); zoom=z; R=S/2*.94*zoom;
+      if(g&&z>1) for(let k=0;k<3;k++){ const h=unproj(px,py); if(!h) break; view.lon+=((g.lon-h.lon+540)%360)-180; view.lat+=g.lat-h.lat; clampView(); }
+      zoomBtns();
+    }
+    function pan(dx,dy){ const k=(S/css)/R/D; view.lat+=dy*k; view.lon-=dx*k/Math.max(.3,Math.cos(view.lat*D)); clampView(); }
+    let spinId=0;
+    function draw(msg,kind){
+      pips(ri,R5); const Q=rounds[ri];
+      el.innerHTML='<div class="gwrap glwrap">'+
+        '<div class="glq">Where is <b>'+esc(Q.name)+'</b>?'+((CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+        '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
+          '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
+        gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
+        '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
+      cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
+      GL=globeGL(); css=Math.min(box.clientWidth||320,360,Math.max(250,innerHeight*.5));
+      S=Math.round(Math.min(GL?1080:660,css*Math.min(GL?3:2,window.devicePixelRatio||1))/6)*6; /* a multiple of 3, so 3×3 blocks fit */
+      const vw=el.querySelector('.glview'); vw.style.width=vw.style.height=css+'px'; cv.width=cv.height=S; ctx=cv.getContext('2d');
+      if(GL){ GL.cv.className='glrelief'; GL.cv.setAttribute('aria-hidden','true'); vw.prepend(GL.cv); GL.changed=()=>{ if(ses===gSession&&cv.isConnected){ if(!globeGL()||globeGL()!==GL) draw(); else redraw(); } }; }
+      else { img=ctx.createImageData(S,S); map=globeMap(); }
+      zoom=1; R=S/2*.94; render(); zoomBtns(); bind();
+    }
+    function bind(){
+      const on=new Map(); let moved=false, vx=0, vy=0, at=0, travel=0, pinch=null;
+      const mid=()=>{ const p=[...on.values()], r=cv.getBoundingClientRect(), s=S/r.width; return {x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1])||1,l:r.left,t:r.top,s}; };
+      cv.onpointerdown=e=>{ if(gPaused||e.button>0||on.size>1) return; if(!on.size){ moved=false; travel=0; } spinId++; vx=vy=0; at=performance.now();
+        on.set(e.pointerId,[e.clientX,e.clientY]); if(on.size===2){ moved=true; pinch=mid(); } try{ cv.setPointerCapture(e.pointerId); }catch(_){} };
+      cv.onpointermove=e=>{ const p=on.get(e.pointerId); if(!p||gPaused) return; const dx=e.clientX-p[0], dy=e.clientY-p[1];
+        if(on.size===2){ on.set(e.pointerId,[e.clientX,e.clientY]); const m=mid(); pan(m.x-pinch.x,m.y-pinch.y); zoomAt(zoom*m.d/pinch.d,(m.x-m.l)*m.s,(m.y-m.t)*m.s); pinch=m; redraw(); return; }
+        if(!moved){ travel=Math.hypot(dx,dy); if(travel<6) return; moved=true; }
+        on.set(e.pointerId,[e.clientX,e.clientY]); pan(dx,dy); const now=performance.now(), dt=Math.max(1,now-at); at=now; vx=vx*.6+dx/dt*.4; vy=vy*.6+dy/dt*.4; redraw(); };
+      cv.onpointerup=e=>{ if(!on.delete(e.pointerId)) return; if(on.size){ vx=vy=0; return; }
+        if(moved){ if(performance.now()-at>80) vx=vy=0; fling(vx,vy); return; } if(shown||gPaused) return;
+        const r=cv.getBoundingClientRect(), s=S/r.width; place(unproj((e.clientX-r.left)*s,(e.clientY-r.top)*s)); };
+      cv.onpointercancel=cv.onlostpointercapture=e=>{ if(on.delete(e.pointerId)){ moved=true; if(!on.size) rest(); } };
+      cv.onwheel=e=>{ e.preventDefault(); if(gPaused) return; spinId++; const r=cv.getBoundingClientRect(), s=S/r.width, d=e.deltaY*(e.deltaMode===1?20:1);
+        zoomAt(zoom*Math.exp(-Math.max(-400,Math.min(400,d))*(e.ctrlKey?.01:.003)),(e.clientX-r.left)*s,(e.clientY-r.top)*s); redraw(); if(!GL) gLater(rest,200); };
+      cv.onkeydown=e=>{ if(gPaused||e.metaKey||e.ctrlKey||e.altKey) return; const a={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]}[e.key];
+        if(a){ spinId++; pan(...a); } else if(e.key==='+'||e.key==='=') zoomAt(zoom*1.4); else if(e.key==='-') zoomAt(zoom/1.4); else if(e.key==='Enter'&&!shown) place({...view}); else return;
+        e.preventDefault(); e.stopPropagation(); render(); };
+    }
+    const rest=()=>{ if(!GL){ cancelAnimationFrame(raf); render(); } };
+    /* the globe keeps turning a little after a quick swipe */
+    function fling(vx,vy){
+      if(Math.hypot(vx,vy)<.15||reducedMotion()){ rest(); return; }
+      const cap=Math.min(1,1.2/Math.hypot(vx,vy)), my=++spinId; let t0=performance.now(); vx*=cap; vy*=cap;
+      requestAnimationFrame(function step(){ if(my!==spinId||ses!==gSession) return; if(gPaused){ rest(); return; } const t=performance.now(), dt=Math.min(50,t-t0); t0=t;
+        pan(vx*dt,vy*dt); const f=Math.exp(-dt/180); vx*=f; vy*=f; if(Math.hypot(vx,vy)<.02){ rest(); if(GL) render(); return; } render(true); requestAnimationFrame(step); });
+    }
+    function place(g){
+      if(!g||shown) return; guess={lat:g.lat,lon:g.lon}; sfx('tap'); render();
+      const b=el.querySelector('.glgo'); if(b) b.disabled=false;
+      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg'; m.innerHTML='<span class="a-fade">Happy? Tap <b>Drop pin</b>. Or tap again to move it.</span>'; }
+    }
+    function drop(){
+      if(!guess||shown) return; shown=true; const Q=rounds[ri];
+      const km=Math.round(globeKm(guess,Q));
+      let f=Math.max(0,Math.min(1,(CFG.zero-km)/(CFG.zero-CFG.full))); if(hinted) f*=.75;
+      const pts=per*f; total+=pts;
+      sfx(f>.5?'good':f>0?'tap':'bad');
+      const b=el.querySelector('.glgo'); if(b) b.disabled=true;
+      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
+      /* swing round and zoom so both pins fill the view */
+      const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
+      gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
+        ri++; guess=null; shown=false; hinted=false;
+        if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
+    }
+    function unprojMid(a,b){
+      const va=[Math.cos(a.lat*D)*Math.cos(a.lon*D),Math.cos(a.lat*D)*Math.sin(a.lon*D),Math.sin(a.lat*D)];
+      const vb=[Math.cos(b.lat*D)*Math.cos(b.lon*D),Math.cos(b.lat*D)*Math.sin(b.lon*D),Math.sin(b.lat*D)];
+      const v=[va[0]+vb[0],va[1]+vb[1],va[2]+vb[2]], l=Math.hypot(...v)||1;
+      return {lat:Math.max(-70,Math.min(70,Math.asin(v[2]/l)/D)),lon:Math.atan2(v[1],v[0])/D};
+    }
+    el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); const z=e.target.closest('.glz'); if(z&&!shown) spinTo(view.lat,view.lon,220,Math.max(1,Math.min(ZMAX,zoom*(z.dataset.z>0?1.7:1/1.7)))); };
+    gHint(()=>{
+      if(shown) return null; const Q=rounds[ri];
+      if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
+      return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800,1.3); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
+    });
+    draw();
+  };
+})();

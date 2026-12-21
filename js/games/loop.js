@@ -1,13 +1,28 @@
 'use strict';
 /* Letter Loop — swipe through the letters on the wheel to spell words and fill the little crossword.
    Puzzles come from loop-data.js: "word + row, column, upright?" entries, then other real words the letters make. */
-IMPL.loop=function(el){
-  const bank=LOOP_PUZZLES[diffLv()], raw=bank[dayNo()%bank.length].split('|');
+GEN.loop=function(lv,opts){
+  const tier=typeof lv==='number'?lv:diffLv();
+  const bank=LOOP_PUZZLES[tier]||LOOP_PUZZLES[0];
+  const idx=(opts&&opts.pickRandom)?rnd(bank.length):(((dayNo()%bank.length)+bank.length)%bank.length);
+  const raw=bank[idx];
+  const wordList=raw.split('|')[0].split(' ').map(x=>x.slice(0,-3).toUpperCase());
+  const base=wordList.reduce((a,b)=>b.length>a.length?b:a);
+  let letters=shuffle(base.split(''));
+  for(let t=0;t<9&&wordList.some(w=>w===letters.join(''));t++) letters=shuffle(letters);
+  return {raw,tier,letters};
+};
+
+IMPL.loop=function(el,preset){
+  const src=(preset&&typeof preset==='object')?preset:GEN.loop(diffLv());
+  const raw=String(src.raw||'').split('|');
   const words=raw[0].split(' ').map(x=>{ const w=x.slice(0,-3).toUpperCase(), [r,c,d]=x.slice(-3).split('').map(Number); return {w,r,c,d,done:false,cells:[...w].map((ch,k)=>(r+(d?k:0))+','+(c+(d?0:k)))}; });
   const bonus=new Set((raw[1]||'').toUpperCase().split(' ').filter(Boolean)), grid=new Map();
   words.forEach(x=>x.cells.forEach((k,i)=>grid.set(k,x.w[i])));
   const W=Math.max(...[...grid.keys()].map(k=>+k.split(',')[1]))+1, H=Math.max(...[...grid.keys()].map(k=>+k.split(',')[0]))+1;
-  const base=words.reduce((a,b)=>b.w.length>a.w.length?b:a).w; let L=shuffle(base.split('')); for(let t=0;t<9&&words.some(x=>x.w===L.join(''));t++) L=shuffle(L);
+  const base=words.reduce((a,b)=>b.w.length>a.w.length?b:a).w;
+  let L=Array.isArray(src.letters)&&src.letters.length?src.letters.slice():shuffle(base.split(''));
+  if(!Array.isArray(src.letters)||!src.letters.length) for(let t=0;t<9&&words.some(x=>x.w===L.join(''));t++) L=shuffle(L);
   const n=L.length, spot=k=>{ const a=-Math.PI/2+k*2*Math.PI/n; return [50+33*Math.cos(a),50+33*Math.sin(a)]; };
   const tapR=n>=7?15.5:13.5, swipeR=n>=7?12.2:10.8;
   let order=L.map((_,i)=>i), seatXY=new Array(n), shown=new Set(), extra=new Set(), misses=0, hints=0, sel=[], tip=null, tapping=false, busy=false;

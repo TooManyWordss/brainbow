@@ -1,6 +1,6 @@
 'use strict';
 /* Word Pairs — tap a word on either side, then tap its partner: same meaning, or opposite meaning */
-IMPL.pairs=function(el){
+(function(){
   const SAME1=[
     ['BIG','LARGE'],['HAPPY','GLAD'],['FAST','QUICK'],['SMALL','TINY'],['BEGIN','START'],
     ['END','FINISH'],['SMART','CLEVER'],['ANGRY','MAD'],['SHUT','CLOSE'],['GIFT','PRESENT'],
@@ -42,26 +42,33 @@ IMPL.pairs=function(el){
     ['OPTIMIST','PESSIMIST'],['PERMANENT','TEMPORARY'],['PUBLIC','PRIVATE'],['RURAL','URBAN'],['THRIVE','WITHER']
   ];
   /* pairs per round, word lists for each round, extra decoy words on the right */
-  const CFG=byDiff([{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME2],['opp',OPP1]],x:1},
-    {n:6,r:[['same',SAME2],['opp',OPP2]],x:1},{n:7,r:[['same',SAME2],['opp',OPP2]],x:2}]);
-  /* one board a day: the day picks whether it is a "same meaning" or an "opposite" board */
-  CFG.r=[CFG.r[dayNo()%CFG.r.length]];
-  /* a word used in one round never comes back in a later round of the same puzzle (Omega reuses a list) */
-  const usedW=new Set();
+  const CFGS=[{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME2],['opp',OPP1]],x:1},
+    {n:6,r:[['same',SAME2],['opp',OPP2]],x:1},{n:7,r:[['same',SAME2],['opp',OPP2]],x:2}];
   /* words close enough in meaning that two pairs (or a pair and a decoy) from one group would give two fair answers */
   const CLASH=['BRIGHT RADIANT VIVID VIBRANT','NIMBLE AGILE RAPID SWIFT','SHY TIMID HUMBLE MODEST','GLOOMY DISMAL DULL TEDIOUS',
     'EXACT PRECISE SHARP ACUTE CLEAR','STRICT STERN','REFUSE FORBID','DRY ARID DAMP HUMID','RARE SCARCE','BRAVE VALIANT BOLD'];
   const GID=new Map(); CLASH.forEach((g,i)=>g.split(' ').forEach(w=>GID.set(w,i)));
-  const rounds=CFG.r.map(([kind,L])=>{ const ps=[], gUsed=new Set();
-    for(const p of shuffle(L.filter(p=>!usedW.has(p[0])&&!usedW.has(p[1])))){
+
+  GEN.pairs=function(lv,opts){
+    const L=typeof lv==='number'?lv:diffLv();
+    const CFG=CFGS[L]||CFGS[0];
+    /* one board a day: the day picks whether it is a "same meaning" or an "opposite" board */
+    const idx=(opts&&opts.pickRandom)?rnd(CFG.r.length):(((dayNo()%CFG.r.length)+CFG.r.length)%CFG.r.length);
+    const [kind,list]=CFG.r[idx];
+    const ps=[], gUsed=new Set();
+    for(const p of shuffle(list)){
       if(ps.length>=CFG.n+CFG.x) break;
       const g=p.map(w=>GID.get(w)).filter(x=>x!=null);
       if(g.some(x=>gUsed.has(x))) continue;
       g.forEach(x=>gUsed.add(x)); ps.push(p);
     }
-    ps.forEach(p=>{ usedW.add(p[0]); usedW.add(p[1]); });
     const used=ps.slice(0,CFG.n), dec=ps.slice(CFG.n).map(p=>p[1]);
-    return {kind,left:used.map(p=>p[0]),ans:Object.fromEntries(used.map(p=>[p[0],p[1]])),right:shuffle(used.map(p=>p[1]).concat(dec))}; });
+    return {kind,left:used.map(p=>p[0]),ans:Object.fromEntries(used.map(p=>[p[0],p[1]])),right:shuffle(used.map(p=>p[1]).concat(dec))};
+  };
+
+  IMPL.pairs=function(el,preset){
+    const src=(preset&&typeof preset==='object')?preset:GEN.pairs(diffLv());
+    const rounds=[{kind:src.kind,left:(src.left||[]).slice(),ans:Object.assign({},src.ans||{}),right:(src.right||[]).slice()}];
   let ri=0,done={},wrong=0,hints=0,total=0,busy=false,sel=null;
   let leftBtns=[],rightBtns=[],leftMap=new Map(),rightMap=new Map(),msgEl=null;
   let badTimer=null,badNodes=[],shakeRaf=0;
@@ -240,3 +247,4 @@ IMPL.pairs=function(el){
   });
   start();
 };
+})();

@@ -8,6 +8,7 @@ import { createAuthRoutes } from './modules/auth.js';
 import { createBillingRoutes } from './modules/billing.js';
 import { createBootstrapRoutes } from './modules/bootstrap.js';
 import { createConfigRoutes } from './modules/config.js';
+import { createDailyRoutes } from './modules/daily.js';
 import { createDictionaryRoutes } from './modules/dictionary.js';
 import { createLeaderboardRoutes } from './modules/leaderboard.js';
 import { createLegalRoutes } from './modules/legal.js';
@@ -268,6 +269,7 @@ export function createApp(): Hono {
   app.route('/', createLeaderboardRoutes());
   app.route('/', createBillingRoutes());
   app.route('/', createConfigRoutes());
+  app.route('/', createDailyRoutes());
   app.route('/', createDictionaryRoutes());
   app.route('/', createAdminRoutes());
   app.route('/', createLegalRoutes());

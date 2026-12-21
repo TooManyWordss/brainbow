@@ -79,6 +79,7 @@ const runCompletedSchema = z.object({
   score: z.number().int().min(0).max(100),
   durationSec: z.number().int().min(0).max(7200).optional().default(0),
   hintsUsed: z.number().int().min(0).max(50).optional().default(0),
+  puzzleId: z.string().trim().max(128).optional(),
 });
 
 const hintSpentSchema = z
@@ -239,7 +240,20 @@ async function handleRunCompleted(
     up.is_plus && (!up.plus_expires_at || up.plus_expires_at.getTime() > nowMs),
   );
 
-  const dlv = dayDiff(ev.playDate, ev.gameId);
+  let dlv = dayDiff(ev.playDate, ev.gameId);
+  let resolvedPuzzleId: string | null = ev.puzzleId ?? null;
+  try {
+    const dpRes = await client.query<{ level: number; puzzle_id: string }>(
+      `SELECT level, puzzle_id FROM daily_puzzles WHERE play_date = $1 AND game_id = $2`,
+      [ev.playDate, ev.gameId],
+    );
+    if (dpRes.rows[0]) {
+      dlv = Number(dpRes.rows[0].level);
+      if (!resolvedPuzzleId) resolvedPuzzleId = dpRes.rows[0].puzzle_id;
+    }
+  } catch {
+    // Table may not exist before migration 005 in isolated test DBs
+  }
   const stars = starsFor(ev.score);
 
   // Lock existing daily_progress row if present
@@ -353,8 +367,8 @@ async function handleRunCompleted(
     `INSERT INTO puzzle_runs (
        user_id, play_date, game_id, difficulty, score, stars,
        duration_sec, hints_used, is_first_daily_solve,
-       points_awarded, gold_awarded, xp_awarded_json, idempotency_key
-     ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
+       points_awarded, gold_awarded, xp_awarded_json, idempotency_key, puzzle_id
+     ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)
      RETURNING id`,
     [
       userId,
@@ -370,6 +384,7 @@ async function handleRunCompleted(
       goldAwarded,
       JSON.stringify(xpAwarded),
       ev.idempotencyKey,
+      resolvedPuzzleId,
     ],
   );
   const runId = runInsertRes.rows[0]!.id;

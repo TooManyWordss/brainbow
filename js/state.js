@@ -39,9 +39,54 @@ const addDays = (s,n)=>{ const d=parseDay(s); d.setDate(d.getDate()+n); return d
 const addMonths = (s,n)=>{ const d=parseDay(s), day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+n);
   d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate())); return dayStr(d); };
 /* which day's puzzles are showing: today, or a past day picked from the archive */
-let playDate = todayStr();
+let lastKnownToday = todayStr();
+let playDate = lastKnownToday;
+let pendingDayRollover = false;
 const isToday = ()=> playDate===todayStr();
 function freshToday(){ const t=todayStr(); if(S.today.d!==t){ S.today={d:t,ids:[]}; } ensureFreezeRefill(); return S.today; }
+/* Detect local midnight rollover when the app returns from background, gains focus, or ticks past 00:00.
+   Never interrupts an active game; if a puzzle is open, queues rollover until closeGame(). */
+function checkDayRollover(){
+  const nowToday=todayStr();
+  if(nowToday===lastKnownToday) return false;
+  const wasOnToday=(playDate===lastKnownToday);
+  lastKnownToday=nowToday;
+  freshToday();
+  const playing=(typeof gStage!=='undefined'&&gStage!=='off');
+  if(playing){
+    if(wasOnToday) pendingDayRollover=true;
+    return true;
+  }
+  if(wasOnToday){
+    playDate=nowToday;
+    if(typeof calMonth!=='undefined') calMonth=nowToday.slice(0,7);
+    if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.onNewDay) DAILY_FEED.onNewDay(nowToday);
+    if(typeof renderHeader==='function') renderHeader();
+    if(typeof renderView==='function') renderView();
+    if(typeof toast==='function') toast('New puzzles are ready');
+  } else {
+    if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.onNewDay) DAILY_FEED.onNewDay(nowToday);
+    if(typeof renderHeader==='function') renderHeader();
+    if(typeof renderView==='function'&&(typeof cur==='undefined'||cur==='daily'||cur==='profile')) renderView();
+  }
+  return true;
+}
+function applyPendingDayRollover(){
+  const nowToday=todayStr();
+  if(nowToday!==lastKnownToday){
+    const wasOnToday=(playDate===lastKnownToday);
+    lastKnownToday=nowToday;
+    freshToday();
+    if(wasOnToday) pendingDayRollover=true;
+  }
+  if(!pendingDayRollover) return false;
+  pendingDayRollover=false;
+  playDate=nowToday;
+  if(typeof calMonth!=='undefined') calMonth=nowToday.slice(0,7);
+  if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.onNewDay) DAILY_FEED.onNewDay(nowToday);
+  if(typeof toast==='function') toast('New puzzles are ready');
+  return true;
+}
 /* Plus members get 2 Streak Freezes at the start of every calendar month */
 function ensureFreezeRefill(){
   const ym=todayStr().slice(0,7);

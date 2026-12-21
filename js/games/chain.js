@@ -50,9 +50,12 @@ const CHAIN_LINKS=('air port,air line,air bag,air plane,air mail,air craft,air l
 const CHAIN_NEXT=(()=>{ const m={}; for(const [a,b] of CHAIN_LINKS){ (m[a]=m[a]||[]).push(b); } return m; })();
 const chainLinked=(a,b)=>!!(CHAIN_NEXT[a]&&CHAIN_NEXT[a].includes(b));
 
-IMPL.chain=function(el){
+const _CHAIN_CFGS=[{g:4,show:2,min:3,max:6},{g:5,show:1,min:3,max:6},{g:6,show:1,min:3,max:7},{g:7,show:1,min:3,max:8},{g:8,show:1,min:3,max:8}];
+
+GEN.chain=function(lv,opts){
+  const L=typeof lv==='number'?lv:diffLv();
   /* g = words to guess (the first word is given); show = letters shown up front */
-  const CFG=byDiff([{g:4,show:2,min:3,max:6},{g:5,show:1,min:3,max:6},{g:6,show:1,min:3,max:7},{g:7,show:1,min:3,max:8},{g:8,show:1,min:3,max:8}]);
+  const CFG=_CHAIN_CFGS[L]||_CHAIN_CFGS[0];
   const okW=w=>w.length>=CFG.min&&w.length<=CFG.max;
   /* seeded depth-first walk through the link map: no word twice, each word fits the length window */
   function build(){
@@ -70,9 +73,16 @@ IMPL.chain=function(el){
     for(const s of starts){ const r=dfs([s],new Set([s])); if(r) return r; if(budget<0) budget=20000; }
     return ['FIRE','ALARM','CLOCK','WORK','SHOP','FRONT','DOOR','BELL','BOY'].slice(0,CFG.g+1);
   }
-  const words=build();
+  return {words:build(),show:CFG.show};
+};
+
+IMPL.chain=function(el,preset){
+  const src=(preset&&typeof preset==='object')?preset:GEN.chain(diffLv());
+  const words=(src.words||[]).slice();
+  const show=typeof src.show==='number'?src.show:(_CHAIN_CFGS[diffLv()]||_CHAIN_CFGS[0]).show;
+  const gCount=Math.max(1,words.length-1);
   let cur=1, letters=[], shown=1, wrong=0, hints=0, total=0, over=false, busy=false, shakeT=null;
-  const per=100/CFG.g, BLANK='\u200b'; /* every box holds this invisible mark, so Delete on an empty box still reaches us on Android */
+  const per=100/gCount, BLANK='\u200b'; /* every box holds this invisible mark, so Delete on an empty box still reaches us on Android */
   const isFine=()=>!!(window.matchMedia&&matchMedia('(pointer:fine)').matches);
   const usedBefore=w=>words.slice(0,cur).includes(w);
 
@@ -97,7 +107,7 @@ IMPL.chain=function(el){
   function focusBox(b){ if(b){ b.focus({preventScroll:true}); caretEnd(b); } }
   /* only the row being worked on is ever rebuilt, so typing never makes the board jump and the keyboard stays up */
   function openRow(){
-    pips(cur-1,CFG.g);
+    pips(cur-1,gCount);
     letters=words[cur].split('').map((c,i)=>i<shown?c:'');
     const row=el.querySelector('.chrow[data-w="'+cur+'"]');
     row.className='chrow now'; row.innerHTML=nowHTML();
@@ -107,7 +117,7 @@ IMPL.chain=function(el){
   function draw(){
     el.innerHTML='<div class="gwrap chwrap">'+gMsg('')+'<div class="chlist">'+words.map((w,i)=>
       '<div class="chrow '+(i?'later':'given')+'" data-w="'+i+'">'+(i?'<span class="chdot"></span>':tiles(w))+'</div>').join('')+'</div></div>';
-    shown=Math.min(CFG.show,words[1].length-1); openRow(); ask();
+    shown=Math.min(show,words[1].length-1); openRow(); ask();
     /* defer past startPlay()'s .blur() so desktop players can start typing right away */
     gLater(()=>{ if(!over&&!busy&&!gPaused&&isFine()) focusBox(boxes()[0]); },20);
   }
@@ -131,7 +141,7 @@ IMPL.chain=function(el){
     total+=Math.max(per*.3,per-wrong*per*.2-hints*per*.25);
     words[cur]=w; cur++; wrong=0; hints=0; sfx('good');
     /* open the next row before this one loses its boxes: the focus moves straight across and the keyboard never drops */
-    if(cur<words.length){ shown=Math.min(CFG.show,words[cur].length-1); openRow(); if(held||isFine()) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
+    if(cur<words.length){ shown=Math.min(show,words[cur].length-1); openRow(); if(held||isFine()) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
     else { over=true; if(held) document.activeElement.blur(); }
     row.className='chrow done a-pop'; row.removeAttribute('aria-label'); row.innerHTML=tiles(w);
     say(esc(prev)+' + '+esc(w)+' ✓','ok');

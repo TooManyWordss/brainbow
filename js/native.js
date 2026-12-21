@@ -454,6 +454,8 @@
           if(typeof gStage !== 'undefined' && gStage === 'play' && typeof gPaused !== 'undefined' && !gPaused && typeof gPause === 'function'){
             gPause(true);
           }
+        } else if(state && state.isActive === true){
+          if(typeof checkDayRollover === 'function') checkDayRollover();
         }
       });
     }catch(e){}

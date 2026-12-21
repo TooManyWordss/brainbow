@@ -1,5 +1,28 @@
 {
-  "rewrites": [{ "source": "/", "destination": "/brainbow.html" }],
+  "functions": {
+    "api/v1.ts": {
+      "maxDuration": 30,
+      "includeFiles": "{js/**,backend/**}"
+    },
+    "api/cron/daily.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{js/**,backend/**}"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/daily",
+      "schedule": "0 2 * * *"
+    }
+  ],
+  "rewrites": [
+    { "source": "/", "destination": "/brainbow.html" },
+    { "source": "/health", "destination": "/api/v1" },
+    { "source": "/v1/(.*)", "destination": "/api/v1" },
+    { "source": "/admin", "destination": "/api/v1" },
+    { "source": "/admin/(.*)", "destination": "/api/v1" },
+    { "source": "/legal/(.*)", "destination": "/api/v1" }
+  ],
   "headers": [
     {
       "source": "/fonts/(.*)",

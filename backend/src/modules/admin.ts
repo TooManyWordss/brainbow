@@ -617,6 +617,38 @@ function renderAdminDashboardHtml(): string {
       </table>
     </div>
   </section>
+
+  <!-- Daily Puzzles & Calibration Panel -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">Daily Puzzles (Next 14 Days)</h2>
+        <span id="daily-count" class="count-pill num">0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div id="daily-date-pills" class="pills"></div>
+        <button id="daily-gen-btn" class="btn" type="button" style="height:30px;padding:0 12px;font-size:12px">⚡ Generate 14 Days</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Game</th>
+            <th>Level</th>
+            <th>Status</th>
+            <th class="align-right">Quality</th>
+            <th class="align-right">Par</th>
+            <th>Calibration / Flags</th>
+            <th class="align-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="daily-body">
+          <tr><td colspan="7" class="empty-state">Loading daily puzzles…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -627,6 +659,8 @@ function renderAdminDashboardHtml(): string {
   let adminKey = '';
   let eventFilter = 'all';
   let searchQuery = '';
+  let dailyDays = [];
+  let selectedDailyDate = '';
   let autoRefresh = true;
   let refreshTimer = null;
   let searchTimer = null;
@@ -858,6 +892,80 @@ function renderAdminDashboardHtml(): string {
     }).join('');
   }
 
+  const DIFF_NAMES = ['Easy', 'Medium', 'Hard', 'Super Hard', 'Omega'];
+
+  function renderDaily(data) {
+    dailyDays = Array.isArray(data && data.days) ? data.days : [];
+    const total = Number((data && data.totalPuzzles) || 0);
+    const cntEl = $('daily-count');
+    if (cntEl) cntEl.textContent = fmtNum(total);
+    const pillsEl = $('daily-date-pills');
+    const bodyEl = $('daily-body');
+    if (!pillsEl || !bodyEl) return;
+
+    if (!dailyDays.length) {
+      pillsEl.innerHTML = '';
+      bodyEl.innerHTML = '<tr><td colspan="7" class="empty-state">No scheduled puzzles yet. Click "Generate 14 Days" to populate.</td></tr>';
+      return;
+    }
+
+    if (!selectedDailyDate || !dailyDays.some(d => d.date === selectedDailyDate)) {
+      selectedDailyDate = dailyDays[0].date;
+    }
+
+    pillsEl.innerHTML = dailyDays.slice(0, 14).map(d =>
+      '<button type="button" class="pill' + (d.date === selectedDailyDate ? ' active' : '') + '" data-ddate="' + esc(d.date) + '">' + esc(d.date.slice(5)) + '</button>'
+    ).join('');
+
+    const curDay = dailyDays.find(d => d.date === selectedDailyDate) || dailyDays[0];
+    const rows = curDay.puzzles || [];
+    bodyEl.innerHTML = rows.map(p => {
+      const g = p.grade || {};
+      const stColor = p.status === 'locked' ? 'var(--purple)' : p.status === 'live' ? 'var(--green)' : 'var(--amber)';
+      const flagHtml = p.calibration && p.calibration.flagged
+        ? '<span style="color:var(--red);font-weight:700">⚠ ' + esc(p.calibration.flagReason || 'Flagged') + '</span>'
+        : (p.stats ? '<span class="sub-text num">' + fmtNum(p.stats.runs) + ' runs · ' + Math.round((p.stats.solveRate || 0) * 100) + '% · ' + (p.stats.medianSec || 0) + 's</span>' : '<span class="sub-text">Clean</span>');
+      const lockLabel = p.status === 'locked' ? 'Unlock' : 'Lock';
+      return (
+        '<tr>' +
+          '<td><strong>' + esc(p.gameName || p.gameId) + '</strong><div class="sub-text mono">' + esc(p.fingerprint || '').slice(0, 10) + '</div></td>' +
+          '<td>' + esc(DIFF_NAMES[p.level] || ('Lv ' + p.level)) + '</td>' +
+          '<td><span style="font-weight:700;color:' + stColor + '">' + esc(p.status) + '</span></td>' +
+          '<td class="align-right num"><strong>' + (g.qualityScore != null ? Math.round(g.qualityScore) : '—') + '</strong>' + (g.unique === true ? ' ✓' : '') + '</td>' +
+          '<td class="align-right num">' + (g.par != null ? esc(g.par) : '—') + '</td>' +
+          '<td>' + flagHtml + '</td>' +
+          '<td class="align-right" style="white-space:nowrap">' +
+            '<button type="button" class="pill" data-dact="regen" data-date="' + esc(curDay.date) + '" data-game="' + esc(p.gameId) + '" data-status="' + esc(p.status) + '">Regen</button> ' +
+            '<button type="button" class="pill" data-dact="lock" data-date="' + esc(curDay.date) + '" data-game="' + esc(p.gameId) + '" data-locked="' + (p.status === 'locked' ? '1' : '0') + '">' + lockLabel + '</button>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  async function apiPost(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': adminKey },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.message || data.error || ('HTTP ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function refreshDailyOnly() {
+    if (!adminKey) return;
+    try {
+      const daily = await apiGet('/v1/admin/daily');
+      renderDaily(daily);
+    } catch (_) {}
+  }
+
   async function refreshAll() {
     if (!adminKey || isFetching) return;
     isFetching = true;
@@ -873,15 +981,17 @@ function renderAdminDashboardHtml(): string {
           ? '/v1/admin/auth-events?limit=100'
           : '/v1/admin/auth-events?type=' + encodeURIComponent(eventFilter) + '&limit=100';
 
-      const [overview, users, events] = await Promise.all([
+      const [overview, users, events, daily] = await Promise.all([
         apiGet('/v1/admin/overview'),
         apiGet(usersPath),
         apiGet(eventsPath),
+        apiGet('/v1/admin/daily').catch(() => ({ days: [], totalPuzzles: 0 })),
       ]);
 
       renderOverview(overview);
       renderUsers(users);
       renderAuthEvents(events);
+      renderDaily(daily);
       showDashError('');
       $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
     } catch (err) {
@@ -976,6 +1086,7 @@ function renderAdminDashboardHtml(): string {
     $('key-input').value = '';
     $('feed-body').innerHTML = '';
     $('users-body').innerHTML = '';
+    if ($('daily-body')) $('daily-body').innerHTML = '';
     showDashError('');
     showGateError(reason || '');
     $('key-input').focus();
@@ -994,10 +1105,11 @@ function renderAdminDashboardHtml(): string {
     adminKey = trimmed;
 
     try {
-      const [overview, users, events] = await Promise.all([
+      const [overview, users, events, daily] = await Promise.all([
         apiGet('/v1/admin/overview'),
         apiGet('/v1/admin/users?limit=100'),
         apiGet('/v1/admin/auth-events?limit=100'),
+        apiGet('/v1/admin/daily').catch(() => ({ days: [], totalPuzzles: 0 })),
       ]);
       try { sessionStorage.setItem(STORAGE_KEY, trimmed); } catch (_) {}
       $('gate').classList.add('hidden');
@@ -1005,6 +1117,7 @@ function renderAdminDashboardHtml(): string {
       renderOverview(overview);
       renderUsers(users);
       renderAuthEvents(events);
+      renderDaily(daily);
       $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
       startAutoRefresh();
     } catch (err) {
@@ -1052,6 +1165,67 @@ function renderAdminDashboardHtml(): string {
       refreshUsersOnly();
     }, 240);
   });
+
+  if ($('daily-date-pills')) {
+    $('daily-date-pills').addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-ddate]') : null;
+      if (!btn) return;
+      selectedDailyDate = btn.getAttribute('data-ddate') || '';
+      renderDaily({ days: dailyDays, totalPuzzles: Number(($('daily-count') && $('daily-count').textContent || '0').replace(/[^0-9]/g, '')) });
+    });
+  }
+
+  if ($('daily-gen-btn')) {
+    $('daily-gen-btn').addEventListener('click', async () => {
+      const btn = $('daily-gen-btn');
+      btn.disabled = true;
+      const oldText = btn.textContent;
+      btn.textContent = 'Generating…';
+      try {
+        await apiPost('/v1/admin/daily/generate', { daysAhead: 14 });
+        await refreshDailyOnly();
+        showDashError('');
+      } catch (err) {
+        showDashError('Daily generate failed: ' + ((err && err.message) || 'Unknown error'));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
+  }
+
+  if ($('daily-body')) {
+    $('daily-body').addEventListener('click', async (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-dact]') : null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-dact');
+      const d = btn.getAttribute('data-date');
+      const g = btn.getAttribute('data-game');
+      if (!act || !d || !g) return;
+      btn.disabled = true;
+      try {
+        if (act === 'regen') {
+          const st = btn.getAttribute('data-status') || 'draft';
+          const force = st !== 'draft';
+          if (force && !window.confirm('This puzzle is ' + st + '. Force regenerate ' + g + ' for ' + d + '?')) {
+            return;
+          }
+          await apiPost('/v1/admin/daily/' + encodeURIComponent(d) + '/' + encodeURIComponent(g) + '/regenerate', { force });
+          await refreshDailyOnly();
+          showDashError('');
+        } else if (act === 'lock') {
+          const isLocked = btn.getAttribute('data-locked') === '1';
+          await apiPost('/v1/admin/daily/' + encodeURIComponent(d) + '/' + encodeURIComponent(g) + '/lock', { locked: !isLocked });
+          await refreshDailyOnly();
+          showDashError('');
+        }
+      } catch (err) {
+        showDashError('Daily action failed: ' + ((err && err.message) || 'Unknown error'));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
 
   // Restore sessionStorage key if present in this tab
   let saved = '';

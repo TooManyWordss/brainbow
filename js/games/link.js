@@ -1,6 +1,6 @@
 'use strict';
 /* Link Logic — three of the cards all pair with one hidden word. Find them among the decoys; the word is shown at the end. */
-IMPL.link=function(el){
+(function(){
   /* answer: its three clues (with a picture for Easy) | lookalike decoys: they fit the clues' theme but do not pair with the answer */
   const POOL=('QUEEN:🐝BEE ♟️CHESS 👑CROWN|HIVE PAWN ROOK THRONE STING JEWEL PALACE;STAR:🎬MOVIE 🐠FISH 💥BURST|ACTOR BUBBLE POPCORN TICKET POND CAMERA HOOK;'+
     'KEY:🎹PIANO 🚪DOOR 🗺️MAP|ROAD TUNE WINDOW ORGAN FLOOR LEGEND ATLAS;STORM:🧠BRAIN ❄️SNOW ⚡THUNDER|THOUGHT SLEET FROST SKULL PUDDLE MIND UMBRELLA;'+
@@ -41,20 +41,34 @@ IMPL.link=function(el){
   const AVOID={TREE:'FROG LEMON BANANA PEAR MANGO AVOCADO',GREEN:'TURTLE GRAPE FROG',SEA:'TURTLE LION',PAPER:'LION',CAKE:'BANANA CARROT LEMON PINEAPPLE MANGO DONUT',BOARD:'PIZZA',RED:'GRAPE LION',WATER:'LEMON',
     BLUE:'PARROT PENGUIN',SHELL:'TACO TURTLE',HEART:'LION',KING:'PENGUIN LION',FISH:'PARROT LION TACO FROG',AIR:'GUITAR',DROP:'LEMON',RING:'DONUT',FOOT:'SOCK',BOX:'PIZZA GLOVE',HOUSE:'LION',TOOTH:'LION',STAR:'GUITAR',LIGHT:'VOLCANO'};
   /* rounds, cards on the table, how many of the decoys are lookalikes */
-  const CFG=byDiff([{r:1,n:6,near:0},{r:1,n:9,near:4},{r:1,n:12,near:6},{r:1,n:15,near:7},{r:1,n:16,near:7}]), EMO=diffLv()===0, TRIES=2;
-  const rounds=daily(POOL,5,'link').slice(0,CFG.r).map(P=>{
-    const bad=((AVOID[P.a]||'')+' '+P.a).split(' '), near=shuffle(P.d).slice(0,CFG.near), far=shuffle(PLAIN.filter(x=>!bad.includes(x[1])&&!P.d.includes(x[1])&&!P.c.some(c=>c[1]===x[1]))).slice(0,CFG.n-3-CFG.near);
-    return {a:P.a,cards:shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))))}; });
-  const per=100/CFG.r;
-  let ri=0,sel=[],total=0,tries=0,hints=0,out=new Set(),busy=false,canSkip=false,advT=null,skipT=null,shakeRaf=0;
-  gClean(()=>{ if(shakeRaf){ cancelAnimationFrame(shakeRaf); shakeRaf=0; } });
-  function draw(msg,kind){
-    const R=rounds[ri]; pips(ri,rounds.length);
-    el.innerHTML='<div class="gwrap"><div class="ghud"><span class="gcue">Find 3 that share a word</span><span class="gpill num" data-cnt></span></div>'+
-      '<div class="lkgrid'+(CFG.n>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+c.e+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
-      '<div class="lkmsg">'+gMsg(msg,kind)+'</div><button class="btn primary" data-r="ok">Check these 3</button></div>';
-    paint();
-  }
+  const CFGS=[{r:1,n:6,near:0},{r:1,n:9,near:4},{r:1,n:12,near:6},{r:1,n:15,near:7},{r:1,n:16,near:7}];
+
+  GEN.link=function(lv,opts){
+    const L=typeof lv==='number'?lv:diffLv();
+    const CFG=CFGS[L]||CFGS[0], emo=L===0;
+    const P=(opts&&opts.pickRandom)?POOL[rnd(POOL.length)]:daily(POOL,5,'link')[0];
+    const bad=((AVOID[P.a]||'')+' '+P.a).split(' ');
+    const near=shuffle(P.d).slice(0,CFG.near);
+    const far=shuffle(PLAIN.filter(x=>!bad.includes(x[1])&&!P.d.includes(x[1])&&!P.c.some(c=>c[1]===x[1]))).slice(0,CFG.n-3-CFG.near);
+    const cards=shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))));
+    return {n:CFG.n,emo,a:P.a,cards};
+  };
+
+  IMPL.link=function(el,preset){
+    const src=(preset&&typeof preset==='object')?preset:GEN.link(diffLv());
+    const N=src.n||(src.cards?src.cards.length:(CFGS[diffLv()]||CFGS[0]).n);
+    const EMO=typeof src.emo==='boolean'?src.emo:diffLv()===0, TRIES=2;
+    const rounds=[{a:src.a,cards:(src.cards||[]).map(c=>({e:c.e||'',w:c.w,ok:!!c.ok}))}];
+    const per=100/rounds.length;
+    let ri=0,sel=[],total=0,tries=0,hints=0,out=new Set(),busy=false,canSkip=false,advT=null,skipT=null,shakeRaf=0;
+    gClean(()=>{ if(shakeRaf){ cancelAnimationFrame(shakeRaf); shakeRaf=0; } });
+    function draw(msg,kind){
+      const R=rounds[ri]; pips(ri,rounds.length);
+      el.innerHTML='<div class="gwrap"><div class="ghud"><span class="gcue">Find 3 that share a word</span><span class="gpill num" data-cnt></span></div>'+
+        '<div class="lkgrid'+(N>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+c.e+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
+        '<div class="lkmsg">'+gMsg(msg,kind)+'</div><button class="btn primary" data-r="ok">Check these 3</button></div>';
+      paint();
+    }
   function say(msg,kind){ el.querySelector('.lkmsg').innerHTML=gMsg(msg,kind); }
   function paint(){
     el.querySelectorAll('.lkc').forEach((b,i)=>{ const on=sel.includes(i); b.classList.toggle('sel',on); b.classList.toggle('out',out.has(i)); b.disabled=busy||out.has(i); b.setAttribute('aria-pressed',on); });
@@ -111,3 +125,4 @@ IMPL.link=function(el){
   });
   draw();
 };
+})();

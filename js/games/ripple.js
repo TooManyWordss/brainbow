@@ -40,7 +40,65 @@ function getRippleAdjFor(key,words,n){
   return (_RIPPLE_ADJ_N[key]=adj);
 }
 
-IMPL.ripple=function(el){
+const _RIPPLE_CFGS=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:6,hi:7},{len:5,lo:7,hi:8}];
+
+GEN.ripple=function(lv,opts){
+  const L=typeof lv==='number'?lv:diffLv();
+  const CFG=_RIPPLE_CFGS[L]||_RIPPLE_CFGS[0], N=CFG.len, lo=CFG.lo, hi=CFG.hi;
+  const RW=N!==4&&typeof RIPPLE_WORDS!=='undefined'?RIPPLE_WORDS[N]:null;
+  const COMMON=RW?new Set(RW.common.split(' ')):DICT;
+  const ALLN=RW?new Set(RW.all.split(' ')):null;
+  if(ALLN) COMMON.forEach(w=>ALLN.add(w));
+  const ADJ=RW?getRippleAdjFor(N,COMMON,N):getRippleAdj();
+  const FULL=ALLN||(()=>{ const f=new Set(DICT); if(typeof WORD_DICT_BASE_STR==='string') for(const w of WORD_DICT_BASE_STR.split(' ')) if(w.length===4) f.add(w); return f; })();
+  const FADJ=getRippleAdjFor('f'+N,FULL,N);
+  const ENDS=typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS.ends?new Set(RIPPLE_WORDS.ends[N].split(' ').filter(w=>COMMON.has(w))):COMMON;
+  const words=[...ENDS], out=[];
+  const bfsFrom=(f,limit,G)=>{
+    const d=new Map([[f,0]]), q=[f];
+    for(let qi=0;qi<q.length;qi++){
+      const w=q[qi], dist=d.get(w);
+      if(dist>=limit) continue;
+      const nbrs=G.get(w);
+      if(!nbrs) continue;
+      for(let j=0;j<nbrs.length;j++){
+        const x=nbrs[j];
+        if(!d.has(x)){ d.set(x,dist+1); q.push(x); }
+      }
+    }
+    return d;
+  };
+  const within=(a,b,lim,G)=>{
+    if(a===b) return true;
+    const A=new Set([a]), B=new Set([b]); let fa=[a], fb=[b], da=0, db=0;
+    while(da+db<lim){
+      const exA=fa.length<=fb.length, F=exA?fa:fb, M=exA?A:B, O=exA?B:A, nf=[];
+      for(const w of F){ const nb=G.get(w); if(!nb) continue;
+        for(const x of nb){ if(O.has(x)) return true; if(!M.has(x)){ M.add(x); nf.push(x); } } }
+      if(!nf.length) return false;
+      if(exA){ fa=nf; da++; } else { fb=nf; db++; }
+    }
+    return false;
+  };
+  for(let tries=0;out.length<1&&tries<250;tries++){
+    const f=pick(words), cd=bfsFrom(f,hi,ADJ);
+    const cands=shuffle([...cd].filter(([w,k])=>k>=lo&&k<=hi&&ENDS.has(w)&&!out.some(l=>l.f===f||l.t===w))).slice(0,10);
+    for(const [t,k] of cands) if(!within(f,t,k-1,FADJ)){ out.push({f,t,par:k}); break; }
+  }
+  if(out.length<1){
+    for(let tries=0;out.length<1&&tries<200;tries++){
+      const f=pick(words), d=bfsFrom(f,hi,FADJ), cd=bfsFrom(f,hi+3,ADJ);
+      const ok=[...d].filter(([w,k])=>k>=Math.max(2,lo-2)&&ENDS.has(w)&&cd.has(w)&&!out.some(l=>l.f===f||l.t===w));
+      if(ok.length){ const [t]=pick(ok); out.push({f,t,par:cd.get(t)}); }
+    }
+  }
+  const fallbacks={3:[{f:'CAT',t:'DOG',par:3}],4:[{f:'COLD',t:'WARM',par:4},{f:'HEAD',t:'TALL',par:4}],5:[{f:'CHASE',t:'WHITE',par:5}]}[N];
+  for(const fb of fallbacks){ if(out.length>=1) break; if(!out.some(l=>l.f===fb.f&&l.t===fb.t)) out.push({f:fb.f,t:fb.t,par:fb.par}); }
+  const ladder=out[0];
+  return {len:N,f:ladder.f,t:ladder.t,par:ladder.par};
+};
+
+IMPL.ripple=function(el,preset){
   const ABC='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   let hasWord=w=>typeof WORD_DICT!=='undefined'?WORD_DICT.has(w):DICT.has(w);
   let fullDict=()=>typeof WORD_DICT!=='undefined'?WORD_DICT.all():DICT;
@@ -51,10 +109,8 @@ IMPL.ripple=function(el){
     if(!d) return '';
     return d.length>68?d.slice(0,67).replace(/\s+\S*$/,'')+'…':d;
   }
-  /* one climb per day: start and goal come from familiar words (cached 1-letter wildcard adjacency);
-     any real word of the same length is accepted mid-climb */
-  /* tiles per word and fewest steps per climb (through any accepted word): Easy 3 letters, Medium/Hard 4, Super Hard/Omega 5 */
-  const CFG=byDiff([{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:6,hi:7},{len:5,lo:7,hi:8}]), N=CFG.len, lo=CFG.lo, hi=CFG.hi;
+  const src=(preset&&typeof preset==='object')?preset:GEN.ripple(diffLv());
+  const N=src.len||(src.f?src.f.length:(_RIPPLE_CFGS[diffLv()]||_RIPPLE_CFGS[0]).len);
   /* 4-letter climbs use DICT + WORD_DICT (with online checks); 3 and 5 letters use RIPPLE_WORDS (offline ENABLE list) */
   const RW=N!==4&&typeof RIPPLE_WORDS!=='undefined'?RIPPLE_WORDS[N]:null;
   const COMMON=RW?new Set(RW.common.split(' ')):DICT;
@@ -62,60 +118,7 @@ IMPL.ripple=function(el){
   if(ALLN) COMMON.forEach(w=>ALLN.add(w));
   const ADJ=RW?getRippleAdjFor(N,COMMON,N):getRippleAdj();
   if(RW){ hasWord=w=>ALLN.has(w); fullDict=()=>ALLN; }
-  /* every offline word of this length (the same on every device, so the day's climb is the same for everyone):
-     "Best" is the true fewest steps through any of them, so no shortcut can beat it */
-  const FULL=ALLN||(()=>{ const f=new Set(DICT); if(typeof WORD_DICT_BASE_STR==='string') for(const w of WORD_DICT_BASE_STR.split(' ')) if(w.length===4) f.add(w); return f; })();
-  const FADJ=getRippleAdjFor('f'+N,FULL,N);
-  /* start and goal come from everyday words only (no names, places or rare words) */
-  const ENDS=typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS.ends?new Set(RIPPLE_WORDS.ends[N].split(' ').filter(w=>COMMON.has(w))):COMMON;
-  function makeLadders(n){
-    const words=[...ENDS], out=[];
-    const bfsFrom=(f,limit,G)=>{
-      const d=new Map([[f,0]]), q=[f];
-      for(let qi=0;qi<q.length;qi++){
-        const w=q[qi], dist=d.get(w);
-        if(dist>=limit) continue;
-        const nbrs=G.get(w);
-        if(!nbrs) continue;
-        for(let j=0;j<nbrs.length;j++){
-          const x=nbrs[j];
-          if(!d.has(x)){ d.set(x,dist+1); q.push(x); }
-        }
-      }
-      return d;
-    };
-    /* goal: an everyday word lo..hi true steps away whose shortest climb also works through familiar words,
-       so Best and the hints always agree */
-    /* two-sided search: is there any climb from a to b of at most L steps (through every accepted word)? */
-    const within=(a,b,L,G)=>{
-      if(a===b) return true;
-      const A=new Set([a]), B=new Set([b]); let fa=[a], fb=[b], da=0, db=0;
-      while(da+db<L){
-        const exA=fa.length<=fb.length, F=exA?fa:fb, M=exA?A:B, O=exA?B:A, nf=[];
-        for(const w of F){ const nb=G.get(w); if(!nb) continue;
-          for(const x of nb){ if(O.has(x)) return true; if(!M.has(x)){ M.add(x); nf.push(x); } } }
-        if(!nf.length) return false;
-        if(exA){ fa=nf; da++; } else { fb=nf; db++; }
-      }
-      return false;
-    };
-    for(let tries=0;out.length<n&&tries<250;tries++){
-      const f=pick(words), cd=bfsFrom(f,hi,ADJ);
-      const cands=shuffle([...cd].filter(([w,k])=>k>=lo&&k<=hi&&ENDS.has(w)&&!out.some(l=>l.f===f||l.t===w))).slice(0,10);
-      for(const [t,k] of cands) if(!within(f,t,k-1,FADJ)){ out.push({f,t,par:k}); break; }
-    }
-    if(out.length<n){
-      for(let tries=0;out.length<n&&tries<200;tries++){
-        const f=pick(words), d=bfsFrom(f,hi,FADJ), cd=bfsFrom(f,hi+3,ADJ);
-        const ok=[...d].filter(([w,k])=>k>=Math.max(2,lo-2)&&ENDS.has(w)&&cd.has(w)&&!out.some(l=>l.f===f||l.t===w));
-        if(ok.length){ const [t]=pick(ok); out.push({f,t,par:cd.get(t)}); }
-      }
-    }
-    const fallbacks={3:[{f:'CAT',t:'DOG',par:3}],4:[{f:'COLD',t:'WARM',par:4},{f:'HEAD',t:'TALL',par:4}],5:[{f:'CHASE',t:'WHITE',par:5}]}[N];
-    for(const fb of fallbacks){ if(out.length>=n) break; if(!out.some(l=>l.f===fb.f&&l.t===fb.t)) out.push(fb); }
-    return out;
-  }
-  const ladders=makeLadders(1);
+  const ladders=[{f:src.f,t:src.t,par:src.par}];
   let hints=0,li=0,cur,moves,sel=-1,total=0,trail,busy=false,checking=false,pending=null,skipArm=false,verifySeq=0;
   let stepsEl=null,goalEls=[],goalHitEl=null,trailEl=null,wordRowEl=null,tileEls=[],tipEl=null,msgEl=null,undoBtn=null,resetBtn=null,skipBtn=null;
   let animRaf=0;
