@@ -3,7 +3,7 @@
 function myRank(rows){ if(!UID||!rows) return -1; return rows.findIndex(r=>r.id===UID); }
 function lbRowHTML(r,i){
   const me = UID && r.id===UID;
-  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i+1)+'</span>'+avatarHTML(r.avatar,'',r.premium)+
+  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i<0?'–':i+1)+'</span>'+avatarHTML(r.avatar,'',r.premium)+
     '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span style="font-weight:400">'+esc(r.flag||'')+'</span>'+(me?' <span class="muted small" style="font-weight:500">(you)</span>':'')+'</span>'+
     '<span class="lbsub num">Mind '+(r.iq||100)+'</span></span>'+
     '<span class="lbpts num"><b>'+(r.points||0)+'</b> <span class="muted small">pts</span></span></div>';
@@ -37,7 +37,11 @@ function vLive(){
     [['global','Worldwide'],['country',countryLbl],['weekly','This week']].map(([k,n])=>
       '<button role="radio" aria-checked="'+(scope===k)+'" class="'+(scope===k?'on':'')+'" data-act="lbscope" data-k="'+k+'">'+n+'</button>'
     ).join('')+'</div>';
-  const rows=(Array.isArray(lbRows)&&!isRest&&scope==='country')?lbRows.filter(r=>r.flag===S.flag):lbRows;
+  let rows=(Array.isArray(lbRows)&&!isRest&&scope==='country')?lbRows.filter(r=>r.flag===S.flag):lbRows;
+  /* solves still uploading: place the player by the points they already have, instead of a stale or made-up rank */
+  const pending=isRest&&Array.isArray(S.syncQueue)&&S.syncQueue.some(e=>e&&e.type==='run_completed');
+  const placed=pending&&scope!=='weekly'&&S.points>0&&Array.isArray(rows)&&!!UID;
+  if(placed) rows=rows.filter(r=>r.id!==UID).concat(meRow()).sort((a,b)=>(b.points||0)-(a.points||0)||(b.iq||0)-(a.iq||0)).slice(0,100);
   let body='';
   if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
@@ -66,14 +70,15 @@ function vLive(){
     const mr=myRank(rows);
     if(mr<0){
       const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;
-      const myIdx=exactRank?exactRank-1:rows.length;
+      const myIdx=exactRank?exactRank-1:-1;
       const myMsg=exactRank
         ?(scope==='country'?'Your rank among players from '+esc(S.flag||'🌐')+'.':scope==='weekly'?'Your rank over the last 7 days.':'Your global rank across all players.')
+        :pending?'Your latest scores are uploading.'
         :(scope==='weekly'?'Solve a puzzle this week to claim your spot.':'Solve a puzzle to claim your spot.');
       body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), myIdx)+'<div class="lbmore" style="padding-top:var(--s1)">'+myMsg+'</div></div>'+body;
     }
   }
-  const liveNote=scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
+  const liveNote=placed?'Your latest scores are uploading.':scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
     scope==='weekly'?(isRest?'Points earned over the last 7 days.':'Weekly rankings require cloud sync; showing worldwide scores.'):
     'Updates as players around the world solve puzzles.';
   const note = syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':

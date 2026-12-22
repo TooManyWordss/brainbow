@@ -139,7 +139,7 @@ const REST_CLOUD={
       type:ev.type,
       occurredAt:ev.occurredAt
     }));
-    return this.req('/v1/sync/events',{method:'POST',body:{events:flat},keepalive:!!(opts&&opts.keepalive)});
+    return this.req('/v1/sync/events',{method:'POST',timeoutMs:30000,body:{events:flat},keepalive:!!(opts&&opts.keepalive)});
   },
   watchTop(n,onRows,onErr,scopeOpt){
     let stopped=false, timer=null, inFlight=false, errCount=0, lastAt=0, backoffMs=0;
@@ -156,8 +156,8 @@ const REST_CLOUD={
       name:r.display_name||r.displayName||r.name||'Player',
       flag:r.country_flag||r.countryFlag||r.flag||'🌐',
       avatar:r.avatar_json||r.avatar?migrateAvatar(r.avatar_json||r.avatar):AV_DEFAULT(),
-      points:Number(r.total_points!=null?r.total_points:(r.points||0)),
-      iq:Number(r.mind_score!=null?r.mind_score:(r.iq||70)),
+      points:Number(r.total_points!=null?r.total_points:(r.totalPoints!=null?r.totalPoints:(r.points||0))),
+      iq:Number(r.mind_score!=null?r.mind_score:(r.mindScore!=null?r.mindScore:(r.iq||70))),
       premium:!!(r.is_plus!=null?r.is_plus:(r.isPlus!=null?r.isPlus:r.premium)),
       rank:r.rank!=null?Number(r.rank):undefined
     });
@@ -724,14 +724,23 @@ async function pull(){
   return true;
 }
 
-/* flush pending REST syncQueue batches (up to 50 events per request) and reconcile server state */
+/* flush pending REST syncQueue in small batches and reconcile server state. A slow server must never strand a long
+   queue: a batch that times out is halved and sent again (events are idempotent), and the size grows back after. */
+let batchMax=10;
 async function flushRestQueue(opts){
   if(!Array.isArray(S.syncQueue)||!S.syncQueue.length) return true;
   const reqUid=UID;
   while(S.syncQueue.length>0){
     if(UID!==reqUid||wiping) return false;
-    const batch=S.syncQueue.slice(0,50);
-    const res=await inTime(CLOUD.rest.flush(batch,opts));
+    const batch=S.syncQueue.slice(0,batchMax);
+    let res;
+    try{ res=await inTime(CLOUD.rest.flush(batch,opts),32000); }
+    catch(e){
+      const slow=e&&(e.code==='timeout'||e.status===502||e.status===504);
+      if(slow&&batch.length>1&&UID===reqUid&&!wiping){ batchMax=Math.max(1,batch.length>>1); continue; }
+      throw e;
+    }
+    batchMax=Math.min(10,batchMax+1);
     if(UID!==reqUid||wiping) return false;
     const extractKeys=arr=>Array.isArray(arr)?arr.map(x=>typeof x==='string'?x:(x&&(x.id||x.idempotencyKey)||(x&&typeof x.index==='number'&&batch[x.index]?batch[x.index].idempotencyKey:null))).filter(Boolean):[];
     const keys=extractKeys(res&&res.processedKeys).concat(extractKeys(res&&res.acceptedKeys),extractKeys(res&&res.processed));
@@ -741,7 +750,8 @@ async function flushRestQueue(opts){
     const beforeLen=S.syncQueue.length;
     S.syncQueue=S.syncQueue.filter(ev=>!doneSet.has(ev.idempotencyKey));
     const serverState=res&&(res.state||res.bootstrap||((res.coins!=null||res.points!=null||res.xp||res.days||res.profile)?res:null));
-    if(serverState) applyServerState(serverState);
+    /* mid-queue the server has only seen part of the plays: taking its totals now would show points going backwards */
+    if(serverState&&!S.syncQueue.length) applyServerState(serverState);
     storeLocal();
     if(S.syncQueue.length===beforeLen) return false;
   }
@@ -773,6 +783,7 @@ async function flush(opts){
             if(!(await pull())) failed=true;
           } else if(!failed&&hadQueue){
             dirty=false; S.syncedAt=Date.now(); storeLocal();
+            if(cur==='live'&&lbUnsub&&lbUnsub.poke) lbUnsub.poke(true);
             renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
           }
         }catch(e){
