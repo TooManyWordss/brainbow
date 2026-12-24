@@ -406,3 +406,10 @@ button.setrow[aria-checked="true"]:active>.tgl::after{transform:translateX(18px)
 .acct-desc{margin:3px 0 0;font-size:13.5px;line-height:1.4;color:var(--mut)}
 .acct-acts{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3);padding-left:52px}
 @media (max-width:360px){.acct-acts{padding-left:0}}
+
+/* links in the settings card, the gold sheet's balance, an error line in a small dialog */
+a.setrow{box-sizing:border-box;text-decoration:none;color:inherit}
+@media (hover:hover){a.setrow:hover{background:color-mix(in srgb,var(--inset) 55%,transparent)}}
+.goldline{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0;font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.025em}
+.goldline .coinic{width:26px;height:26px}
+.cdlg .cerr{color:var(--danger);font-size:14px;font-weight:600}

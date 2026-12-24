@@ -14,6 +14,12 @@ export const IORDER = [
 
 export type IntelKey = (typeof IORDER)[number];
 
+/* the same eight in rainbow order: the daily board is dealt in this order (js/data.js SPECTRUM) */
+export const SPECTRUM: readonly IntelKey[] = [
+  'linguistic', 'interpersonal', 'naturalistic', 'spatial',
+  'kinaesthetic', 'logical', 'intrapersonal', 'musical',
+];
+
 export interface DiffDef {
   readonly n: string;
   readonly c: string;

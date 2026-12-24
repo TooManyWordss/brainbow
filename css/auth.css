@@ -156,10 +156,10 @@
   72%{transform:translateX(3px)}
 }
 
-/* side-by-side official Google & Apple buttons */
-.au-social{
-  display:grid;grid-template-columns:1fr 1fr;gap:8px;
-}
+/* Google and Apple, one under the other (Google draws its own button, which needs the width) */
+.au-social{display:grid;gap:8px}
+.au-gwrap{min-height:40px;display:flex;justify-content:center;color-scheme:light;transition:opacity var(--d-2)}
+.au-gwrap.busy{opacity:.5;pointer-events:none}
 .au-soc{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   height:44px;padding:0 12px;border-radius:var(--r-md);
@@ -289,7 +289,15 @@
   92%,100%{transform:translateX(140%)}
 }
 
-/* inline dev Quick Google / Apple Sign-In panel */
+/* quiet text buttons, the note in the reset panel, and the terms line under the card */
+.au-link{padding:4px 0;margin:-4px 0;font-size:12.5px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.au-again{display:block;margin:var(--s3) auto 0}
+.au-note{margin:0 0 10px;font-size:13.5px;line-height:1.45;color:var(--mut);overflow-wrap:anywhere}
+.au-code{letter-spacing:.24em;font-variant-numeric:tabular-nums}
+.au-legal{margin:0;text-align:center;font-size:12px;line-height:1.4;color:var(--mut)}
+.au-legal a{color:inherit;font-weight:650;text-underline-offset:2px}
+
+/* side panels: test Google / Apple sign-in, and password reset */
 .au-oauth-box{
   display:flex;flex-direction:column;
 }

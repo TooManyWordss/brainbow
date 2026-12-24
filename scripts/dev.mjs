@@ -19,6 +19,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { WEB_FILES } from './build-web.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = path.join(ROOT, 'backend');
@@ -87,8 +88,8 @@ const MIME = {
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
 };
-/* never serve secrets or tooling from the repo */
-const BLOCK = /(^|\/)(\.env[^/]*|\.git|\.claude|\.vercel|node_modules|backend|scripts|android|ios)(\/|$)/i;
+/* only what the real website serves (scripts/build-web.mjs); the rest of the repository answers 404 there and here */
+const isWeb = (rel) => WEB_FILES.includes(rel.replace(/\\/g, '/').split('/')[0]);
 
 function startWeb() {
   return new Promise((resolve) => {
@@ -98,7 +99,7 @@ function startWeb() {
       if (p === '/') p = '/brainbow.html';
       const rel = path.normalize(p).replace(/^([/\\])+/, '');
       const file = path.join(ROOT, rel);
-      if (!file.startsWith(ROOT + path.sep) || BLOCK.test(rel.replace(/\\/g, '/'))) { res.writeHead(404).end('Not found'); return; }
+      if (!file.startsWith(ROOT + path.sep) || !isWeb(rel)) { res.writeHead(404).end('Not found'); return; }
       fs.stat(file, (err, st) => {
         if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); return; }
         const ext = path.extname(file).toLowerCase();

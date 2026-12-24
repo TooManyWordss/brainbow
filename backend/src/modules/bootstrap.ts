@@ -26,12 +26,18 @@ export interface BootstrapProfile {
   isPlus: boolean;
   plusPlan: 'monthly' | 'annual' | null;
   plusExpiresAt: string | null;
+  /** points that count for Ranks: only plays the server saw start */
+  rankPoints: number;
+  /** testers (and players hidden by an admin) never appear on Ranks */
+  rankHidden: boolean;
 }
 
 export interface BootstrapState {
   userId: string;
   authProvider: 'anonymous' | 'apple' | 'google' | 'email';
   email: string | null;
+  /** may use the free demo purchases (switched on in /admin) */
+  isTester: boolean;
   profile: BootstrapProfile;
   coins: number;
   owned: {
@@ -125,13 +131,16 @@ export async function buildBootstrapState(
     is_plus: boolean;
     plus_plan: 'monthly' | 'annual' | null;
     plus_expires_at: Date | null;
+    is_tester: boolean;
+    rank_points: string;
+    rank_hidden: boolean;
   }>(
-    `SELECT u.id, u.auth_provider, u.email, u.timezone, u.coin_balance,
+    `SELECT u.id, u.auth_provider, u.email, u.timezone, u.coin_balance, u.is_tester,
             u.streak_freezes, u.streak_freeze_refill_month,
             p.display_name, p.country_flag, p.avatar_json,
             p.mind_score, p.total_points::text, p.total_solved,
             p.streak_current, p.streak_best, p.streak_last_date,
-            p.is_plus, p.plus_plan, p.plus_expires_at
+            p.is_plus, p.plus_plan, p.plus_expires_at, p.rank_points::text, p.rank_hidden
      FROM users u
      JOIN profiles p ON p.user_id = u.id
      WHERE u.id = $1 AND u.deleted_at IS NULL`,
@@ -301,6 +310,7 @@ export async function buildBootstrapState(
     userId: row.id,
     authProvider: row.auth_provider,
     email: row.email,
+    isTester: row.is_tester,
     profile: {
       displayName: row.display_name,
       countryFlag: row.country_flag,
@@ -312,6 +322,8 @@ export async function buildBootstrapState(
       isPlus: effectiveIsPlus,
       plusPlan: row.plus_plan,
       plusExpiresAt: plusExpiresIso,
+      rankPoints: Number(row.rank_points),
+      rankHidden: row.rank_hidden,
     },
     coins: row.coin_balance,
     owned: {

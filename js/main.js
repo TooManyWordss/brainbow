@@ -5,6 +5,7 @@ const h=location.hash.replace('#','');
 cur = VIEWS.includes(h)?h:'daily';
 renderNav(); renderHeader(); renderView(true);
 initSync();
+REPORT.count('app_open');
 if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.boot) DAILY_FEED.boot();
 if(typeof WORD_DICT!=='undefined'&&WORD_DICT.syncLearned) WORD_DICT.syncLearned().catch(()=>{});
 /* Stage 0: local midnight day rollover checks (foreground resume, window focus, pageshow, 1-min tick) */

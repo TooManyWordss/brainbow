@@ -99,7 +99,7 @@ function drawResult(R){
   const head=R.failed||R.score<20?'Round over':st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
   const ptsSub=R.failed?'Not counted':isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
-    :(R.pointsDelta>0?'+'+R.pointsDelta+' rank pts':'Practice replay');
+    :(R.pointsDelta>0?'+'+R.pointsDelta+' pts':'Practice replay');
   const goldSub=R.failed?'Solve some to earn gold':R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
@@ -117,6 +117,7 @@ function drawResult(R){
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
       '</div>'+
       '<div class="rnote">Solving <b class="num">'+R.skillPts+'</b> of '+SKILL_MAX+' · Speed <b class="num">'+R.speedPts+'</b> of '+SPEED_MAX+'</div>'+
+      (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
       (R.usedStreakFreeze?'<div class="rnote rfreeze">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '</div>'+
     '<div class="ibtns">'+

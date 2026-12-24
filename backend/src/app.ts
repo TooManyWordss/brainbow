@@ -12,7 +12,9 @@ import { createDailyRoutes } from './modules/daily.js';
 import { createDictionaryRoutes } from './modules/dictionary.js';
 import { createLeaderboardRoutes } from './modules/leaderboard.js';
 import { createLegalRoutes } from './modules/legal.js';
+import { createPlayRoutes } from './modules/plays.js';
 import { createSyncRoutes } from './modules/sync.js';
+import { createTelemetryRoutes, recordError } from './modules/telemetry.js';
 
 const MAX_BODY_BYTES = 256 * 1024; // 256 KB
 
@@ -242,6 +244,12 @@ export function createApp(): Hono {
 
   // Tiered rate limiters
   app.use('/v1/auth/*', createRateLimiter({ scope: 'auth', windowMs: 60_000, max: 60 }));
+  // guessing passwords or codes, and flooding someone's inbox, get much less room
+  app.use('/v1/auth/login', createRateLimiter({ scope: 'login', windowMs: 60_000, max: 12 }));
+  app.use('/v1/auth/password/forgot', createRateLimiter({ scope: 'forgot', windowMs: 10 * 60_000, max: 8 }));
+  app.use('/v1/auth/password/reset', createRateLimiter({ scope: 'reset', windowMs: 10 * 60_000, max: 20 }));
+  app.use('/v1/auth/anonymous', createRateLimiter({ scope: 'guest', windowMs: 60_000, max: 20 }));
+  app.use('/v1/telemetry', createRateLimiter({ scope: 'telemetry', windowMs: 60_000, max: 30 }));
   app.use('/v1/admin/*', createRateLimiter({ scope: 'admin', windowMs: 60_000, max: 60 }));
   app.use('/v1/dictionary/check', createRateLimiter({ scope: 'dictionary', windowMs: 60_000, max: 60 }));
   app.use('/v1/*', createRateLimiter({ scope: 'api', windowMs: 60_000, max: 300 }));
@@ -266,12 +274,14 @@ export function createApp(): Hono {
   app.route('/', createAuthRoutes());
   app.route('/', createBootstrapRoutes());
   app.route('/', createSyncRoutes());
+  app.route('/', createPlayRoutes());
   app.route('/', createLeaderboardRoutes());
   app.route('/', createBillingRoutes());
   app.route('/', createConfigRoutes());
   app.route('/', createDailyRoutes());
   app.route('/', createDictionaryRoutes());
   app.route('/', createAdminRoutes());
+  app.route('/', createTelemetryRoutes());
   app.route('/', createLegalRoutes());
 
   app.notFound((c) => {
@@ -281,8 +291,15 @@ export function createApp(): Hono {
     );
   });
 
-  app.onError((err, c) => {
+  app.onError(async (err, c) => {
     console.error('[api] Unhandled error:', err);
+    // waits for the write: a serverless function may be frozen as soon as the answer is sent
+    await recordError({
+      source: 'api',
+      message: err.message,
+      stack: err.stack,
+      place: `${c.req.method} ${c.req.path.replace(/[0-9a-f-]{36}/gi, ':id')}`,
+    });
     return c.json(
       {
         error: 'internal_server_error',

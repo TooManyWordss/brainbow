@@ -129,7 +129,7 @@ function shareDaily(dateStr){
 
 if(typeof onAct==='function'){
   onAct({
-    shareresult:()=>shareResult(),
-    sharedaily:()=>shareDaily()
+    shareresult:()=>{ REPORT.count('share'); shareResult(); },
+    sharedaily:()=>{ REPORT.count('share'); shareDaily(); }
   });
 }

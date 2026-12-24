@@ -1,10 +1,6 @@
 'use strict';
 /* --- profile --- */
 function priceTag(p){ return p===0?'<span class="price muted">owned</span>':'<span class="price"><span class="coinic" style="width:10px;height:10px"></span>'+p+'</span>'; }
-function packsHTML(){
-  return '<div class="packs">'+GOLD_PACKS.map(p=>'<button class="pack" data-act="demopack" data-k="'+p.gold+'"><span><span class="amt num"><span class="coinic"></span>'+p.gold.toLocaleString()+'</span>'+
-    (p.tag?'<span class="tag">'+p.tag+'</span>':'')+'</span><span class="cost num">'+p.price+'</span></button>').join('')+'</div>';
-}
 /* --- 3D character creator (compact half-body Profile by default; full-body Studio with zoom-to-part on Customize) --- */
 let avEdit=false, avTab='presets', avDraft=null, avCam='full';
 const AV_MODES=['bust','head','full'];
@@ -52,6 +48,12 @@ const ACCT_OK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ACCT_STAR_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 15V10.5M9.8 12.6 12 10.4l2.2 2.2"/></svg>'; /* cloud save (stars are gone) */
 function accountSectionHTML(){
   const signedIn=typeof isSignedInAccount==='function'&&isSignedInAccount();
+  if(signedIn&&S.prefs.needSignIn){
+    return '<div class="secthead">Account</div><div class="card acct-card acct-signed"><div class="acct-row"><div class="acct-info">'+
+      '<div class="acct-email">'+esc((S.account&&S.account.email)||'Signed out')+'</div>'+
+      '<div class="acct-meta"><span class="muted small">Sign in again to back up what you play</span></div></div>'+
+      '<button class="btn sm primary" data-act="openauth" data-k="login">Sign in</button></div></div>';
+  }
   if(signedIn){
     const rawP=String((S.account&&S.account.provider)||'email').toLowerCase();
     const provLabel=rawP==='google'?'Google':rawP==='apple'?'Apple':rawP==='email'?'Email':(rawP.charAt(0).toUpperCase()+rawP.slice(1));
@@ -238,13 +240,14 @@ function vProfile(){
         '</div>'+
       '</div>';
 
-  /* gold and Plus: two slim rows in one card (the full gold shop lives in the Get gold sheet) */
-  const freezes=S.streakFreezes||0;
-  const goldRow='<div class="setrow"><span class="lbl"><span class="goldamt"><span class="coinic"></span>Gold <span class="muted" style="font-weight:600">·</span> <span class="num">'+S.coins+'</span></span><small>You mostly earn it by solving puzzles'+(S.premium?'':' · '+freezes+' Streak '+(freezes===1?'Freeze':'Freezes')+' left')+'</small></span>'+
-    '<button class="btn sm" data-act="gold">Get gold</button></div>';
+  /* gold and Plus: slim rows in one card (what gold is for, or the shop where there is one, lives in the gold sheet) */
+  const freezes=S.streakFreezes||0, shop=shopMode();
+  const goldRow='<div class="setrow"><span class="lbl"><span class="goldamt"><span class="coinic"></span>Gold <span class="muted" style="font-weight:600">·</span> <span class="num">'+S.coins+'</span></span><small>You earn it by solving puzzles'+(S.premium?'':' · '+freezes+' Streak '+(freezes===1?'Freeze':'Freezes')+' left')+'</small></span>'+
+    '<button class="btn sm" data-act="gold">'+(shop==='none'?'How it works':'Get gold')+'</button></div>';
   const plusMark='<span class="plusav"><span class="ava plus" style="--abg:var(--inset)">'+PLUS_IC+'</span></span>';
   const plusRow=S.premium
-    ?'<div class="setrow">'+plusMark+'<span class="lbl">Brainbow Plus · '+plan.label.toLowerCase()+'<small>Full archive, 2 monthly freezes ('+freezes+' left), all avatar items, 2× gold.</small></span><button class="btn sm" data-act="cancelprem">End</button></div>'
+    ?'<div class="setrow">'+plusMark+'<span class="lbl">Brainbow Plus · '+plan.label.toLowerCase()+'<small>Full archive, 2 monthly freezes ('+freezes+' left), all avatar items, 2× gold.'+(shop==='store'?' Cancel in your store’s subscription settings.':'')+'</small></span>'+(shop==='demo'?'<button class="btn sm" data-act="endplus">End</button>':'')+'</div>'
+    :shop==='none'?''
     :'<button class="setrow" data-act="paywall">'+plusMark+'<span class="lbl">Brainbow Plus<small>Full 12-month archive, 2 monthly freezes, all avatar items and 2× gold</small></span>'+CHEV+'</button>';
 
   return '<h1 class="sr">Profile</h1>'+heroCard+
@@ -258,7 +261,7 @@ function vProfile(){
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
       '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
     accountSectionHTML()+
-    '<div class="secthead">Gold and Plus</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
+    '<div class="secthead">'+(plusRow?'Gold and Plus':'Gold')+(shop==='demo'?' · tester':'')+'</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
     adminSectionHTML()+
     settingsHTML();
 }

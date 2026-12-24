@@ -85,12 +85,48 @@ function planPriceText(k){
 function packPriceText(p){
   return (typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&typeof NATIVE.billing.getPackPrice==='function'&&NATIVE.billing.getPackPrice(p.gold))||p.price;
 }
+/* ---- buying ----
+   Where a purchase can come from right now:
+   'store' - the phone app with the App Store / Google Play connected; the server grants after the store confirms
+   'demo'  - tester accounts (switched on in /admin) and local development: free, and the server does the granting
+   'none'  - everyone else: nothing is sold, so no price or shop is shown */
+function shopMode(){
+  if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&NATIVE.billing.hasStore) return 'store';
+  return S.isTester||(typeof ADMIN_DEV!=='undefined'&&ADMIN_DEV)?'demo':'none';
+}
+const DEMO_NOTE='Tester shop. Nothing is charged. Players do not see this.';
+let buying=false;
+async function buy(productId,el){
+  if(buying) return; buying=true; if(el) el.disabled=true;
+  try{
+    if(shopMode()==='store'){
+      const r=await NATIVE.billing.purchase(productId);
+      if(r&&r.cancelled) return;
+      if(!r||!r.ok){ toast((r&&r.error)||'The purchase did not go through'); return; }
+      closeSheet(); toast('Thank you! Your purchase arrives in a moment');
+      /* the store tells our server, the server grants: look for it a few times */
+      for(const ms of [2000,4000,8000,15000]){ await new Promise(f=>setTimeout(f,ms)); if(typeof refreshFromServer==='function') await refreshFromServer(); }
+      return;
+    }
+    if(shopMode()!=='demo') return;
+    if(CLOUD.mode!=='rest'||!REST_CLOUD.getToken()){ toast('Demo purchases need the server. Connect and try again.'); return; }
+    await flush(); /* gold earned or spent on this device counts first */
+    const r=await REST_CLOUD.req('/v1/me/tester/purchase',{method:'POST',body:{productId}});
+    await refreshFromServer();
+    closeSheet(); renderHeader(); renderView();
+    toast(productId==='end_plus'?'Brainbow Plus ended (demo)':r.isPlus?'Brainbow Plus is on (demo)':'Gold added (demo)');
+  }catch(e){
+    toast(e&&e.status===403?'This account is not a tester':(e&&e.message)||'Could not finish that');
+    if(e&&e.status===403) refreshFromServer();
+  }finally{ buying=false; if(el&&el.isConnected) el.disabled=false; }
+}
 function shopPacksHTML(){
-  return '<div class="packs">'+GOLD_PACKS.map(p=>'<button class="pack" data-act="demopack" data-k="'+p.gold+'"><span><span class="amt num"><span class="coinic"></span>'+p.gold.toLocaleString()+'</span>'+
+  return '<div class="packs">'+GOLD_PACKS.map(p=>'<button class="pack" data-act="buypack" data-k="'+p.gold+'"><span><span class="amt num"><span class="coinic"></span>'+p.gold.toLocaleString()+'</span>'+
     (p.tag?'<span class="tag">'+p.tag+'</span>':'')+'</span><span class="cost num">'+esc(packPriceText(p))+'</span></button>').join('')+'</div>';
 }
 function openPaywall(){
-  const p=PLANS[payPlan], hasStore=!!(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore);
+  const mode=shopMode(); if(mode==='none') return;
+  const p=PLANS[payPlan];
   openSheet('<div class="stripe"></div>'+
     '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:var(--s3)" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<p class="muted" style="margin:var(--s1) 0 0">For players who want the whole spectrum.</p>'+
@@ -103,27 +139,38 @@ function openPaywall(){
       Object.keys(PLANS).map(k=>'<button role="radio" aria-checked="'+(k===payPlan)+'" class="'+(k===payPlan?'on':'')+'" data-act="plan" data-k="'+k+'">'+PLANS[k].label+(PLANS[k].note?' <span class="off">'+PLANS[k].note+'</span>':'')+'</button>').join('')+
     '</div>'+
     '<div class="priceline"><b class="num">'+esc(planPriceText(payPlan))+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
-    '<button class="btn primary block lg" data-act="startprem">Join Brainbow Plus</button>'+
+    '<button class="btn primary block lg" data-act="buyplus">Join Brainbow Plus</button>'+
     '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="closesheet">Maybe later</button>'+
-    '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="restorepurchases">Restore purchases</button>'+
-    '<p class="shnote">'+(hasStore?'Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period.':'Demo membership. No payment is collected and nothing is charged.')+'</p>',{label:'Brainbow Plus'});
+    (mode==='store'?'<button class="btn ghost block" style="margin-top:var(--s1)" data-act="restorepurchases">Restore purchases</button>':'')+
+    '<p class="shnote">'+(mode==='store'?'Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period. <a href="'+legalUrl('terms')+'" target="_blank" rel="noopener">Terms</a> · <a href="'+legalUrl('privacy')+'" target="_blank" rel="noopener">Privacy</a>':DEMO_NOTE)+'</p>',{label:'Brainbow Plus'});
 }
-/* o: openSheet options, e.g. {onClose} so a puzzle can keep its clock stopped while the shop is open */
+/* o: openSheet options, e.g. {onClose} so a puzzle can keep its clock stopped while the sheet is open */
 function openGold(o){
-  const hasStore=!!(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative&&NATIVE.billing&&NATIVE.billing.hasStore);
+  const mode=shopMode();
+  if(mode==='none'){
+    openSheet(sheetHead('Your gold')+
+      '<p class="goldline"><span class="coinic"></span><b class="num">'+S.coins.toLocaleString()+'</b></p>'+
+      '<ul class="perks goldways"><li><span><b>Earn it</b><span class="muted small">Every puzzle you solve pays gold. A better score and a harder level pay more.</span></span></li>'+
+      '<li><span><b>Spend it</b><span class="muted small">On hints ('+HINT_COST+' gold each) and on items for your avatar.</span></span></li></ul>'+
+      '<button class="btn primary block" data-act="closesheet">Got it</button>',o);
+    return;
+  }
   openSheet(sheetHead('Get gold')+shopPacksHTML()+
-  '<p class="shnote" style="text-align:left">'+(hasStore?'Purchases are billed to your app store account. The usual way to earn gold is solving the daily puzzles.':'Demo shop. Tapping a pack adds gold without charging anything. The usual way to earn gold is solving the daily puzzles.')+'</p>'+
+  '<p class="shnote" style="text-align:left">'+(mode==='store'?'Purchases are billed to your app store account. The usual way to earn gold is solving the daily puzzles.':DEMO_NOTE)+'</p>'+
   (S.premium?'':'<button class="btn block" style="margin-top:var(--s4)" data-act="paywall">Or earn 2× gold with Brainbow Plus</button>')+
-  '<button class="btn ghost block" style="margin-top:var(--s2)" data-act="restorepurchases">Restore purchases</button>',o);
+  (mode==='store'?'<button class="btn ghost block" style="margin-top:var(--s2)" data-act="restorepurchases">Restore purchases</button>':''),o);
 }
 onAct({
-  restorepurchases:(_,el)=>{
-    if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.billing&&typeof NATIVE.billing.restorePurchases==='function'){
-      if(el) el.disabled=true;
-      Promise.resolve(NATIVE.billing.restorePurchases()).finally(()=>{ if(el&&el.isConnected) el.disabled=false; });
-      return;
-    }
-    toast(S.premium?'Brainbow Plus is already active on this device':'No previous purchases found on this device');
+  buypack:(d,el)=>buy('brainbow_gold_'+Number(d.k),el),
+  buyplus:(_,el)=>buy('brainbow_plus_'+(payPlan==='monthly'?'monthly':'annual'),el),
+  endplus:(_,el)=>buy('end_plus',el),
+  restorepurchases:async(_,el)=>{
+    if(shopMode()!=='store') return;
+    if(el) el.disabled=true;
+    const r=await NATIVE.billing.restorePurchases();
+    if(r&&r.ok) await refreshFromServer();
+    toast(!r||!r.ok?'Could not restore purchases right now':S.premium?'Brainbow Plus is active':'No earlier purchases found');
+    if(el&&el.isConnected) el.disabled=false;
   }
 });
 /* quiz */

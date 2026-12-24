@@ -59,6 +59,9 @@ function renderHeader(){
   if(hdrPainted && !$('#gameovl').hidden) return;
   MOTION.count($('#streakN'),S.streakN,hdrPainted); MOTION.count($('#coinN'),S.coins,hdrPainted);
   hdrPainted=true;
+  /* the little plus means "buy gold": only where something is for sale */
+  const shop=shopMode()!=='none', plus=$('#coinPill .hplus'); if(plus) plus.hidden=!shop;
+  $('#coinPill').setAttribute('aria-label',S.coins+' gold. '+(shop?'Get gold':'How gold works'));
 }
 function setView(v){ if(!VIEWS.includes(v)) v='daily';
   if(v!==cur&&typeof sfx==='function') sfx('nav');

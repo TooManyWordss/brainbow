@@ -1,7 +1,7 @@
 'use strict';
 /* Word Ripple — change one letter at a time to climb from the start word to the target.
    Uses native editable letter tiles (opens the phone's system keyboard) and Brainbow's
-   5,470+ built-in + live multi-book online learning dictionary (WORD_DICT). */
+   built-in list + live multi-book online learning dictionary (WORD_DICT). */
 let _RIPPLE_ADJ=null, _RIPPLE_DICT_SIZE=0;
 function getRippleAdj(){
   if(_RIPPLE_ADJ && _RIPPLE_DICT_SIZE===DICT.size) return _RIPPLE_ADJ;
