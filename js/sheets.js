@@ -11,6 +11,7 @@ function openSheet(html,o){ o=o||{}; const f=sheetOnClose; sheetOnClose=null; if
   const w=$('#sheetwrap'), sh=$('#sheet'), fresh=w.hidden||w.classList.contains('closing'), a=document.activeElement;
   clearTimeout(sheetHideT);
   if(fresh) sheetOpener=a;
+  $('#toast').classList.add('top'); /* a message shown just before the sheet stays readable above it */
   /* redrawing the same sheet (a plan or an answer picked) keeps keyboard focus on the same control */
   const same=!fresh&&sh.contains(a)&&a.dataset&&a.dataset.act?'[data-act="'+a.dataset.act+'"]'+(a.dataset.k?'[data-k="'+a.dataset.k+'"]':''):null;
   sh.innerHTML=(o.center?'':'<div class="sgrab" aria-hidden="true"><i></i></div>')+html;
@@ -127,20 +128,17 @@ function shopPacksHTML(){
 function openPaywall(){
   const mode=shopMode(); if(mode==='none') return;
   const p=PLANS[payPlan];
-  openSheet('<div class="stripe"></div>'+
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" style="margin-top:var(--s3)" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
-    '<p class="muted" style="margin:var(--s1) 0 0">For players who want the whole spectrum.</p>'+
+  openSheet('<div class="shead"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<ul class="perks">'+
-      '<li><span class="pi" style="--c:var(--w4)">'+PERK_ICONS.archive+'</span><span><b>Full 12-month puzzle archive</b><span class="muted small">Replay any past day beyond the 7-day free window.</span></span></li>'+
-      '<li><span class="pi" style="--c:var(--w3)">'+PERK_ICONS.freeze+'</span><span><b>2 monthly Streak Freezes</b><span class="muted small">Automatically protect your streak if you miss a day.</span></span></li>'+
-      '<li><span class="pi" style="--c:var(--w6)">'+PERK_ICONS.ring+'</span><span><b>All 3D avatar items, 2× gold and spectrum ring</b><span class="muted small">Dress up freely and earn double gold from puzzles.</span></span></li>'+
+      '<li><span class="pi">'+PERK_ICONS.archive+'</span><span><b>Full 12-month puzzle archive</b><span class="muted small">Replay any past day beyond the 7-day free window.</span></span></li>'+
+      '<li><span class="pi">'+PERK_ICONS.freeze+'</span><span><b>2 monthly Streak Freezes</b><span class="muted small">Automatically protect your streak if you miss a day.</span></span></li>'+
+      '<li><span class="pi">'+PERK_ICONS.unlock+'</span><span><b>All 3D avatar items, 2× gold and spectrum ring</b><span class="muted small">Dress up freely and earn double gold from puzzles.</span></span></li>'+
     '</ul>'+
     '<div class="seg" role="radiogroup" aria-label="Billing">'+
       Object.keys(PLANS).map(k=>'<button role="radio" aria-checked="'+(k===payPlan)+'" class="'+(k===payPlan?'on':'')+'" data-act="plan" data-k="'+k+'">'+PLANS[k].label+(PLANS[k].note?' <span class="off">'+PLANS[k].note+'</span>':'')+'</button>').join('')+
     '</div>'+
     '<div class="priceline"><b class="num">'+esc(planPriceText(payPlan))+'</b> <span class="muted">'+p.per+'</span><div class="muted small">'+p.sub+'</div></div>'+
     '<button class="btn primary block lg" data-act="buyplus">Join Brainbow Plus</button>'+
-    '<button class="btn ghost block" style="margin-top:var(--s1)" data-act="closesheet">Maybe later</button>'+
     (mode==='store'?'<button class="btn ghost block" style="margin-top:var(--s1)" data-act="restorepurchases">Restore purchases</button>':'')+
     '<p class="shnote">'+(mode==='store'?'Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period. <a href="'+legalUrl('terms')+'" target="_blank" rel="noopener">Terms</a> · <a href="'+legalUrl('privacy')+'" target="_blank" rel="noopener">Privacy</a>':DEMO_NOTE)+'</p>',{label:'Brainbow Plus'});
 }

@@ -683,6 +683,7 @@ function openAuth(opts){
     if(o.mode) setAuthMode(o.mode);
     return;
   }
+  $('#toast').classList.add('top');
   const el=document.createElement('div');
   el.id='auth';
   el.setAttribute('role','dialog');

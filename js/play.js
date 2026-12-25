@@ -73,10 +73,11 @@ function openHintAsk(){
   const can=S.coins>=HINT_COST;
   openSheet('<div class="hask" style="--c:'+curGame.c+'">'+
     '<div class="hbulb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg></div>'+
+    '<b>'+(can?'Use a hint?':'Not enough gold')+'</b>'+
+    '<p class="muted">'+(can?'You have ':'A hint costs '+HINT_COST+'. You have ')+'<b class="num">'+S.coins.toLocaleString()+'</b> gold.</p>'+
     (can?'<button class="btn primary block" data-act="usehint" aria-label="Use a hint for '+HINT_COST+' gold">Use hint<span class="hcost2" aria-hidden="true"><span class="coinic"></span>'+HINT_COST+'</span></button>'
-        :'<button class="btn primary block" data-act="usehint">Get gold</button>')+
-    '<button class="btn ghost block" data-act="closesheet">Cancel</button>'+
-    '<p class="muted small"><b class="num">'+S.coins+'</b> gold</p></div>',
+        :'<button class="btn primary block" data-act="usehint">'+(shopMode()==='none'?'How to earn gold':'Get gold')+'</button>')+
+    '<button class="btn ghost block" data-act="closesheet">Keep playing</button></div>',
     {center:true,onClose:()=>{ pendingHint=null; gResume(); }});
 }
 
