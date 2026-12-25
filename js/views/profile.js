@@ -250,7 +250,7 @@ function vProfile(){
     :shop==='none'?''
     :'<button class="setrow" data-act="paywall">'+plusMark+'<span class="lbl">Brainbow Plus<small>Full 12-month archive, 2 monthly freezes, all avatar items and 2× gold</small></span>'+CHEV+'</button>';
 
-  return '<h1 class="sr">Profile</h1>'+heroCard+
+  return heroCard+
     '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid">'+
       '<div class="stat" style="--sc:var(--star)"><b class="num">'+S.points+'</b><span>Points</span></div>'+
       '<div class="stat" style="--sc:var(--w4)"><b class="num">'+S.iq+'</b><span>Mind</span></div>'+

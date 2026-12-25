@@ -2,9 +2,7 @@
    Hue appears only for an intelligence, a game, gold or a state. Hover is for pointer devices; every control has a pressed state. ===== */
 
 /* ---------- view headers ---------- */
-.todaybar{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s4)}
-.vtitle{margin:0;font-family:var(--f-display);font-weight:800;font-size:28px;letter-spacing:-.025em;line-height:1.1;font-variation-settings:'opsz' 48}
-.vsub{margin:calc(-1 * var(--s2)) 0 var(--s4);color:var(--mut);font-size:14.5px;line-height:1.45;max-width:46ch}
+.vtitle{margin:0;font-weight:800;font-size:26px;letter-spacing:-.04em;line-height:44px}
 .prog{height:6px;border-radius:var(--r-sm);background:var(--inset);flex:1;min-width:0;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--spectrum);border-radius:var(--r-sm);transition:width var(--d-3) var(--ease)}
 @media (prefers-reduced-motion:reduce){.prog i{transition:none}}
@@ -30,35 +28,23 @@
 .ava .avfb{width:58%;height:58%;border-radius:50%;margin-top:12%}
 
 /* ---------- Ranks ---------- */
-.podium{display:grid;grid-template-columns:1fr 1.14fr 1fr;gap:var(--s2);align-items:end;margin-bottom:var(--s3)}
-.pod{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);
-  padding:var(--s3) var(--s2) var(--s3);text-align:center;box-shadow:var(--shadow)}
-.pod .place{font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.025em;line-height:1;color:var(--mut)}
-.pod .ava{width:52px;height:52px;margin:var(--s2) 0 var(--s1)}
-.pod .lbname{max-width:100%;font-size:13.5px}
-.pod .pts{font-size:12.5px;color:var(--mut);line-height:1.35}
-.pod .pts b{font-family:var(--f-display);font-weight:800;font-size:16px;letter-spacing:-.015em;color:var(--ink)}
-/* first place stands taller with a warm gold tint, crown star & subtle looping sheen; 2nd & 3rd carry silver & bronze accents */
-.pod.first{position:relative;overflow:hidden;padding:var(--s5) var(--s2) var(--s4);
-  background:linear-gradient(180deg,color-mix(in srgb,var(--star) 18%,var(--card)),var(--card) 75%);
-  border-color:color-mix(in srgb,var(--star-edge) 50%,var(--line));box-shadow:var(--shadow-lift)}
-.pod.first::after{content:'';position:absolute;inset:-25% -65%;pointer-events:none;z-index:2;
-  background:linear-gradient(108deg,transparent 32%,rgba(255,255,255,.18) 46%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.14) 54%,transparent 66%);
-  transform:translateX(-140%)}
-/* rides the idle shine wave (motion.js SHINE), not an endless loop */
-.shine .pod.first::after{animation:cardShine 1.4s cubic-bezier(.35,.05,.25,1) 1}
-@keyframes cardShine{from{transform:translateX(-140%)}to{transform:translateX(140%)}}
-.pod.first .place{display:inline-flex;align-items:center;gap:4px;font-size:32px;color:var(--gold)}
-.pod.first .place svg{width:24px;height:24px;color:var(--star);filter:drop-shadow(0 2px 0 var(--star-edge)) drop-shadow(0 0 8px var(--star-glow))}
-.pod.first .ava{width:68px;height:68px;margin-top:var(--s2)}
-.pod.first .lbname{font-size:14.5px}
-.pod.second{background:linear-gradient(180deg,color-mix(in srgb,var(--w8) 10%,var(--card)),var(--card) 75%);
-  border-color:color-mix(in srgb,var(--w8) 32%,var(--line))}
-.pod.second .place{color:var(--w8)}
-.pod.third{background:linear-gradient(180deg,color-mix(in srgb,var(--w3) 10%,var(--card)),var(--card) 75%);
-  border-color:color-mix(in srgb,var(--w3) 32%,var(--line))}
-.pod.third .place{color:var(--w3)}
-.pod[data-me]{box-shadow:0 0 0 2px var(--accent),var(--shadow-lift)}
+.podium{display:grid;grid-template-columns:1fr 1.14fr 1fr;gap:var(--s2);align-items:end;margin:var(--s6) var(--s5) 0}
+.pod{min-width:0;text-align:center}
+.podwho{display:flex;flex-direction:column;align-items:center;margin:0 -8px}
+.pod .ava{width:56px;height:56px}
+.pod.first .ava{width:76px;height:76px}
+.pod .lbname{max-width:100%;margin-top:var(--s2);font-size:14px}
+.pod .pts{font-size:13px;color:var(--mut);line-height:1.35}
+.pod .pts b{font-weight:700;color:var(--ink)}
+.step{display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:var(--s2);border-radius:var(--r-md) var(--r-md) 0 0;background:var(--inset);
+  font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.03em;line-height:1}
+.pod.first .step{height:96px;font-size:40px;background:var(--accent);color:#fff}
+.pod.second .step{height:68px}
+.pod.third .step{height:48px}
+.step small{font-family:var(--f-body);font-size:12px;font-weight:700;letter-spacing:0;margin-top:2px}
+.podium.skel .step{background:var(--inset)}
+.podium.skel .sk.ava{border-radius:50%}
+.flag{font-weight:400}
 
 .lbcard{padding:0;overflow:hidden}
 .lbrow{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
@@ -69,7 +55,8 @@
 .lbrow.me .rk{color:var(--ink)}
 .lbwho{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .lbname{display:block;min-width:0;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lbsub{font-size:12.5px;color:var(--mut)}
+.lbsub{font-size:13px;color:var(--mut);white-space:nowrap}
+.lbsub b{font-weight:700;color:var(--ink)}
 .lbpts{flex:none;text-align:right;line-height:1.2}
 .lbpts b{font-family:var(--f-display);font-weight:800;font-size:16px;letter-spacing:-.015em}
 .lbmore{padding:var(--s4);color:var(--mut);font-size:13.5px;text-align:center}
@@ -77,20 +64,11 @@
 .lbchase b{font-family:var(--f-display);font-weight:800}
 .lbnote{text-align:center;color:var(--mut);font-size:13.5px;margin:var(--s4) 0 0}
 
-/* offline / empty / error: rainbow-topped card with player's avatar, stats, and one clear next action */
-.statecard{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--s1);padding:var(--s8) var(--s5) var(--s6)}
-.statecard::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--spectrum)}
-.statecard .ava.big{width:104px;height:104px;margin-bottom:var(--s3)}
-.statecard .sname{font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.025em;line-height:1.15}
-.statecard .srank{font-size:13.5px;font-weight:650;color:var(--mut)}
-.statecard .sstats{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:264px;margin:var(--s4) 0 var(--s4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--bg)}
-.statecard .sstat{padding:var(--s3) var(--s2);line-height:1.2}
-.statecard .sstat+.sstat{border-left:1px solid var(--line)}
-.statecard .sstat b{display:block;font-family:var(--f-display);font-weight:800;font-size:24px;letter-spacing:-.025em}
-.statecard .sstat span{font-size:12.5px;font-weight:600;color:var(--mut)}
-.statecard p{margin:0;max-width:32ch;color:var(--mut);font-size:14.5px;line-height:1.5}
-.statecard p b{display:block;color:var(--ink);font-size:16px;font-weight:700;margin-bottom:2px}
-.statecard .btn{margin-top:var(--s5)}
+/* offline, empty or failed: the player, what is happening, one next action */
+.statecard{display:flex;flex-direction:column;align-items:center;text-align:center;padding:var(--s10) var(--s4)}
+.statecard .ava.big{width:104px;height:104px}
+.statecard h2{text-wrap:balance;margin:var(--s5) 0 0;font-size:22px;line-height:1.2}
+.statecard p{margin:var(--s2) 0 var(--s6);max-width:32ch;color:var(--mut)}
 /* loading: three shimmering rows in the shape of the real ones */
 .skelrow{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
 .skelrow:last-child{border-bottom:0}
@@ -125,83 +103,6 @@
 .pack:active .cost{transform:scale(.95)}
 @media (hover:hover){.pack:hover{background:color-mix(in srgb,var(--inset) 55%,var(--card))}.pack:hover .cost{background:var(--ink);color:var(--accent-ink)}}
 
-/* ---------- Mind ---------- */
-.wheelcard{padding:var(--s3) var(--s2) var(--s4)}
-.wheel{display:block;width:100%;max-width:480px;height:auto;margin:0 auto;overflow:visible}
-.wheel .wslice{cursor:pointer;outline:none;transition:filter var(--d-2) var(--ease)}
-.wheel .wslice .wtrack{transition:fill-opacity var(--d-2) var(--ease)}
-.wheel .wlbl{font-family:var(--f-body);font-size:12px;font-weight:650;fill:var(--ink);transition:fill var(--d-2) var(--ease),font-weight var(--d-2) var(--ease)}
-.wheel .wslice:active{filter:brightness(.98)}
-.wheel .wslice:focus-visible{outline:2.5px solid var(--wc,var(--accent));outline-offset:3px;filter:brightness(1.06) drop-shadow(0 0 8px color-mix(in srgb,var(--wc) 45%,transparent))}
-.wheel .wslice:focus-visible .wlbl{fill:var(--wc);font-weight:800}
-@media (hover:hover){
-  .wheel .wslice:hover{filter:brightness(1.08) drop-shadow(0 0 8px color-mix(in srgb,var(--wc) 45%,transparent))}
-  .wheel .wslice:hover .wtrack{fill-opacity:.24}
-  .wheel .wslice:hover .wlbl{fill:var(--wc);font-weight:800}
-}
-.wheel .iqnum{font-family:var(--f-display);font-weight:800;font-size:34px;letter-spacing:-.04em;fill:var(--ink)}
-.wheel .wtier{font-family:var(--f-body);font-size:11.5px;font-weight:700;fill:var(--mut)}
-.legend{display:flex;gap:var(--s5);justify-content:center;margin-top:var(--s1);font-size:12.5px;font-weight:600;color:var(--mut)}
-.lgd{display:inline-flex;align-items:center;gap:var(--s2)}
-.lgd .f{width:16px;height:8px;border-radius:var(--r-sm);background:var(--mut)}
-.lgd .d{width:16px;height:0;border-top:2.5px dashed var(--ink)}
-.wheel-hint{margin:var(--s2) 0 0;text-align:center;font-size:12px;font-weight:600;color:var(--mut);opacity:.85}
-.wheelact{display:flex;justify-content:center;margin-top:var(--s4)}
-/* the lowest intelligence: softly hue-tinted card with a colourful glossy Play action */
-.nudge{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s3);padding:var(--s3) var(--s4);
-  background:color-mix(in srgb,var(--c) 10%,var(--card));border-color:color-mix(in srgb,var(--c) 32%,var(--line))}
-.nudge .idot{width:11px;height:11px;flex:none}
-.nudge .nt{flex:1;min-width:0;line-height:1.3}
-.nudge .nt b{display:block;font-size:15px;font-weight:750}
-.nudge .nt span{font-size:13.5px;color:var(--mut)}
-.nudge .nudge-play{overflow:hidden;background:color-mix(in srgb,var(--c) 82%,#000);color:#fff;border-color:transparent;text-shadow:0 1px 1px rgba(0,0,0,.18);--lip:color-mix(in srgb,var(--c) 56%,#000)}
-.nudge .nudge-play::after{content:'';position:absolute;inset:-35% -75%;pointer-events:none;
-  background:linear-gradient(108deg,transparent 28%,rgba(255,255,255,.22) 45%,rgba(255,255,255,.48) 50%,rgba(255,255,255,.16) 55%,transparent 68%);
-  transform:translateX(-140%)}
-.shine .nudge .nudge-play::after{animation:cardShine 1.4s cubic-bezier(.35,.05,.25,1) .2s 1}
-@media (hover:hover){.nudge .nudge-play:hover{background:var(--c);filter:brightness(1.08)}}
-.irows{padding:0 var(--s4)}
-.irow{border-bottom:1px solid var(--line);border-radius:var(--r-md)}
-.irow:last-child{border-bottom:0}
-.irow.irow-flash{animation:irowFlash 1.2s var(--ease)}
-@keyframes irowFlash{
-  0%{background-color:color-mix(in srgb,var(--c) 24%,var(--card));box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 22%,transparent),0 0 18px color-mix(in srgb,var(--c) 32%,transparent)}
-  35%{background-color:color-mix(in srgb,var(--c) 16%,var(--card));box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent),0 0 14px color-mix(in srgb,var(--c) 24%,transparent)}
-  100%{background-color:transparent;box-shadow:0 0 0 0 transparent}
-}
-.irow summary{display:block;list-style:none;cursor:pointer;padding:var(--s3) 0}
-.irow summary::-webkit-details-marker{display:none}
-.irow summary:focus-visible{outline-offset:-2px;border-radius:var(--r-md)}
-.irow-top{display:flex;align-items:center;gap:var(--s3)}
-.irow .idot{width:10px;height:10px;flex:none;background:var(--c)}
-.iname{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
-.iname b{font-weight:700;font-size:15px}
-.iname small{font-size:12.5px;color:var(--mut)}
-.inum{min-width:2ch;text-align:right;font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:-.02em}
-.irow-bar{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s2);padding-left:22px}
-.irow-bar .tbar{flex:1}
-.igtoggle{display:inline-flex;align-items:center;gap:var(--s1);font-size:12.5px;font-weight:650;color:var(--mut);white-space:nowrap}
-.igtoggle svg{width:14px;height:14px;transition:transform var(--d-2) var(--ease)}
-.irow[open] .igtoggle svg{transform:rotate(180deg)}
-.irow summary:active .irow-top{transform:scale(.99)}
-@media (hover:hover){.irow summary:hover .igtoggle{color:var(--ink)}}
-.tbar{position:relative;height:8px;border-radius:var(--r-sm);background:var(--inset);overflow:visible}
-.tbar i{position:absolute;inset:0 auto 0 0;border-radius:var(--r-sm)}
-.tbar .selfdot{position:absolute;top:50%;width:10px;height:10px;border:2.5px solid var(--ink);background:var(--card);border-radius:50%;transform:translate(-50%,-50%)}
-.igames{display:flex;flex-wrap:wrap;gap:var(--s2);padding:0 0 var(--s4) 22px}
-.igchip{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px var(--s3) 5px var(--s2);border-radius:var(--r-sm);
-  border:0;background:var(--c);color:#fff;box-shadow:0 2px 0 color-mix(in srgb,var(--c) 58%,#000);
-  font:inherit;font-size:13px;font-weight:700;line-height:1.3;transition:transform var(--d-1) var(--press),box-shadow var(--d-1) var(--press),filter var(--d-2)}
-.igchip::after{content:'';position:absolute;inset:-4px -2px}
-.igchip svg{width:18px;height:18px;color:#fff}
-/* partly trains it: a quieter tinted chip that says so */
-.igchip.part{background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 32%,var(--line));color:var(--ink);box-shadow:none;font-weight:650}
-.igchip.part svg{color:var(--c)}
-.igchip small{margin-left:2px;font-size:11.5px;font-weight:600;color:var(--mut)}
-.igchip .igst{color:var(--star);text-shadow:0 1px 0 var(--star-edge),0 0 6px var(--star-glow);letter-spacing:-1px;font-size:11px;line-height:1;margin-left:2px}
-.igchip:active{transform:translateY(2px);box-shadow:none}
-@media (hover:hover){.igchip:not(.part):hover{filter:brightness(1.07)}.igchip.part:hover{background:color-mix(in srgb,var(--c) 18%,var(--card))}}
-
 /* ---------- segmented control: selected side uses lively brand accent ---------- */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1);background:var(--inset);border-radius:var(--r-md);padding:var(--s1)}
 .seg button{min-height:36px;border-radius:var(--r-sm);padding:6px var(--s2);font-weight:650;font-size:13.5px;color:var(--mut);
@@ -212,9 +113,7 @@
 .seg .off{font-weight:700;opacity:.85}
 .seg.seg3{grid-template-columns:repeat(3,1fr)}
 @media (prefers-reduced-motion:reduce){
-  .seg button,.igchip,.pack .cost,.wheel .wslice,.wheel .wslice .wtrack,.wheel .wlbl{transition:none}
-  .pod.first::after,.nudge .nudge-play::after{animation:none;display:none}
-  .irow.irow-flash{animation:none;background-color:color-mix(in srgb,var(--c) 14%,var(--card));box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 14%,transparent)}
+  .seg button,.pack .cost{transition:none}
 }
 
 /* ---------- Brainbow Plus sheet ---------- */

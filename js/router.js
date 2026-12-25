@@ -83,7 +83,9 @@ function renderView(isNav){
   else if(cur==='live') el.innerHTML=vLive();
   else el.innerHTML=vProfile();
   if(cur==='profile') wireProfile();
-  $('#hdate').innerHTML=cur==='daily'?dateBarHTML():'';
+  /* one header row per screen: the wordmark and the date on Today, the screen's name and its status elsewhere */
+  $('#vhead').hidden=cur==='daily'; $('#vhead').textContent=cur==='live'?'Ranks':'Profile';
+  $('#hdate').innerHTML=cur==='daily'?dateBarHTML():cur==='live'?lbChip():'';
   renderHeader();
   AV3D.hydrate();
   MOTION.enter(cur,!!isNav);

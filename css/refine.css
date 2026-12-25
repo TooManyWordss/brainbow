@@ -10,14 +10,8 @@
 .stat::before{display:none}
 
 /* no rainbow strips or tinted gradients on cards */
-.statecard::before,.acct-card.acct-guest::before{display:none}
+.acct-card.acct-guest::before{display:none}
 .acct-card.acct-guest{background:var(--card);padding-top:var(--s4)}
-
-/* leaderboard podium: flat cards, place shown by its number colour only, no sheen */
-.pod.first,.pod.second,.pod.third{background:var(--card)}
-.pod.first{box-shadow:none}
-.pod.first::after{display:none}
-.pod.first .place svg{filter:none}
 
 /* bottom nav: one active colour for every tab (the brand accent), no coloured glow, chunky game-style icons */
 .navind{top:4px;height:37px}

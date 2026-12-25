@@ -76,10 +76,13 @@ const MOTION=(()=>{
     /* Ranks: the podium rises (2nd, 1st, 3rd as laid out), the first rows follow, your own row glows once.
        The board usually arrives after the tab opens, so it also plays the first time rows show up. */
     live(root,nav){
-      const pods=$$('.pod',root), rows=$$('.lbrow',root), has=pods.length+rows.length>0;
+      const pods=$$('.podium:not(.skel) .pod',root), rows=$$('.lbrow',root), has=pods.length+rows.length>0;
       if(!has||(!nav&&seen.board)) return;
       seen.board=true;
-      from(pods,{y:28,autoAlpha:0,duration:.5,ease:'power3.out',stagger:.07,clearProps:CLEAR});
+      /* the steps grow out of the list, third place first and the winner last */
+      const order=['.third','.second','.first'].map(c=>root.querySelector('.pod'+c)).filter(Boolean);
+      from(order.map(p=>p.querySelector('.step')),{scaleY:0,transformOrigin:'50% 100%',duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
+      from(order.map(p=>p.querySelector('.podwho')),{y:24,opacity:0,duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
       from(rows.slice(0,12),{y:10,autoAlpha:0,duration:.34,ease:'power2.out',stagger:.035,delay:pods.length?.2:0,clearProps:CLEAR});
       const me=root.querySelector('.lbrow.me');
       /* your row warms once with the streak sun's colour, then settles into its inset pad */

@@ -4,9 +4,9 @@ function myRank(rows){ if(!UID||!rows) return -1; return rows.findIndex(r=>r.id=
 function lbRowHTML(r,i){
   const me = UID && r.id===UID;
   return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i<0?'–':i+1)+'</span>'+avatarHTML(r.avatar,'',r.premium)+
-    '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span style="font-weight:400">'+esc(r.flag||'')+'</span>'+(me?' <span class="muted small" style="font-weight:500">(you)</span>':'')+'</span>'+
-    '<span class="lbsub num">Mind '+(r.iq||100)+'</span></span>'+
-    '<span class="lbpts num"><b>'+(r.points||0)+'</b> <span class="muted small">pts</span></span></div>';
+    '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></span>'+
+    '<span class="lbsub num">'+(me?'<b>You</b> · ':'')+'Mind '+(r.iq||100)+'</span></span>'+
+    '<span class="lbpts num"><b>'+(r.points||0).toLocaleString()+'</b> <span class="muted small">pts</span></span></div>';
 }
 /* "Live" only while the leaderboard listener is connected and showing fresh data */
 function lbChip(){
@@ -18,19 +18,18 @@ function lbChip(){
 const pendingRank=()=>(Array.isArray(S.syncQueue)?S.syncQueue:[]).reduce((a,e)=>a+(e&&e.type==='run_completed'&&e.rank>0?e.rank:0),0);
 function meRow(){ const rest=typeof CLOUD!=='undefined'&&CLOUD.mode==='rest';
   return {id:UID,name:S.name,flag:S.flag,avatar:S.avatar,points:rest?(S.rankPoints||0)+pendingRank():S.points,iq:S.iq,premium:S.premium}; }
-/* offline, empty or failed: the player's own avatar and numbers, one sentence of what is happening, one next action */
-function lbStateCard(rank,title,sentence){
-  return '<div class="card statecard" role="status">'+avatarHTML(S.avatar,'big',S.premium)+
-    '<div class="sname">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
-    '<div class="srank">'+rank+'</div>'+
-    '<div class="sstats"><div class="sstat"><b class="num">'+S.points+'</b><span>Points</span></div><div class="sstat"><b class="num">'+S.iq+'</b><span>Mind score</span></div></div>'+
-    '<p><b>'+title+'</b>'+sentence+'</p>'+
-    '<button class="btn primary" data-act="nav" data-v="daily">Play today’s puzzles</button></div>';
+/* offline, empty or failed: the player's own avatar, what is happening, one next action */
+function lbStateCard(title,sentence,retry){
+  return '<div class="statecard" role="status">'+avatarHTML(S.avatar,'big',S.premium)+
+    '<h2>'+title+'</h2><p>'+sentence+'</p>'+
+    (retry?'<button class="btn primary" data-act="lbretry">Try again</button>':'<button class="btn primary" data-act="nav" data-v="daily">Play today’s puzzles</button>')+'</div>';
 }
-/* loading: three shimmering rows in the shape of the real ones */
+/* loading: the podium and rows in their real shape, so nothing jumps when they arrive */
 function lbSkeleton(msg){
   const row=w=>'<div class="skelrow"><span class="sk c"></span><span style="flex:1;display:grid;gap:6px"><span class="sk" style="width:'+w+'%"></span><span class="sk" style="width:34%;height:10px"></span></span><span class="sk" style="width:44px"></span></div>';
-  return '<div class="card lbcard" role="status" aria-label="'+esc(msg)+'" aria-busy="true">'+row(52)+row(64)+row(44)+'</div><p class="lbnote">'+esc(msg)+'</p>';
+  const pod=c=>'<div class="pod '+c+'"><div class="podwho"><span class="sk ava"></span><span class="sk" style="width:56px;margin:12px 0 18px"></span></div><div class="step"></div></div>';
+  return '<div role="status" aria-label="'+esc(msg)+'" aria-busy="true"><div class="podium skel">'+pod('second')+pod('first')+pod('third')+'</div>'+
+    '<div class="card lbcard">'+row(52)+row(64)+row(44)+row(58)+'</div></div><p class="lbnote">'+esc(msg)+'</p>';
 }
 /* one line above the board: the next player to catch, your lead at #1, or what the top 100 still takes */
 function lbChase(rows,scope){
@@ -60,26 +59,27 @@ function vLive(){
   let body='';
   if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
-    body=lbStateCard('Local #1 · On this device','Playing offline.','Your progress is saved on this device. Puzzles you open while online count for Ranks.');
+    body=lbStateCard('You’re playing offline','Your progress is saved on this device. Puzzles you open while online count for Ranks.');
   } else if(lbErr==='slow' && !lbLoaded){
     body=lbSkeleton('Still trying to reach the leaderboard');
   } else if(lbErr && !lbRows){
-    body=lbStateCard('Local #1 · Not on the board yet','The leaderboard is unavailable right now.','Your scores are safe on this device. Try again in a moment.');
+    body=lbStateCard('Ranks didn’t load','Your scores are safe on this device.',true);
   } else if(!rows){
     body=lbSkeleton('Loading the leaderboard');
   } else if(rows.length===0){
-    const emptyTitle=scope==='country'?'No players from '+esc(S.flag||'🌐')+' on the board yet.':
-      scope==='weekly'?'No scores posted this week yet.':'No one is on the board yet.';
-    const emptySent=scope==='weekly'?'Solve any puzzle today to claim the top spot this week.':
-      'Solve any puzzle today and yours will be the first name here.';
-    body=lbStateCard('You could be #1',emptyTitle,emptySent);
+    const emptyTitle=scope==='country'?'No players from '+esc(S.flag||'🌐')+' yet':
+      scope==='weekly'?'No scores this week yet':'No one is on the board yet';
+    const emptySent=scope==='weekly'?'Solve a puzzle today to take first place.':
+      'Solve a puzzle today and yours will be the first name here.';
+    body=lbStateCard(emptyTitle,emptySent);
   } else {
     const top=rows.slice(0,3); const rest=rows.slice(3);
     const podOrder=[1,0,2].filter(i=>top[i]), cls=['first','second','third'];
-    const goldStar='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4c.4 0 .8.2 1 .6l2.5 5.1 5.6.8c.9.1 1.2 1.2.6 1.8l-4.1 3.9 1 5.6c.2.9-.8 1.5-1.5 1.1L12 18.6l-5.1 2.7c-.8.4-1.7-.2-1.5-1.1l1-5.6-4.1-3.9c-.6-.6-.3-1.7.6-1.8l5.6-.8L11 3c.2-.4.6-.6 1-.6z"/></svg>';
+    /* a podium: the three stand on steps, and the steps stand on the list */
     body = '<div class="podium">'+podOrder.map(i=>{
-      const r=top[i]; return '<div class="pod '+cls[i]+'"'+(UID&&r.id===UID?' data-me':'')+'><div class="place num">'+(i===0?goldStar:'')+(i+1)+'</div>'+avatarHTML(r.avatar,'',r.premium)+
-        '<div class="lbname">'+esc(r.name||'Player')+' '+esc(r.flag||'')+'</div><div class="pts num"><b>'+(r.points||0)+'</b> pts</div></div>';
+      const r=top[i], me=UID&&r.id===UID; return '<div class="pod '+cls[i]+'"'+(me?' data-me':'')+'><div class="podwho">'+avatarHTML(r.avatar,'',r.premium)+
+        '<div class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></div><div class="pts num"><b>'+(r.points||0).toLocaleString()+'</b> pts</div></div>'+
+        '<div class="step num">'+(i+1)+(me?'<small>You</small>':'')+'</div></div>';
     }).join('')+'</div>'+
     '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
     const mr=myRank(rows);
@@ -99,8 +99,14 @@ function vLive(){
   const note = S.prefs.needSignIn?'<p class="lbnote">Sign in again in Profile to count for Ranks.</p>':
     syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
     (lbLive?'<p class="lbnote">'+liveNote+'</p>':'');
-  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+scopeSeg+(lbErr&&!lbRows?'':lbChase(rows,scope))+body+note;
+  return scopeSeg+(lbErr&&!lbRows?'':lbChase(rows,scope))+body+note;
+}
+/* ask for the board again after a failed load */
+function lbRetry(){
+  if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+  lbErr=null; lbLoaded=false; lbRows=null; startLB(); renderView();
 }
 if(typeof onAct==='function') onAct({
+  lbretry:()=>lbRetry(),
   lbscope:(d)=>{ if(typeof setLeaderboardScope==='function'){ setLeaderboardScope(d.k); if(typeof sfx==='function') sfx('tap'); } renderView(); }
 });

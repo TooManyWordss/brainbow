@@ -24,7 +24,8 @@ input,select{font:inherit;color:var(--ink)}
 a{color:inherit;text-underline-offset:3px}
 
 /* ===== header: wordmark + always-colourful 8-colour rainbow bow, then "?", sunlit streak & gold ===== */
-header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding-block:calc(16px + env(safe-area-inset-top,0px)) var(--s4)}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:44px;padding-block:calc(12px + env(safe-area-inset-top,0px)) var(--s3)}
+body:not([data-view="daily"]) .brand{display:none}
 .hright{display:flex;align-items:center;gap:var(--s2)}
 .brand{display:inline-grid;justify-items:stretch;row-gap:5px;text-align:left;font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.045em;line-height:.9;
   font-optical-sizing:auto;padding-top:2px;border-radius:var(--r-sm);color:var(--ink);
