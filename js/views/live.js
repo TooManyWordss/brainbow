@@ -1,9 +1,25 @@
 'use strict';
 /* --- live --- */
 function myRank(rows){ if(!UID||!rows) return -1; return rows.findIndex(r=>r.id===UID); }
-function lbRowHTML(r,i){
+/* the last place this device showed the player, per board. Moving up since then is said once: the row climbs past the
+   players it overtook (js/motion.js), and an arrow with the number of places stays beside it for a minute */
+const rankSeen=(()=>{ try{ return JSON.parse(localStorage.getItem('brainbow-ranks'))||{}; }catch(e){ return {}; } })();
+let climbed=null;
+function noteRank(scope,rank){
+  const key=UID+'|'+scope+(scope==='country'?S.flag:''), was=rankSeen[key];
+  if(was!==rank){
+    climbed=was&&rank<was?{key,n:was-rank,at:Date.now()}:null;
+    rankSeen[key]=rank; try{ localStorage.setItem('brainbow-ranks',JSON.stringify(rankSeen)); }catch(e){}
+  }
+  if(climbed&&Date.now()-climbed.at>60e3) climbed=null;
+  return climbed&&climbed.key===key?climbed.n:0;
+}
+const upHTML=n=>'<span class="up" data-n="'+n+'"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.6l4 6.2H1z" fill="currentColor"/></svg><span class="sr">up </span>'+n+'</span>';
+const CROWN='<svg class="crown" viewBox="0 0 32 26" aria-hidden="true"><path class="k2" d="M4.6 7.6L10.6 13.4L16 3.6L21.4 13.4L27.4 7.6L25.2 22.4H6.8Z"/><circle class="k2" cx="16" cy="3.4" r="2.4"/><circle class="k2" cx="4.2" cy="7" r="2.1"/><circle class="k2" cx="27.8" cy="7" r="2.1"/>'+
+  '<path class="k1" d="M6.2 19.4h19.6l-.6 3.9a1.7 1.7 0 0 1-1.7 1.4h-15a1.7 1.7 0 0 1-1.7-1.4z"/><path class="k3" d="M16 10.4l2.6 3.4-2.6 3.4-2.6-3.4z"/></svg>';
+function lbRowHTML(r,i,up){
   const me = UID && r.id===UID;
-  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i<0?'–':i+1)+'</span>'+avatarHTML(r.avatar,'',r.premium)+
+  return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i<0?'–':i+1)+(up?upHTML(up):'')+'</span>'+avatarHTML(r.avatar,'',r.premium)+
     '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></span>'+
     '<span class="lbsub num">'+(me?'<b>You</b> · ':'')+'Mind '+(r.iq||100)+'</span></span>'+
     '<span class="lbpts num"><b>'+(r.points||0).toLocaleString()+'</b> <span class="muted small">pts</span></span></div>';
@@ -74,14 +90,15 @@ function vLive(){
     body=lbStateCard(emptyTitle,emptySent);
   } else {
     const top=rows.slice(0,3); const rest=rows.slice(3);
+    const mine=myRank(rows), up=mine>=0&&lbLive?noteRank(scope,mine+1):0;
     const podOrder=[1,0,2].filter(i=>top[i]), cls=['first','second','third'];
     /* a podium: the three stand on steps, and the steps stand on the list */
     body = '<div class="podium">'+podOrder.map(i=>{
-      const r=top[i], me=UID&&r.id===UID; return '<div class="pod '+cls[i]+'"'+(me?' data-me':'')+'><div class="podwho">'+avatarHTML(r.avatar,'',r.premium)+
+      const r=top[i], me=UID&&r.id===UID; return '<div class="pod '+cls[i]+'"'+(me?' data-me':'')+'><div class="podwho">'+(i===0?CROWN:'')+avatarHTML(r.avatar,'',r.premium)+
         '<div class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></div><div class="pts num"><b>'+(r.points||0).toLocaleString()+'</b> pts</div></div>'+
-        '<div class="step num">'+(i+1)+(me?'<small>You</small>':'')+'</div></div>';
+        '<div class="step num">'+(i+1)+(me?'<small>You'+(up?upHTML(up):'')+'</small>':'')+'</div></div>';
     }).join('')+'</div>'+
-    '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
+    '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3,i+3===mine?up:0)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
     const mr=myRank(rows);
     if(mr<0){
       const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;

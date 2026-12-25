@@ -267,7 +267,7 @@
 .rst small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rst b{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:-.03em;line-height:1.2}
 .rst b .coinic{width:17px;height:17px}
-.rst .sn{font-style:normal}
+.rst .sn{font-style:normal}.sn.plus::before{content:"+"}
 .rst b .flame{width:22px;height:22px;margin:-3px -1px 0 0}
 /* the day's first solve: the flame catches here, then flies to its place in the row above (js/streak.js) */
 .result{position:relative}

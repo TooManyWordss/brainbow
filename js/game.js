@@ -110,8 +110,8 @@ function burst(n){
   if(reducedMotion()) return;
   const box=document.createElement('div'); box.className='confetti'; box.setAttribute('aria-hidden','true');
   const cols=['#FF4B4B','#FF922B','#FFD43B','#2FBF71','#0FB9B1','#2D8CFF','#7C5CFF','#F04D98']; let h='';
-  for(let i=0;i<(n||48);i++){ const a=Math.random()*Math.PI*2, d=85+Math.random()*165, isStar=i%4===0;
-    h+='<i'+(isStar?' class="star"':'')+' style="background:'+(isStar?'#FFD43B':cols[i%8])+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-95).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;--d:'+(1+Math.random()*.75).toFixed(2)+'s"></i>'; }
+  for(let i=0;i<(n||48);i++){ const a=Math.random()*Math.PI*2, d=85+Math.random()*165;
+    h+='<i style="background:'+cols[i%8]+';--x:'+(Math.cos(a)*d).toFixed(0)+'px;--y:'+(Math.sin(a)*d-95).toFixed(0)+'px;--r:'+(Math.random()*720-360).toFixed(0)+'deg;--d:'+(1+Math.random()*.75).toFixed(2)+'s"></i>'; }
   box.innerHTML=h; document.body.appendChild(box); setTimeout(()=>box.remove(),2100);
 }
 /* Short "stage cleared" card between rounds — snappy 580ms auto-advance, or tap/Enter/Space after 160ms to continue immediately. */

@@ -64,7 +64,7 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
   box-shadow:0 2px 0 color-mix(in srgb,var(--sun) 44%,var(--lipn)),0 0 14px color-mix(in srgb,var(--sun) 32%,transparent)}}
 .hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
 .hstat .hplus svg{width:11px;height:11px;color:currentColor}
-.hstat svg{width:17px;height:17px}
+.hstat svg,.hstat .coinic{width:17px;height:17px}
 /* nothing solved yet today: the pill waits, grey, until the flame is lit */
 button.hstat.streak.out{background:var(--card);border-color:var(--line);box-shadow:0 2px 0 var(--lipn)}
 
@@ -77,12 +77,10 @@ button.hstat.streak.out{background:var(--card);border-color:var(--line);box-shad
 .flame .f1{fill:var(--f1)}.flame .f2{fill:var(--f2)}.flame .f3{fill:var(--f3)}
 
 @media (max-width:340px){.hbtn{display:none}}
-@media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}
+@media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg,.hstat .coinic{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}
 
-/* the coin: faceted gleaming gold hexagon */
-.coinic{display:inline-block;flex:none;width:14px;height:14px;
-  background:linear-gradient(155deg,#FFF0A0 0 36%,var(--coin) 38% 78%,#C97A00 100%);
-  clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);filter:drop-shadow(0 1px 0 rgba(160,96,0,.35))}
+/* the coin: three flat tones like the flame, a rim, a face and a diamond */
+.coinic{display:inline-block;flex:none;width:15px;height:15px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15.5' fill='%23D08200'/%3E%3Ccircle cx='16' cy='16' r='12' fill='%23F5B014'/%3E%3Cpath d='M16 8.4L23.6 16L16 23.6L8.4 16Z' fill='%23FFE27A'/%3E%3C/svg%3E")}
 
 /* ===== cards & buttons ===== */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4);box-shadow:var(--shadow)}

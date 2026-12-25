@@ -46,13 +46,33 @@ const MOTION=(()=>{
     if(j.date!==playDate||Date.now()-j.at>15*60e3){ justLit=null; return; }
     const t=root.querySelector('.rb[data-g="'+j.id+'"]'), g=GAMES.find(x=>x.id===j.id); if(!t||!g) return;
     justLit=null;
-    const r=t.getBoundingClientRect(); if(r.bottom<80||r.top>innerHeight-80) t.scrollIntoView({block:'center'});
+    const last=isToday()&&!!root.querySelector('.daydone');
+    const r=t.getBoundingClientRect();
+    if(last) scrollTo(0,0); else if(r.bottom<80||r.top>innerHeight-80) t.scrollIntoView({block:'center'});
     const tok=t.querySelector('.ltok'), num=tok&&tok.querySelector('b'), to=num?Number(num.textContent):0, o={v:0};
     const tl=gsap.timeline({delay:.3});
     tl.fromTo(t,{'--c':g.c},{'--c':SOLVED_GREY,duration:.7,ease:'power2.inOut'},0);
     if(tok) tl.from(tok,{scale:.6,autoAlpha:0,duration:.35,ease:'power3.out',clearProps:CLEAR},.35);
     if(num){ num.textContent='0'; tl.to(o,{v:to,duration:.6,ease:'power2.out',onUpdate:()=>{ num.textContent=Math.round(o.v); }},.35); }
+    /* the last puzzle of the day: every band shows its own colour once more, one after the other, then rests */
+    if(last){
+      tl.add(()=>sfx('wave'),1);
+      $$('.rb',root).forEach((b,i)=>{
+        const x=GAMES.find(q=>q.id===b.dataset.g); if(!x) return;
+        tl.to(b,{'--c':x.c,duration:.22,ease:'power1.out'},1+i*.07).to(b,{'--c':SOLVED_GREY,duration:.9,ease:'power1.inOut'},1.8+i*.07);
+      });
+    }
   }
+
+  /* the picked tab's icon does what it stands for: the piece clicks into place, the podium rises, the player looks up */
+  const TAB={
+    daily:ic=>gsap.from(ic,{rotation:-24,y:-6,duration:.5,ease:'back.out(2.4)',clearProps:'transform'}),
+    live:(ic,p)=>{
+      gsap.from([p[3],p[1],p[2]],{scaleY:.15,transformOrigin:'50% 100%',duration:.42,ease:'back.out(1.8)',stagger:.07,clearProps:'transform'});
+      gsap.from(p[0],{y:-7,opacity:0,duration:.4,ease:'back.out(2)',delay:.22,clearProps:'transform,opacity'});
+    },
+    profile:(ic,p)=>gsap.from(p.slice(0,5),{y:4.5,duration:.5,ease:'back.out(3)',clearProps:'transform'})
+  };
 
   const SCENES={
     /* Today: the last solve lands on its band, the calendar ripples out from today, the first bands rise in */
@@ -83,11 +103,21 @@ const MOTION=(()=>{
       const order=['.third','.second','.first'].map(c=>root.querySelector('.pod'+c)).filter(Boolean);
       from(order.map(p=>p.querySelector('.step')),{scaleY:0,transformOrigin:'50% 100%',duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
       from(order.map(p=>p.querySelector('.podwho')),{y:24,opacity:0,duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
-      from(rows.slice(0,12),{y:10,autoAlpha:0,duration:.34,ease:'power2.out',stagger:.035,delay:pods.length?.2:0,clearProps:CLEAR});
-      const me=root.querySelector('.lbrow.me');
-      /* your row warms once with the streak sun's colour, then settles into its inset pad */
-      if(me){ const [r,g,b]=gsap.utils.splitColor(getComputedStyle(document.documentElement).getPropertyValue('--sun').trim());
-        gsap.from(me,{backgroundColor:'rgba('+r+','+g+','+b+',.28)',duration:1.2,ease:'power3.out',delay:.45,clearProps:'backgroundColor'}); }
+      from($$('.crown',root),{y:-26,rotation:-14,opacity:0,duration:.5,ease:'back.out(1.8)',delay:.55,clearProps:CLEAR});
+      /* moved up since last time: your row starts where it was and climbs past the players it overtook */
+      const me=root.querySelector('.lbrow.me'), up=root.querySelector('[data-me] .up'), at=rows.indexOf(me);
+      const k=me&&up?Math.min(Number(up.dataset.n),5,rows.length-1-at):0, passed=rows.slice(at+1,at+1+k), moving=k>0?[me].concat(passed):[];
+      from(rows.slice(0,12).filter(r=>!moving.includes(r)),{y:10,autoAlpha:0,duration:.34,ease:'power2.out',stagger:.035,delay:pods.length?.2:0,clearProps:CLEAR});
+      if(k>0){
+        const h=me.offsetHeight, go={duration:.35+k*.13,ease:'power3.inOut',delay:.75,clearProps:'transform'};
+        from(moving,{opacity:0,duration:.34,ease:'power2.out',delay:.2,clearProps:'opacity'});
+        from([me],Object.assign({y:h*k},go)); from(passed,Object.assign({y:-h},go));
+      }
+      if(up) from([up],{scale:0,opacity:0,duration:.4,ease:'back.out(2.4)',delay:k>0?1.1+k*.13:.7,clearProps:CLEAR});
+      /* your row warms once with the streak's colour, then settles into its inset pad */
+      if(me){ const sun=getComputedStyle(document.documentElement).getPropertyValue('--sun').trim();
+        /* mixed, not see-through: the row passes over others while it climbs */
+        gsap.from(me,{backgroundColor:gsap.utils.interpolate(getComputedStyle(me).backgroundColor,sun,.26),duration:1.2,ease:'power3.out',delay:k>0?1.1+k*.13:.45,clearProps:'backgroundColor'}); }
     },
     /* Profile: crisp fade-up of top cards without hiding lower settings cards off-screen */
     profile(root,nav){
@@ -133,6 +163,8 @@ const MOTION=(()=>{
       if(kind==='reset') gsap.fromTo(s,{rotation:0},{rotation:-360,duration:.6,ease:'power3.out',overwrite:true,clearProps:'transform'});
       else gsap.fromTo(s,{color:'#F5B014',scale:1.25},{color:getComputedStyle(s.parentNode).color,scale:1,duration:1.1,ease:'power2.out',overwrite:true,clearProps:'transform,color'});
     },
+    /* gold moved: the coin turns over twice and lands face up */
+    coin(el){ if(el&&!calm()) gsap.fromTo(el,{rotationY:0},{rotationY:720,duration:.95,ease:'power3.out',overwrite:true,clearProps:'transform'}); },
     /* before the view's HTML is replaced */
     leave(){ if(mm){ mm.revert(); mm=null; } },
     /* after the new HTML is in; isNav = a tab change or first boot */
@@ -166,7 +198,7 @@ const MOTION=(()=>{
       place(moved);
       navIdx=i;
       /* the tab you picked answers with its own icon */
-      if(moved&&ic&&!calm()) gsap.fromTo(ic,{scale:.78},{scale:1,duration:.45,ease:'back.out(2.2)',clearProps:'transform'});
+      if(moved&&ic&&!calm()&&TAB[btn.dataset.v]) TAB[btn.dataset.v](ic,Array.from(ic.children));
       if(!navX){ navX=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>{ const b=document.querySelector('.navbtn.on'); if(b) MOTION.nav(el,Array.from(b.parentNode.querySelectorAll('.navbtn')).indexOf(b)); },120); }); }
     },
     /* header numbers count from what is shown to the new value and pop, so a streak or gold change is noticed */
@@ -178,7 +210,8 @@ const MOTION=(()=>{
       const o={v:from};
       counting.set(el,gsap.to(o,{v:to,duration:Math.min(1.1,.35+Math.abs(to-from)*.02),ease:'power2.out',
         onUpdate:()=>{ el.textContent=Math.round(o.v); },onComplete:()=>{ el.textContent=to; counting.delete(el); }}));
-      const parts=Array.from(el.parentNode.children);
+      const coin=el.parentNode.querySelector('.coinic'), parts=Array.from(el.parentNode.children).filter(x=>x!==coin);
+      this.coin(coin);
       gsap.timeline().to(parts,{scale:1.12,duration:.12,ease:'power2.out'}).to(parts,{scale:1,duration:.4,ease:'back.out(3)',clearProps:'transform'});
     }
   };

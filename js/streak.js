@@ -26,6 +26,8 @@ const FLAME=(()=>{
   return {
     /* state: '' burning colours, 'out' unlit (nothing solved yet today), 'ice' a day covered by a freeze */
     svg:(state,cls)=>'<svg class="flame'+(state?' '+state:'')+(cls?' '+cls:'')+'" viewBox="0 0 32 32" aria-hidden="true">'+D.map((d,i)=>'<path class="f'+(i+1)+'" d="'+d+'"/>').join('')+'</svg>',
+    /* one-colour outline, for rows of line icons */
+    line:()=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linejoin="round" aria-hidden="true"><path d="'+D[0]+'"/><path d="'+D[2]+'"/></svg>',
     burn(svg,secs,power){
       if(!svg||!svg.isConnected||matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
       if(svg._burn) svg._burn.kill();
