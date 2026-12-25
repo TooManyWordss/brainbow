@@ -196,16 +196,7 @@
 .countdown{display:grid;place-items:center;height:220px;font-family:var(--f-display);font-weight:800;font-size:84px;color:var(--ct)}
 
 /* results */
-.resultbox{text-align:center;padding:24px 14px;display:flex;flex-direction:column;gap:10px;align-items:center}
 .bigscore{font-family:var(--f-display);font-weight:800;font-size:60px;line-height:1}
-.stars{display:flex;gap:6px;justify-content:center}
-.stars span{color:var(--line)}
-.stars span.on{color:var(--gold);animation:pop .45s cubic-bezier(.3,1.5,.5,1) backwards}
-.stars svg{width:38px;height:38px;display:block}
-.rgain{width:100%;max-width:300px;text-align:left;margin-top:2px}
-.rgain .lbl{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700}
-.rgain .bar{height:9px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:5px}
-.rgain .bar i{display:block;height:100%;background:var(--c);border-radius:5px;transition:width 1s cubic-bezier(.2,.8,.2,1) .35s}
 
 @media (prefers-reduced-motion:reduce){
   .ovl *,.clear,.clear *{animation:none!important;transition:none!important}
@@ -290,14 +281,11 @@
 @keyframes hintw{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}50%{box-shadow:0 0 0 8px rgba(255,255,255,0)}}
 .ovl .btn.primary{background:#fff;color:var(--c);box-shadow:0 4px 0 rgba(0,0,0,.25)}
 .ovl .btn.primary:not(:disabled):active{box-shadow:0 1px 0 rgba(0,0,0,.25)}
-.ovl .resultbox .btn.primary{background:var(--c);color:#fff}
 .ovl .grid5{box-sizing:border-box;background:rgba(0,0,0,.2);padding:6px;border-radius:14px}
 .ovl .scene{border-left-color:var(--c)}
 .ovl .trailgrid .tac.done{opacity:.25}
 .ovl .clear .cbox{color:var(--ink)}
 .ovl .gmsg.hint span{background:var(--card);color:var(--ink);border-color:transparent}
-.rgains{width:100%;max-width:300px;display:flex;flex-direction:column;gap:9px}
-.rgain .plus{color:var(--good);font-weight:800;margin-left:4px}
 
 /* ===== intelligence games ===== */
 .gwrap.busy{cursor:pointer}
@@ -511,7 +499,6 @@
 @media (prefers-reduced-motion:reduce){.sft,.slk,.lll{transition:none}.slx svg,.llq.seen,.plp.new{animation:none}}
 
 /* results: how the score splits into solving and speed */
-.rnote{padding:9px 12px 12px;text-align:center;border-top:1px solid rgba(255,255,255,.16)}
 
 /* Fast-response & QoL polish across puzzles */
 .digits,.steppers,.stepper,.stepper .pm .tac,.ppgrid,.ppc,.skpyr,.skpad,.skb,.skk,.sppal,.spk,.oddb{touch-action:manipulation}
