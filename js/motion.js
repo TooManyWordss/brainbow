@@ -11,7 +11,7 @@ if(!/Firefox\//.test(navigator.userAgent)){
   const raf=window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame=cb=>(cb&&cb.name==='_rafBugFix')?0:raf(cb);
 }
-gsap.registerPlugin(ScrollTrigger, Flip);
+gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
 
 const MOTION=(()=>{
