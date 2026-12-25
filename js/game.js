@@ -35,8 +35,13 @@ function newSession(){
   if(gCleanups.size){ const fns=[...gCleanups]; gCleanups.clear(); fns.forEach(fn=>{ try{ fn(); }catch(_){} }); }
   if(_clearPendingFocus) _clearPendingFocus();
 }
+/* The clock beside the level: bold while the solve still earns full speed points, quieter once they start to fade.
+   Tap Rush and Trail Mix show a timer of their own on the board, so the bar stays without one there. */
+const OWN_TIMER=['catch','trail'];
 function tickClock(){
-  const c=$('#gclock'); if(c) c.textContent=fmtT(gElapsed());
+  const c=$('#gclock'); if(!c||!curGame) return;
+  const s=gElapsed(), t=fmtT(s); if(c.textContent!==t) c.textContent=t;
+  c.classList.toggle('late',speedOf(curGame.id,s,diffLv())<1);
 }
 function startClock(){ clearInterval(gClockI); gClockI=null; if($('#gclock')){ tickClock(); gClockI=setInterval(tickClock,250); } }
 function stopClock(){ clearInterval(gClockI); gClockI=null; }
@@ -90,7 +95,8 @@ function renderRoundBar(){
   /* the level always shows while playing, so a tougher day explains itself */
   const tier=gStage==='play'&&curGame&&DIFFS[diffLv()]?'<span class="ptier">'+DIFFS[diffLv()].n+'</span>':'';
   /* one puzzle per difficulty: the bar shows the level only, never a round count */
-  r.hidden=!tier; r.innerHTML=tier;
+  /* hidden from screen readers: the pill is a live region and would read out every second */
+  r.hidden=!tier; r.innerHTML=tier+(tier&&!OWN_TIMER.includes(curGame.id)?'<span class="gclk num" id="gclock" aria-hidden="true">'+fmtT(gElapsed())+'</span>':'');
 }
 function pips(cur,n){ gRound=n>1?[Math.min(cur+1,n),n]:null; renderRoundBar(); return ''; }
 /* the bar under each board: only the game's own action buttons (Hint lives in the top bar) */
