@@ -365,6 +365,8 @@
 .rb+.rb{margin-top:calc(var(--rbs) * -1 + 16px)} /* a 16px dark gap between bands, like the lines between a rainbow's arcs */
 .rb-arc{display:block;width:100%;height:auto;overflow:visible}
 .rb-arc path{fill:var(--c);pointer-events:visiblePainted;transition:filter var(--d-2) var(--ease)}
+.rb{transition:transform var(--d-2) var(--ease)}
+.rb:active{transform:translateY(4px);transition-duration:var(--d-1)} /* the band gives under the finger */
 .rb:active .rb-arc path{filter:brightness(.88)}
 @media (hover:hover){.rb:hover .rb-arc path{filter:brightness(1.08)}}
 .rb:focus-visible{outline:none}

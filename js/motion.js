@@ -39,25 +39,19 @@ const MOTION=(()=>{
       onEnter:b=>gsap.to(b,Object.assign({opacity:1,x:0,y:0,scale:1,duration:.45,ease:'power2.out',stagger:.05,overwrite:true,clearProps:CLEAR},vars))});
   }
 
-  /* ---- the signature moment: "gold star & rainbow ignition" ----
-     Back on Today after a puzzle's first solve of the day, a golden-prism beam sweeps across the colourful tile,
-     its gold stars stamp in one by one, and its segment in the day's rainbow + header bar pops. */
+  /* ---- back on Today after a puzzle's first solve of the day ----
+     Its band drains from its rainbow colour to the solved grey while the score counts up, so the solve lands on the board. */
   function ignite(root){
     const j=justLit; if(!j) return;
     if(j.date!==playDate||Date.now()-j.at>15*60e3){ justLit=null; return; }
-    const t=root.querySelector('.lt[data-g="'+j.id+'"]'); if(!t) return;
+    const t=root.querySelector('.rb[data-g="'+j.id+'"]'), g=GAMES.find(x=>x.id===j.id); if(!t||!g) return;
     justLit=null;
     const r=t.getBoundingClientRect(); if(r.bottom<80||r.top>innerHeight-80) t.scrollIntoView({block:'center'});
-    const beam=document.createElement('span'); beam.className='ignite'; beam.setAttribute('aria-hidden','true'); t.appendChild(beam);
-    const tl=gsap.timeline({delay:.16,onComplete:()=>beam.remove()});
-    tl.fromTo(t,{scale:.95},{scale:1,duration:.6,ease:'back.out(2.2)',clearProps:'transform'},0)
-      .fromTo(beam,{xPercent:-130,opacity:1},{xPercent:130,opacity:0,duration:.95,ease:'power2.inOut'},.04)
-      .from(t.querySelectorAll('.ltok'),{scale:.4,autoAlpha:0,duration:.42,ease:'back.out(2.4)',clearProps:CLEAR},.22)
-      .from(t.querySelectorAll('.ltstars .gstar.on'),{scale:2.1,rotation:-24,autoAlpha:0,duration:.45,ease:'back.out(2.4)',stagger:.09,clearProps:CLEAR},.3);
-    const seg=root.querySelector('.lspec .lseg[data-seg="'+j.id+'"]');
-    if(seg) tl.fromTo(seg,{scaleY:2.6},{scaleY:1,duration:.55,ease:'power3.out',clearProps:'transform'},.2);
-    const dot=document.querySelector('#dot8 i[data-k="'+j.intel+'"]');
-    if(dot) tl.fromTo(dot,{scale:2.2},{scale:1,duration:.6,ease:'power3.out',clearProps:'transform'},.28);
+    const tok=t.querySelector('.ltok'), num=tok&&tok.querySelector('b'), to=num?Number(num.textContent):0, o={v:0};
+    const tl=gsap.timeline({delay:.3});
+    tl.fromTo(t,{'--c':g.c},{'--c':SOLVED_GREY,duration:.7,ease:'power2.inOut'},0);
+    if(tok) tl.from(tok,{scale:.6,autoAlpha:0,duration:.35,ease:'power3.out',clearProps:CLEAR},.35);
+    if(num){ num.textContent='0'; tl.to(o,{v:to,duration:.6,ease:'power2.out',onUpdate:()=>{ num.textContent=Math.round(o.v); }},.35); }
   }
 
   /* ---- pointer-driven 3D specular tilt + cursor spotlight for .lt & .hero cards ---- */
@@ -125,10 +119,9 @@ const MOTION=(()=>{
         from(days,{autoAlpha:0,scale:.55,duration:.4,ease:'power3.out',stagger:i=>dist[i]*.03,clearProps:CLEAR});
       }
       if(!nav) return cleanup;
-      from($$('.lspec .lseg',root),{scaleX:0,transformOrigin:'0% 50%',duration:.32,ease:'power2.out',stagger:.02,clearProps:'transform'});
-      /* the "up next" card settles in, then the first mosaic tiles pop in cleanly (no below-the-fold hidden tiles) */
+      /* the rainbow arrives band by band from the top (only the first screen's bands, so nothing below stays hidden) */
       from($$('.hero',root),{y:14,autoAlpha:0,duration:.5,ease:'power3.out',delay:.08,clearProps:CLEAR});
-      from($$('.lt',root).slice(0,9),{y:16,scale:.97,autoAlpha:0,duration:.42,ease:'power3.out',stagger:.03,delay:.12,clearProps:CLEAR});
+      from($$('.rb',root).slice(0,8),{y:22,autoAlpha:0,duration:.45,ease:'power3.out',stagger:.035,clearProps:CLEAR});
       return cleanup;
     },
     /* Ranks: the podium rises (2nd, 1st, 3rd as laid out), the first rows follow, your own row glows once.
