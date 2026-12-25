@@ -172,10 +172,10 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 
 /* ===== toast ===== */
 #toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;pointer-events:none;
-  background:var(--ink);color:var(--bg);border-radius:var(--r-md);padding:10px 16px;font-weight:650;font-size:14.5px;box-shadow:var(--shadow-lift);max-width:85vw;text-align:center;
+  background:var(--ink);color:var(--bg);border-radius:var(--r-md);padding:10px 16px;font-weight:650;font-size:14.5px;box-shadow:var(--shadow-lift);width:max-content;max-width:min(85vw,420px);text-align:center;text-wrap:balance;
   animation:toastin var(--d-3) var(--ease) both}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,10px) scale(.96)}}
-#toast.top{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;width:max-content;animation-name:toastdown}
+#toast.top{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;animation-name:toastdown}
 @keyframes toastdown{from{opacity:0;transform:translate(-50%,-10px) scale(.96)}}
 #toast.out{opacity:0;transition:opacity .18s ease-in}
 @media (prefers-reduced-motion:reduce){#toast{animation:none}#toast.out{transition:none}}
