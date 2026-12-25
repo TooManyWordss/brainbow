@@ -43,18 +43,41 @@ function chime(f,d,type,vol,slide,delay){
   }catch(e){}
 }
 function tone(f,d){ chime(f,d||0.18,'sine',0.14); }
+/* right moves in a row climb a scale (up to an octave), so a clean run is heard; a miss or a new puzzle starts it over */
+const RUN_STEPS=[0,2,4,7,9,12];
+let runN=0, runOf=-1;
+function runPitch(kind){
+  const s=typeof gStage!=='undefined'&&gStage==='play'?gSession:-1;
+  if(s!==runOf){ runOf=s; runN=0; }
+  if(kind==='bad'){ runN=0; return 1; }
+  return s<0?1:Math.pow(2,RUN_STEPS[Math.min(runN++,RUN_STEPS.length-1)]/12);
+}
 /* short UI sounds built from chime(); phones also get a matching buzz (haptics have their own setting) */
 function sfx(kind){
   if(typeof haptic==='function') haptic(kind);
+  const k=kind==='good'||kind==='bad'?runPitch(kind):1;
   if(!soundOn()) return;
   if(kind==='tap'){
     chime(520,0.045,'triangle',0.13,680);
   } else if(kind==='nav'){
     chime(380,0.065,'sine',0.075,520);
   } else if(kind==='good'){
-    chime(587,0.14,'triangle',0.12,0,0);
-    chime(880,0.24,'sine',0.13,0,0.085);
-    chime(1760,0.16,'sine',0.03,0,0.085);
+    chime(587*k,0.14,'triangle',0.12,0,0);
+    chime(880*k,0.24,'sine',0.13,0,0.085);
+    chime(1760*k,0.16,'sine',0.03,0,0.085);
+  } else if(kind==='open'){ /* a puzzle's title screen */
+    chime(392,0.09,'sine',0.08,0,0);
+    chime(587,0.14,'sine',0.08,0,0.05);
+  } else if(kind==='start'){ /* the clock starts */
+    chime(587,0.08,'triangle',0.09,0,0);
+    chime(784,0.18,'sine',0.1,0,0.07);
+  } else if(kind==='pause'){
+    chime(520,0.1,'sine',0.08,390);
+  } else if(kind==='resume'){
+    chime(390,0.1,'sine',0.08,520);
+  } else if(kind==='over'){ /* the round ended without a solve: a calm close, no fanfare */
+    chime(392,0.2,'triangle',0.08,0,0);
+    chime(329.6,0.34,'sine',0.09,0,0.14);
   } else if(kind==='bad'){
     chime(195,0.14,'triangle',0.14,135);
   } else if(kind==='coin'){
@@ -79,6 +102,11 @@ function sfx(kind){
     [523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51].forEach((f,i)=>{
       chime(f,i===7?0.32:0.17,'sine',0.085,0,i*0.042);
       chime(f,0.05,'triangle',0.03,0,i*0.042);
+    });
+  } else if(kind==='solved'){ /* a solve below the top band: the first half of the fanfare */
+    [523.25,659.25,783.99].forEach((f,i)=>{
+      chime(f,i===2?0.38:0.2,'triangle',0.08,0,i*0.075);
+      chime(f,i===2?0.42:0.24,'sine',0.08,0,i*0.075);
     });
   } else if(kind==='win'){
     [523.25,659.25,783.99,1046.5].forEach((f,i)=>{
