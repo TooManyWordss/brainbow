@@ -83,8 +83,8 @@ function renderView(isNav){
   else if(cur==='live') el.innerHTML=vLive();
   else el.innerHTML=vProfile();
   if(cur==='profile') wireProfile();
+  $('#hdate').innerHTML=cur==='daily'?dateBarHTML():'';
   renderHeader();
   AV3D.hydrate();
   MOTION.enter(cur,!!isNav);
-  if(typeof SHINE!=='undefined') SHINE.watch(); /* new tiles join the idle shine wave */
 }

@@ -64,8 +64,6 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
 .hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
 .hstat .hplus svg{width:11px;height:11px;color:currentColor}
 .hstat svg{width:17px;height:17px;color:var(--sun)}
-.shine .hstat.streak svg{animation:sunPulse 1.6s ease-in-out 1}
-@keyframes sunPulse{0%,100%{scale:1;filter:drop-shadow(0 0 0 transparent)}50%{scale:1.09;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--sun) 68%,transparent))}}
 
 @media (max-width:340px){.hbtn{display:none}}
 @media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}
@@ -96,7 +94,6 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
   .btn.ghost:not(:disabled):hover{background:var(--inset)}
 }
 @media (prefers-reduced-motion:reduce){
-  .hstat.streak svg{animation:none}
   .brand,.brand:hover,.brand:active,button.hstat,button.hstat:active,button.hstat.streak:active,.btn,.btn:not(.ghost):not(:disabled):active{transition:none;transform:none}
 }
 
@@ -174,7 +171,7 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 /* ===== desktop (≥1024px): left navigation rail + spacious arcade showcase column ===== */
 @media (min-width:1024px){
   body{padding-left:calc(112px + var(--s8));padding-right:var(--s8);padding-bottom:var(--s10)}
-  #app{max-width:860px}
+  #app{max-width:640px} /* one comfortable column: four bands of the rainbow fit a laptop screen */
   nav.bottom{top:0;right:auto;width:112px;border-top:0;border-right:1px solid var(--line);padding:calc(var(--s6) + 56px) var(--s3) var(--s6);display:flex}
   .navbar{flex-direction:column;justify-content:flex-start;gap:var(--s2);width:100%;max-width:none}
   .navbtn{flex:none;padding:10px 4px}
