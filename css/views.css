@@ -73,6 +73,8 @@
 .lbpts{flex:none;text-align:right;line-height:1.2}
 .lbpts b{font-family:var(--f-display);font-weight:800;font-size:16px;letter-spacing:-.015em}
 .lbmore{padding:var(--s4);color:var(--mut);font-size:13.5px;text-align:center}
+.lbchase{text-align:center;font-size:15px;color:var(--ink);margin:0 0 var(--s3);overflow-wrap:anywhere}
+.lbchase b{font-family:var(--f-display);font-weight:800}
 .lbnote{text-align:center;color:var(--mut);font-size:13.5px;margin:var(--s4) 0 0}
 
 /* offline / empty / error: rainbow-topped card with player's avatar, stats, and one clear next action */
