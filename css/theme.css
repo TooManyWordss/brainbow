@@ -1,8 +1,6 @@
-/* ===== Brainbow design tokens (see DESIGN.md §2). Everything visual reads from here. =====
-   Idea: Brainbow is a joyful, wonderfully colourful indie puzzle arcade. Warm sunlit paper (or deep indigo night)
-   frames a rich rainbow of 22 distinctive full-colour puzzle tiles, celebratory gold stars, and an always-vibrant
-   8-colour rainbow spectrum.
-   Legacy names (--bg, --card, --accent…) are kept because the 22 games and the shell read them. */
+/* ===== Brainbow design tokens (the reasoning is in DESIGN.md). Everything visual reads from here. =====
+   A calm shell of paper, ink and one accent, so that the 14 puzzles of the day are the only loud colour.
+   Legacy names (--bg, --card, --accent) are kept because the games and the shell read them. */
 :root{
   /* type */
   --f-display:'Bricolage',ui-rounded,system-ui,sans-serif;
@@ -56,12 +54,12 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#12101E; --card:#1C192B; --inset:#262338; --ink:#F4F2FA; --mut:#A8A4BE; --line:#2F2B44; --line-2:#3E3958;
-    --accent:#806BFF; --accent-ink:#FFFFFF; --accent-soft:#282348;
+    --accent:#7059F2; --accent-ink:#FFFFFF; --accent-soft:#282348;
     --gold:#FFD43B; --coin:#F7BA24; --star:#FFE047; --star-hi:#FFFBE0; --star-edge:#A85F00; --star-glow:rgba(255,224,71,.82); --star-aura:rgba(255,248,196,.92);
     --good:#46C886; --bad:#F2746C; --danger:#F2746C; --danger-ink:#210B0A; --sun:#FFB02E;
     --w1:#FF665C; --w3:#FF9B3D; --w7:#52CC65; --w6:#30C9AC; --w8:#45C0F0; --w2:#6198FF; --w4:#A887FF; --w5:#F569A6;
     --tint:18%; --tint-line:36%;
-    --lipn:#0B0914; --lip-ink:#4B39BF; --ink-hover:#917FFF;
+    --lipn:#0B0914; --lip-ink:#4333B0; --ink-hover:#6449E6;
     --shadow:0 1px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.32);
     --shadow-lift:0 2px 4px rgba(0,0,0,.45),0 18px 38px -14px rgba(0,0,0,.72);
     color-scheme:dark;
@@ -69,12 +67,12 @@
 }
 :root[data-theme="dark"]{
   --bg:#12101E; --card:#1C192B; --inset:#262338; --ink:#F4F2FA; --mut:#A8A4BE; --line:#2F2B44; --line-2:#3E3958;
-  --accent:#806BFF; --accent-ink:#FFFFFF; --accent-soft:#282348;
+  --accent:#7059F2; --accent-ink:#FFFFFF; --accent-soft:#282348;
   --gold:#FFD43B; --coin:#F7BA24; --star:#FFE047; --star-hi:#FFFBE0; --star-edge:#A85F00; --star-glow:rgba(255,224,71,.82); --star-aura:rgba(255,248,196,.92);
   --good:#46C886; --bad:#F2746C; --danger:#F2746C; --danger-ink:#210B0A; --sun:#FFB02E;
   --w1:#FF665C; --w3:#FF9B3D; --w7:#52CC65; --w6:#30C9AC; --w8:#45C0F0; --w2:#6198FF; --w4:#A887FF; --w5:#F569A6;
   --tint:18%; --tint-line:36%;
-  --lipn:#0B0914; --lip-ink:#4B39BF; --ink-hover:#917FFF;
+  --lipn:#0B0914; --lip-ink:#4333B0; --ink-hover:#6449E6;
   --shadow:0 1px 0 rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.32);
   --shadow-lift:0 2px 4px rgba(0,0,0,.45),0 18px 38px -14px rgba(0,0,0,.72);
   color-scheme:dark;
