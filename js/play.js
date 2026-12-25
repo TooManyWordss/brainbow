@@ -100,7 +100,12 @@ function drawResult(R){
   const newBest=R.prevBest>0&&R.score>R.prevBest;
   const ptsSub=R.failed?'Not counted':isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
     :(R.pointsDelta>0?'+'+R.pointsDelta+' pts':'Practice replay');
-  const goldSub=R.failed?'Solve some to earn gold':R.reward===0?'Daily replay cap'
+  /* beating your own average is worth saying; being slower just shows the average */
+  const under=R.prevAvg!=null&&!R.failed?Math.floor(R.prevAvg-R.secs):0;
+  const timeSub=R.prevAvg==null?'First solve':under>=1?(under<100?under+'s':fmtT(under))+' under avg':'Avg '+fmtT(R.prevAvg);
+  /* the day's first solve is the one that moves the streak */
+  const streakUp=isFirst&&!R.failed&&isToday()&&S.streakLast===todayStr()&&S.today.ids.length===1&&!R.usedStreakFreeze;
+  const goldSub=R.failed?'Needs a solve':R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result rbig">'+
@@ -113,11 +118,12 @@ function drawResult(R){
     '<div class="rpanel">'+
       '<div class="rstats">'+
         '<div class="rst pts"><span>Points</span><b class="num" id="rscore">'+R.score+'</b><small>'+ptsSub+'</small></div>'+
-        '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+(R.prevAvg!=null?'Avg '+fmtT(R.prevAvg):'First solve')+'</small></div>'+
+        '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+timeSub+'</small></div>'+
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
       '</div>'+
       '<div class="rnote">Solving <b class="num">'+R.skillPts+'</b> of '+SKILL_MAX+' · Speed <b class="num">'+R.speedPts+'</b> of '+SPEED_MAX+'</div>'+
       (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
+      (streakUp?'<div class="rnote">'+(S.streakN>1?'<b class="num">'+S.streakN+'</b>-day streak':'Day <b class="num">1</b> of a new streak')+'</div>':'')+
       (R.usedStreakFreeze?'<div class="rnote rfreeze">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '</div>'+
     '<div class="ibtns">'+
