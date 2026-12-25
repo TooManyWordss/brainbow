@@ -130,10 +130,12 @@ TAIL = """
 #gameovl .dbars i.on{background:var(--c)}
 #gameovl .igoal,#gameovl .imeta{color:var(--g-ink)}
 #gameovl .ibest{color:var(--g-mut)}
-/* results panel: a quiet ink-tinted surface */
-#gameovl .rpanel{background:var(--g-chip)}
-#gameovl .rhead{color:var(--g-ink)}
-#gameovl .rname{color:var(--g-ink)}
+/* results: the bar fills in the game's colour on a quiet track; labels in muted ink, numbers in full ink */
+#gameovl .rbar i{background:color-mix(in srgb,var(--g-ink) 11%,transparent)}
+#gameovl .rbar i::after{background:var(--c)}
+#gameovl .rbar span,#gameovl .rst span,#gameovl .rst small,#gameovl .rname span,#gameovl .rnote,#gameovl .rpts,#gameovl .rsub{color:var(--g-mut)}
+#gameovl .rbar span b,#gameovl .rnote b,#gameovl .rpts b{color:var(--g-ink)}
+#gameovl .rst+.rst{border-color:color-mix(in srgb,var(--g-ink) 12%,transparent)}
 """
 open(os.path.join(ROOT, 'css/gray.css'), 'w', encoding='utf-8').write(HEAD + '\n'.join(rules) + TAIL)
 print(len(rules), 'rules')

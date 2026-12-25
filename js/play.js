@@ -91,15 +91,15 @@ function openResetAsk(board){
     {center:true,onClose:()=>gResume()});
 }
 
-/* results: the headline, then one large panel (points · time · gold), Continue and Play again */
+/* results: the score leads, a bar shows how much came from solving and from speed, then time, gold and a streak that moved */
 function drawResult(R){
   closeSheet(); /* a hint or how-to sheet left open never sits on top of the results */
   const g=curGame, st=R.score>=90?3:R.score>=60?2:1;
   const isFirst=R.isFirstSolve!==false;
   const head=R.failed||R.score<20?'Round over':st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
-  const ptsSub=R.failed?'Not counted':isFirst?(newBest?'<span class="rbest">New best</span>':'Best '+Math.max(R.prevBest,R.score))
-    :(R.pointsDelta>0?'+'+R.pointsDelta+' pts':'Practice replay');
+  const ptsSub=R.failed?'Not counted':!isFirst?(R.pointsDelta>0?'<b>+'+R.pointsDelta+'</b> on your earlier score':'Practice replay')
+    :newBest?'points · <b>New best</b>':R.prevBest>R.score?'points · Best <b class="num">'+R.prevBest+'</b>':'points';
   /* beating your own average is worth saying; being slower just shows the average */
   const under=R.prevAvg!=null&&!R.failed?Math.floor(R.prevAvg-R.secs):0;
   const timeSub=R.prevAvg==null?'First solve':under>=1?(under<100?under+'s':fmtT(under))+' under avg':'Avg '+fmtT(R.prevAvg);
@@ -108,24 +108,24 @@ function drawResult(R){
   const goldSub=R.failed?'Needs a solve':R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
-  body.innerHTML='<div class="result rbig">'+
+  body.innerHTML='<div class="result">'+
     '<div class="itop rtop"><button class="pbtn" data-act="closegame" aria-label="Back to puzzles">'+ICO.close+'</button>'+
-      '<span class="rname">'+esc(g.name)+'</span>'+
-      '<span class="ichip">'+esc(whenLabel())+' · '+DIFFS[diffLv()].n+'</span></div>'+
+      '<div class="rname"><b>'+esc(g.name)+'</b><span>'+(isToday()?'':esc(whenLabel())+' · ')+DIFFS[diffLv()].n+'</span></div></div>'+
     '<div class="rhero">'+
       '<h2 class="rhead">'+head+'</h2>'+
-      (R.sub?'<div class="rsub">'+esc(R.sub)+'</div>':'')+'</div>'+
-    '<div class="rpanel">'+
-      '<div class="rstats">'+
-        '<div class="rst pts"><span>Points</span><b class="num" id="rscore">'+R.score+'</b><small>'+ptsSub+'</small></div>'+
+      (R.sub?'<div class="rsub">'+esc(R.sub)+'</div>':'')+
+      '<b class="rscore num" id="rscore">'+R.score+'</b>'+
+      '<div class="rpts">'+ptsSub+'</div></div>'+
+    '<div class="rbar">'+
+      '<i style="--v:'+(R.skillPts/SKILL_MAX).toFixed(3)+'"></i><i style="--v:'+(R.speedPts/SPEED_MAX).toFixed(3)+'"></i>'+
+      '<span>Solving <b class="num">'+R.skillPts+'</b>/'+SKILL_MAX+'</span><span>Speed <b class="num">'+R.speedPts+'</b>/'+SPEED_MAX+'</span></div>'+
+    '<div class="rstats">'+
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+timeSub+'</small></div>'+
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
-      '</div>'+
-      '<div class="rnote">Solving <b class="num">'+R.skillPts+'</b> of '+SKILL_MAX+' · Speed <b class="num">'+R.speedPts+'</b> of '+SPEED_MAX+'</div>'+
-      (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
-      (streakUp?'<div class="rnote">'+(S.streakN>1?'<b class="num">'+S.streakN+'</b>-day streak':'Day <b class="num">1</b> of a new streak')+'</div>':'')+
-      (R.usedStreakFreeze?'<div class="rnote rfreeze">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
+        (streakUp?'<div class="rst"><span>Streak</span><b class="num">'+S.streakN+'</b><small>'+(S.streakN>1?'days in a row':'Day one')+'</small></div>':'')+
     '</div>'+
+      (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
+      (R.usedStreakFreeze?'<div class="rnote">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
       '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+

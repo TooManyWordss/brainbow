@@ -21,7 +21,3 @@
 .pbtn.phint:active{transform:scale(.96);box-shadow:none;background:rgba(0,0,0,.24)}
 @media (hover:hover){.pbtn.phint:hover{background:rgba(0,0,0,.22)}}
 .pbtn.phint .hcost{color:rgba(255,255,255,.86)}
-
-/* results: the game's name in plain type at the top, in place of the old icon logo */
-.rtop .rname{flex:1;min-width:0;text-align:center;color:#fff;font-family:var(--f-display);font-weight:800;font-size:17px;
-  letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

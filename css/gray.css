@@ -90,7 +90,6 @@
 #gameovl .llwheel:focus-visible{box-shadow:0 0 0 4px #FFD43B}
 #gameovl .lll{color:var(--g-ink)}
 #gameovl .llmix{background:color-mix(in srgb,var(--g-ink) 9%,transparent);color:var(--g-ink)}
-#gameovl .rnote{border-top:1px solid color-mix(in srgb,var(--g-ink) 14%,transparent)}
 #gameovl .digits .tac.cur{box-shadow:0 3px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 2px rgba(255,212,59,.45)}
 /* from css/play.css */
 #gameovl .logo{color:var(--g-ink)}
@@ -121,26 +120,12 @@
 #gameovl .ichip{background:color-mix(in srgb,var(--g-sh) 16%,transparent);color:var(--g-ink)}
 #gameovl .ihero{color:var(--g-ink)}
 #gameovl .imeta{color:var(--g-ink)}
-#gameovl .isolved{color:var(--g-ink)}
-#gameovl .isolved .istars svg{color:color-mix(in srgb,var(--g-ink) 28%,transparent)}
 #gameovl .ibest{color:var(--g-ink)}
 #gameovl .ibest b{color:var(--g-ink)}
 #gameovl .hcost2{background:color-mix(in srgb,var(--g-sh) 20%,transparent)}
 #gameovl .result{color:var(--g-ink)}
-#gameovl .result .stars span{color:color-mix(in srgb,var(--g-ink) 24%,transparent)}
-#gameovl .rsub{color:var(--g-ink)}
-#gameovl .rpanel{background:color-mix(in srgb,var(--g-sh) 18%,transparent)}
-#gameovl .rst+.rst{box-shadow:none}
-#gameovl .rst span{color:color-mix(in srgb,var(--g-ink) 86%,transparent)}
-#gameovl .rst small{color:color-mix(in srgb,var(--g-ink) 86%,transparent)}
-#gameovl .result .rgain{border-top:1px solid color-mix(in srgb,var(--g-ink) 14%,transparent)}
-#gameovl .result .rgain .plus{color:var(--g-ink)}
-#gameovl .result .rgain .bar{background:color-mix(in srgb,var(--g-ink) 12%,transparent)}
-#gameovl .rnote{color:color-mix(in srgb,var(--g-ink) 88%,transparent)}
-#gameovl .rnote b{color:var(--g-ink)}
-#gameovl .rpg{color:var(--g-ink)}
-#gameovl .nxg{color:var(--g-ink)}
-#gameovl .result.rbig .rfreeze{border-top:1px solid color-mix(in srgb,var(--g-ink) 14%,transparent)}
+#gameovl .rbar i{background:color-mix(in srgb,var(--g-ink) 12%,transparent)}
+#gameovl .rst+.rst{border-left:1px solid color-mix(in srgb,var(--g-ink) 18%,transparent)}
 /* from css/refine.css */
 #gameovl .pbtn.phint{background:color-mix(in srgb,var(--g-sh) 16%,transparent);color:var(--g-ink)}
 #gameovl .pbtn.phint:active{background:color-mix(in srgb,var(--g-sh) 24%,transparent)}
@@ -148,7 +133,6 @@
 #gameovl .pbtn.phint:hover{background:color-mix(in srgb,var(--g-sh) 22%,transparent)}
 }
 #gameovl .pbtn.phint .hcost{color:color-mix(in srgb,var(--g-ink) 86%,transparent)}
-#gameovl .rtop .rname{color:var(--g-ink)}
 /* ---- hand-tuned ---- */
 /* pause screen: the same grey as the board, so Resume (in the game's colour) stands out; Leave ranks last in muted ink */
 #gameovl .pausescr{background:var(--g-bg);-webkit-user-select:none;user-select:none}
@@ -181,7 +165,9 @@
 #gameovl .dbars i.on{background:var(--c)}
 #gameovl .igoal,#gameovl .imeta{color:var(--g-ink)}
 #gameovl .ibest{color:var(--g-mut)}
-/* results panel: a quiet ink-tinted surface */
-#gameovl .rpanel{background:var(--g-chip)}
-#gameovl .rhead{color:var(--g-ink)}
-#gameovl .rname{color:var(--g-ink)}
+/* results: the bar fills in the game's colour on a quiet track; labels in muted ink, numbers in full ink */
+#gameovl .rbar i{background:color-mix(in srgb,var(--g-ink) 11%,transparent)}
+#gameovl .rbar i::after{background:var(--c)}
+#gameovl .rbar span,#gameovl .rst span,#gameovl .rst small,#gameovl .rname span,#gameovl .rnote,#gameovl .rpts,#gameovl .rsub{color:var(--g-mut)}
+#gameovl .rbar span b,#gameovl .rnote b,#gameovl .rpts b{color:var(--g-ink)}
+#gameovl .rst+.rst{border-color:color-mix(in srgb,var(--g-ink) 12%,transparent)}

@@ -124,14 +124,7 @@
 .idiff{display:inline-flex;align-items:center}
 .idiff .dbars{vertical-align:0}
 .igoal{margin:14px 0 0;font-size:17px;font-weight:500;max-width:30ch;line-height:1.45;text-wrap:balance}
-.isolved{display:inline-flex;align-items:center;gap:7px;margin-top:22px;background:rgba(20,14,42,.38);color:#fff;
-  border:1px solid rgba(255,212,59,.62);border-radius:999px;padding:6px 14px 6px 11px;
-  font-weight:700;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.16)}
-.isolved>span{white-space:nowrap}
-.isolved .istars{display:inline-flex;align-items:center;gap:2px}
-.isolved .istars svg{width:15px;height:15px;color:rgba(255,255,255,.28)}
-.isolved .istars svg:not(.on) .star-sh,.isolved .istars svg:not(.on) .star-hi,.isolved .istars svg:not(.on) .star-glint{display:none}
-.isolved .istars svg.on{color:var(--star);filter:drop-shadow(0 1px 0 var(--star-edge)) drop-shadow(0 0 6px var(--star-aura)) drop-shadow(0 0 12px var(--star-glow))}
+.isolved{margin-top:18px;font-size:15px;font-weight:600}
 .ibest{text-align:center;color:#fff;font-size:13.5px;margin-top:4px}
 .ibest b{font-family:var(--f-display);font-weight:800;color:#fff;letter-spacing:-.01em}
 /* the title screen settles in: logo, then the line under it, then the buttons */
@@ -240,170 +233,56 @@
   .pava{animation:none}
 }
 
-/* ===== results: the payoff. Stars stamp in, one stat bar, the intelligence bar fills, and the day's prism lights =====
-   Every entrance is a CSS animation that ends in its resting state; with reduced motion games.css switches them all
-   off inside .ovl, so the final state shows at once. */
-.result{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;color:#fff;padding-bottom:4px;
-  min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
-.itop.rtop{position:relative;z-index:2;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:8px}
-.itop.rtop .pbtn{width:40px;height:40px}
-.itop.rtop .pbtn svg{width:20px;height:20px}
-.itop.rtop .logo.sm{--lg:16px;justify-self:center;min-width:0;max-width:100%;animation:rin var(--d-3) var(--ease) backwards}
-.itop.rtop .logo.sm .lgtx{min-width:0}
-.itop.rtop .logo.sm .lgtx b{white-space:nowrap}
-.itop.rtop .ichip{min-height:30px;padding:3px 10px;font-size:12.5px}
-.rhero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:0}
-.ovl .result .stars{position:relative;gap:12px;margin:10px 0 6px;align-items:flex-end}
-.ovl .result .stars span{position:relative;display:inline-grid;place-items:center;color:rgba(255,255,255,.24);animation:none}
-.ovl .result .stars span:not(.on) .star-sh,.ovl .result .stars span:not(.on) .star-hi,.ovl .result .stars span:not(.on) .star-glint{display:none}
-.ovl .result .stars svg{position:relative;z-index:1;width:44px;height:44px;overflow:visible}
-.ovl .result .stars span:nth-child(2) svg{width:54px;height:54px;transform:translateY(-5px)}
-/* intense luminous golden-white bloom behind each earned star so it radiates even on warm amber/orange boards */
-.ovl .result .stars span.on::before{content:'';position:absolute;inset:-20px;border-radius:50%;pointer-events:none;z-index:0;
-  background:radial-gradient(circle,rgba(255,253,220,.88) 0%,rgba(255,224,71,.62) 34%,rgba(255,190,20,.26) 58%,transparent 74%);
-  animation:starhalo 2.6s ease-in-out calc(var(--sd,0s) + .45s) 4 forwards} /* glows for ~10s, then rests: no endless repaint while reading results */
-.ovl .result .stars span:nth-child(2).on::before{inset:-24px;transform:translateY(-5px)}
-.ovl .result .stars span.on{color:var(--star);animation:rstamp .52s cubic-bezier(.22,1.35,.36,1) backwards}
-.ovl .result .stars span.on svg{
-  filter:drop-shadow(0 3px 0 var(--star-edge)) drop-shadow(0 0 6px rgba(255,254,225,.95)) drop-shadow(0 0 18px rgba(255,222,68,.9)) drop-shadow(0 0 36px rgba(255,190,20,.65))}
-/* tiny 4-point twinkling star glints around earned gold stars */
-.ovl .result .stars .sp{position:absolute;z-index:2;width:11px;height:11px;pointer-events:none;background:#FFFDF0;
-  clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);
-  filter:drop-shadow(0 0 5px #FFF9C4) drop-shadow(0 0 10px #FFD43B);
-  animation:sptwinkle 2s ease-in-out calc(var(--sd,0s) + .55s) 5 forwards}
-.ovl .result .stars .sp1{top:-5px;right:-5px;width:11px;height:11px}
-.ovl .result .stars .sp2{bottom:1px;left:-6px;width:8px;height:8px;animation-delay:calc(var(--sd,0s) + 1.35s)}
-.ovl .result .stars span:nth-child(2) .sp1{top:-10px;right:-4px;width:13px;height:13px}
-@keyframes rstamp{0%{opacity:0;transform:scale(2.1) rotate(-18deg)}55%{opacity:1}100%{transform:none}}
-@keyframes starhalo{0%,100%{opacity:.85;scale:1}50%{opacity:1;scale:1.14}}
-@keyframes sptwinkle{0%,100%{opacity:.25;transform:scale(.55) rotate(0deg)}50%{opacity:1;transform:scale(1.15) rotate(22deg)}}
-.rhead{position:relative;z-index:2;margin:0;font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.04em;line-height:1.02;font-variation-settings:'opsz' 72;
-  text-wrap:balance;animation:rin var(--d-4) var(--ease) .1s backwards}
-.rsub{position:relative;z-index:2;margin-top:3px;font-size:14px;line-height:1.35;font-weight:600;color:#fff;animation:rin var(--d-4) var(--ease) .16s backwards}
+/* ===== results: the score leads, one bar shows where it came from (70 for solving, 30 for speed), then time and gold.
+   Every entrance ends in its resting state; with reduced motion games.css switches them all off inside .ovl. ===== */
 @keyframes rin{from{opacity:0;transform:translateY(10px)}}
+.result{box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;color:#fff;
+  min-height:calc(100dvh - 34px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.result .rtop{display:grid;grid-template-columns:44px 1fr 44px}
+.rname{min-width:0;text-align:center;line-height:1.25}
+.rname b{display:block;font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:-.02em}
+.rname span{font-size:13.5px}
 
-/* the stat bar: points · time · gold in one panel, with the intelligence gain under a hairline */
-.rpanel{border-radius:var(--r-lg);background:rgba(0,0,0,.18);overflow:hidden;animation:rin var(--d-4) var(--ease) .22s backwards}
-.rstats{display:grid;grid-template-columns:1.15fr 1fr 1fr}
-.rst{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 4px 9px;text-align:center;min-width:0}
-.rst+.rst{box-shadow:inset 1px 0 rgba(255,255,255,.16)}
-.rst span{font-size:11.5px;line-height:1.3;font-weight:650;color:rgba(255,255,255,.86)}
-.rst b{display:inline-flex;align-items:center;gap:4px;font-family:var(--f-display);font-weight:800;font-size:23px;letter-spacing:-.03em;line-height:1.1;font-variation-settings:'opsz' 48}
-.rst b .coinic{width:15px;height:15px}
-.rst small{font-size:11.5px;line-height:1.3;font-weight:600;color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.rst.pts b{font-size:28px;letter-spacing:-.04em}
-.rst .rbest{display:inline-block;background:#fff;color:var(--c);border-radius:999px;padding:0 7px;font-weight:800}
-.ovl .result .rgain{box-sizing:border-box;max-width:none;width:auto;margin:0;padding:9px 14px 10px;border-top:1px solid rgba(255,255,255,.16)}
-.ovl .result .rgain .lbl{align-items:baseline;gap:10px;font-size:13px;line-height:1.3;font-weight:700}
-.ovl .result .rgain .lbl>span:last-child{font-family:var(--f-display);font-weight:800;letter-spacing:-.015em}
-.ovl .result .rgain .plus{color:#fff;opacity:.82;font-weight:700;margin-left:6px}
-.ovl .result .rgain .bar{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.22);margin:5px 0 7px;overflow:hidden}
-/* the new level grows in bright white past the old level, which stays a step dimmer on top */
-.ovl .result .rgain .bar i{background:#fff;transition:width .9s var(--ease) .5s}
-.ovl .result .rgain .bar .was{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,#fff 62%,var(--c));border-radius:4px 0 0 4px;box-shadow:1px 0 0 var(--lipc)}
-.rnote{font-size:12.5px;line-height:1.35;color:rgba(255,255,255,.88)}
-.rnote b{font-family:var(--f-display);font-weight:800;color:#fff}
+.rhero{margin-top:auto;padding-top:var(--s6);text-align:center}
+.rhead{margin:0;font-size:24px;font-weight:700;letter-spacing:-.03em;line-height:1.1;text-wrap:balance;animation:rin var(--d-4) var(--ease) .04s backwards}
+.rsub{margin-top:4px;font-size:15px;line-height:1.4;animation:rin var(--d-4) var(--ease) .08s backwards}
+.rscore{display:block;margin:var(--s2) 0 0;font-family:var(--f-display);font-weight:800;font-size:clamp(88px,16vh,128px);line-height:.95;letter-spacing:-.045em;font-variation-settings:'opsz' 96;
+  animation:rin var(--d-4) var(--ease) .1s backwards}
+.rpts{margin-top:2px;font-size:15px;line-height:1.4;animation:rin var(--d-4) var(--ease) .14s backwards}
+.rpts b{font-weight:700}
 
-/* today's rainbow: 22 segments in spectrum order, softly previewing their real colours until solved */
-.rprism{background:var(--card);color:var(--ink);border-radius:var(--r-lg);padding:10px 14px 11px;box-shadow:0 4px 0 rgba(0,0,0,.18);
-  animation:rin var(--d-4) var(--ease) .3s backwards}
-.rph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:7px}
-.rph b{font-family:var(--f-display);font-weight:800;font-size:15px;letter-spacing:-.015em}
-.rph span{font-size:12.5px;font-weight:650;color:var(--mut)}
-.rph span b{font-size:13.5px;color:var(--ink)}
-.rpbar{display:flex;align-items:stretch;height:30px;gap:3px;margin:3px 0}
-.rpbar i{position:relative;flex:1 1 0;min-width:0;border-radius:4px;background:color-mix(in srgb,var(--gc) 22%,var(--inset))}
-.rpbar i.gs{margin-left:7px}
-.rpbar i.gs:first-child{margin-left:0}
-.rpbar i.on{background:var(--gc)}
-/* the puzzle just played stands proud of the row and glows with a golden rim */
-.rpbar i.me{margin-block:-4px;border-radius:5px;z-index:1;box-shadow:0 0 0 2px var(--star),0 0 16px 2px color-mix(in srgb,var(--gc) 65%,transparent)}
-.rpbar i.me.lit{animation:rlit var(--d-4) var(--ease) .95s backwards}
-@keyframes rlit{0%{background:color-mix(in srgb,var(--gc) 22%,var(--inset));transform:scaleY(.62);box-shadow:0 0 0 2px var(--card),0 0 0 0 transparent}
-  40%{background:var(--gc)}100%{transform:none}}
-.rpcap{display:flex;align-items:center;gap:8px;margin:9px 0 0;font-size:13px;line-height:1.3;color:var(--mut)}
-.rpcap b{color:var(--ink);font-weight:700}
-.rpg{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r-sm);background:var(--gc);color:#fff}
-.rpg svg{width:15px;height:15px}
-.rprism.full .rph span{color:var(--ink)}
+/* the score, drawn: two tracks as wide as they are worth, each filled by what was earned */
+.rbar{display:grid;grid-template-columns:7fr 3fr;gap:4px;margin:var(--s8) 0 0;animation:rin var(--d-4) var(--ease) .18s backwards}
+.rbar i{position:relative;height:12px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
+.rbar i:first-child{border-radius:6px 4px 4px 6px}.rbar i:nth-child(2){border-radius:4px 6px 6px 4px}
+.rbar i::after{content:'';position:absolute;inset:0;background:#fff;border-radius:inherit;transform:translateX(calc((var(--v) - 1) * 100%));animation:rfill .7s var(--ease) .3s backwards}
+.rbar i:nth-child(2)::after{animation-delay:.6s}
+@keyframes rfill{from{transform:translateX(-100%)}}
+.rbar span{margin-top:6px;font-size:13.5px;line-height:1.4;white-space:nowrap}
+.rbar span:last-child{justify-self:end}
+.rbar span b{font-weight:700}
 
-.result>.ibtns{margin-top:auto;gap:8px;animation:rin var(--d-4) var(--ease) .38s backwards}
-.rsubacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#gameovl .result .btn.ibig{min-height:48px;padding:10px 16px;font-size:16px}
-#gameovl .result .btn.iline{min-height:44px;padding:8px 12px;font-size:15px}
-.nxg{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r-sm);background:var(--gc);color:#fff;flex:none}
-.nxg svg{width:15px;height:15px}
-.nxn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nxa{width:18px;height:18px;flex:none;margin-left:-2px}
-@media (min-width:560px){
-  .result{max-width:440px;margin:0 auto;min-height:0;gap:12px}
-  .result>.ibtns{margin-top:4px}
-}
+.rstats{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:var(--s6);animation:rin var(--d-4) var(--ease) .24s backwards}
+.rst{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:0 4px;text-align:center}
+.rst+.rst{border-left:1px solid rgba(255,255,255,.2)}
+.rst span,.rst small{font-size:13.5px;line-height:1.4}
+.rst small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rst b{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:-.03em;line-height:1.2}
+.rst b .coinic{width:17px;height:17px}
+.rnote{margin:var(--s5) 0 0;text-align:center;font-size:13.5px;line-height:1.4;animation:rin var(--d-4) var(--ease) .28s backwards}
+
+.result>.ibtns{margin-top:auto;padding-top:var(--s8);animation:rin var(--d-4) var(--ease) .32s backwards}
+@media (min-width:560px){.result>.ibtns{margin-bottom:auto;padding-bottom:6vh}}
 @media (max-height:700px){
-  .result{gap:8px;padding-bottom:2px}
-  .ovl .result .stars{margin:6px 0 4px;gap:10px}
-  .ovl .result .stars svg{width:38px;height:38px}
-  .ovl .result .stars span:nth-child(2) svg{width:46px;height:46px;transform:translateY(-4px)}
-  .ovl .result .stars span.on::before{inset:-16px}
-  .ovl .result .stars span:nth-child(2).on::before{inset:-20px;transform:translateY(-4px)}
-  .ovl .result .stars .sp1{top:-4px;right:-4px;width:9px;height:9px}
-  .ovl .result .stars .sp2{bottom:1px;left:-5px;width:7px;height:7px}
-  .ovl .result .stars span:nth-child(2) .sp1{top:-8px;right:-3px;width:11px;height:11px}
-  .rhead{font-size:26px}
-  .rsub{margin-top:2px;font-size:13px}
-  .rst{padding:8px 4px}
-  .rst b{font-size:21px}.rst.pts b{font-size:25px}
-  .ovl .result .rgain{padding:7px 12px 8px}
-  .ovl .result .rgain .bar{height:7px;margin:4px 0 6px}
-  .rprism{padding:8px 12px 9px}
-  .rph{margin-bottom:5px}
-  .rpbar{height:24px;margin:2px 0}
-  .rpcap{margin-top:7px;font-size:12.5px}
-  .result>.ibtns{gap:6px}
-  .rsubacts{gap:6px}
-  #gameovl .result .btn.ibig{min-height:44px;padding:8px 14px;font-size:15.5px}
-  #gameovl .result .btn.iline{min-height:40px;padding:6px 10px;font-size:14px}
+  .rscore{font-size:80px}.rhead{font-size:21px}.rhero{padding-top:var(--s3)}
+  .rbar{margin-top:var(--s4)}.rstats{margin-top:var(--s4)}.rnote{margin-top:var(--s3)}.result>.ibtns{padding-top:var(--s4);gap:var(--s2)}
+  #gameovl .result .btn.ibig,#gameovl .result .btn.iline{min-height:46px;padding:8px 14px}
 }
-@media (max-width:340px){
-  .itop.rtop{grid-template-columns:36px 1fr auto;gap:6px}
-  .itop.rtop .pbtn{width:36px;height:36px}
-  .itop.rtop .logo.sm{--lg:14px}
-  .itop.rtop .ichip{padding:3px 8px;font-size:11.5px}
-  .rst b{font-size:20px}.rst.pts b{font-size:24px}.rst span,.rst small{font-size:11px}
-  .rpbar{gap:2px}.rpbar i.gs{margin-left:4px}.rhead{font-size:26px}
-}
-@media (prefers-reduced-motion:reduce){.rpbar i.me.lit,.ovl .result .stars span.on::before,.ovl .result .stars .sp{animation:none}}
+@media (max-width:350px){.rst span,.rst small,.rbar span{font-size:12.5px}.rst b{font-size:22px}}
 
 /* quick taps on the board must not double-tap-zoom the page (scrolling and pinch still work),
    and scrolling to the end of a puzzle must not drag the page behind it along (iOS) */
 #gameovl{touch-action:manipulation;overscroll-behavior:contain}
-/* the toast is only a message: it must not swallow taps on the buttons it floats over (Next, the action bar) */
-#toast{pointer-events:none}
-
-/* results cleanup: no stars, no day's rainbow, no share. The one results panel is the screen, set large */
-.result.rbig{gap:16px}
-.result.rbig .rhero{margin-top:auto} /* with .ibtns' margin-top:auto the results sit centred in the free space */
-.result.rbig .rhead{font-size:38px}
-.result.rbig .rpanel{border-radius:24px}
-.result.rbig .rst{padding:20px 6px 18px;gap:4px}
-.result.rbig .rst span,.result.rbig .rst small{font-size:13px}
-@media (max-width:350px){.result.rbig .rst small{font-size:11.5px;letter-spacing:-.01em}}
-.result.rbig .rst b{font-size:30px}
-.result.rbig .rst.pts b{font-size:40px}
-.result.rbig .rst b .coinic{width:20px;height:20px}
-.ovl .result.rbig .rgain{padding:16px 18px 18px}
-.ovl .result.rbig .rgain .lbl{font-size:15.5px}
-.ovl .result.rbig .rgain .bar{height:11px;border-radius:6px;margin:7px 0 12px}
-.result.rbig .rnote{font-size:15px}
-.result.rbig .rnote b{font-size:18px}
-@media (max-height:700px){
-  .result.rbig{gap:12px}
-  .result.rbig .rhero{margin-top:auto}
-  .result.rbig .rhead{font-size:32px}
-  .result.rbig .rst{padding:14px 4px 12px}
-  .result.rbig .rst b{font-size:25px}.result.rbig .rst.pts b{font-size:32px}
-}
-.result.rbig .rfreeze{padding:12px 16px;border-top:1px solid rgba(255,255,255,.16);text-align:center;font-weight:700}
 
 /* the game intro leads with the same wordmark as its band on the board */
 .imark{width:min(280px,76vw);margin-bottom:22px}
