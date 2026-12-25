@@ -15,6 +15,6 @@ if(typeof checkDayRollover==='function'){
   window.addEventListener('pageshow',()=>{ checkDayRollover(); });
   setInterval(()=>{ if(!document.hidden) checkDayRollover(); },60000);
 }
-/* first launch: the "Introducing Brainbow" scroll story (js/views/intro.js), skippable, replayable from the header and Profile */
+/* first launch: the welcome screen (js/views/intro.js), which can be opened again from the header and Settings */
 if(!S.prefs.seenIntro && typeof openIntro==='function') openIntro({first:true});
 else if(!S.prefs.seenAuth && !(typeof REST_CLOUD!=='undefined'&&REST_CLOUD.getToken()) && typeof openAuth==='function') openAuth({mode:'signup',afterIntro:true});
