@@ -184,6 +184,14 @@ const MOTION=(()=>{
 
   return {
     refresh,
+    /* a puzzle's board settles in when it starts. Opacity, not visibility, so a game can still focus its first box */
+    board(){ if(calm()) return; const b=$('#gbody').children; if(b.length) gsap.from(b,{y:14,opacity:0,duration:.34,ease:'power3.out',clearProps:'transform,opacity'}); },
+    /* the top bar's icons show that their action happened: Reset turns once, the hint bulb lights up */
+    icon(kind){
+      const s=$(kind==='reset'?'#preset svg':'#phint svg'); if(!s||calm()) return;
+      if(kind==='reset') gsap.fromTo(s,{rotation:0},{rotation:-360,duration:.6,ease:'power3.out',overwrite:true,clearProps:'transform'});
+      else gsap.fromTo(s,{color:'#F5B014',scale:1.25},{color:getComputedStyle(s.parentNode).color,scale:1,duration:1.1,ease:'power2.out',overwrite:true,clearProps:'transform,color'});
+    },
     /* before the view's HTML is replaced */
     leave(){ if(mm){ mm.revert(); mm=null; } },
     /* after the new HTML is in; isNav = a tab change or first boot */
@@ -213,8 +221,11 @@ const MOTION=(()=>{
         const to={x:btn.offsetLeft,y:rail?btn.offsetTop+6:0,width:btn.offsetWidth};
         if(!animate||calm()) gsap.set(el,to); else gsap.to(el,Object.assign({duration:.42,ease:'power3.out',overwrite:true},to));
       };
-      place(navIdx>=0&&navIdx!==i);
+      const moved=navIdx>=0&&navIdx!==i, ic=btn.querySelector('svg');
+      place(moved);
       navIdx=i;
+      /* the tab you picked answers with its own icon */
+      if(moved&&ic&&!calm()) gsap.fromTo(ic,{scale:.78},{scale:1,duration:.45,ease:'back.out(2.2)',clearProps:'transform'});
       if(!navX){ navX=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>{ const b=document.querySelector('.navbtn.on'); if(b) MOTION.nav(el,Array.from(b.parentNode.querySelectorAll('.navbtn')).indexOf(b)); },120); }); }
     },
     /* header numbers count from what is shown to the new value and pop, so a streak or gold change is noticed */

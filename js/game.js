@@ -271,8 +271,9 @@ function doReset(){
     const body=$('#gbody'); newSession(); clearFx();
     seedRng(curPuzzleSeed||(playDate+'|'+g.id+'|'+diffLv()));
     gRound=null; renderRoundBar(); resetBody(body); body.innerHTML=''; gHint(null);
-    IMPL[g.id](body, curPuzzleData||undefined); startClock(); $('#gameovl').scrollTop=0;
+    IMPL[g.id](body, curPuzzleData||undefined); startClock(); $('#gameovl').scrollTop=0; MOTION.board();
   }
+  MOTION.icon('reset');
   sfx('tap'); toast('Puzzle reset');
 }
 function gHint(fn){ hintFn=fn; const b=$('#phint'); if(b) b.hidden=!fn; }
@@ -293,7 +294,7 @@ function takeHint(){
   if(typeof queueSyncEvent==='function') queueSyncEvent('hint_spent',{playDate,gameId:curGame.id,cost:HINT_COST}); else save();
   renderHeader();
   hintToasted=false;
-  closeSheet(); r();
+  closeSheet(); r(); MOTION.icon('hint');
   if(!hintToasted) toast('Hint used · −'+HINT_COST+' gold');
 }
 /* show a hint message in the game's status line and make matching elements glow */
@@ -351,7 +352,7 @@ function startPlay(){
   const body=$('#gbody'); resetBody(body); body.innerHTML='';
   gHint(null);
   IMPL[g.id](body, curPuzzleData||undefined);
-  startClock(); $('#gameovl').scrollTop=0;
+  startClock(); $('#gameovl').scrollTop=0; MOTION.board();
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function closeGame(){ const id=curGame&&curGame.id; if(gStage==='play'&&id) REPORT.count('game_quit',id); if(typeof takePlayTicket==='function') takePlayTicket(); flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
