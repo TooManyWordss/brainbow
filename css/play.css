@@ -138,6 +138,9 @@
 .ihero>*,.intro>.ibtns{animation:rin var(--d-4) var(--ease) backwards}
 .ihero>:nth-child(2){animation-delay:.06s}.ihero>:nth-child(3){animation-delay:.1s}.ihero>:nth-child(4){animation-delay:.14s}
 .intro>.ibtns{animation-delay:.18s}
+/* the wordmark is travelling in from its band: the lines it passes over wait until it has arrived */
+.intro.fly .imark{animation:none}
+.intro.fly .ihero>*{animation-delay:.24s}
 /* phones: the play buttons sit low, in thumb reach. Wider screens keep the whole group in a column */
 /* wide screens: the logo and its buttons sit together in the middle instead of thumb-low */
 @media (min-width:560px){

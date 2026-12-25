@@ -177,6 +177,16 @@ const MOTION=(()=>{
 
   return {
     refresh,
+    /* opening a puzzle: its wordmark travels from the band that was tapped to the start screen, so the two screens read
+       as one move. markAt() notes where the drawing is now; markFrom() starts the new one from there. The start screen
+       can be used straight away: nothing waits for the movement */
+    markAt(el){ const s=el&&el.querySelector&&el.querySelector('.rb-mark svg'), m=s&&!calm()&&s.getScreenCTM(); return m?{k:m.a,x:m.e,y:m.f}:null; },
+    markFrom(at){
+      const box=$('#gbody .imark'), s=box&&box.querySelector('svg'); if(!at||!s) return;
+      box.closest('.intro').classList.add('fly');
+      const n=s.getScreenCTM(), r=s.getBoundingClientRect(), k=at.k/n.a;
+      gsap.from(s,{x:at.x-r.left-k*(n.e-r.left),y:at.y-r.top-k*(n.f-r.top),scale:k,transformOrigin:'0 0',duration:.46,ease:'power3.out',clearProps:'transform,transformOrigin'});
+    },
     /* a puzzle's board settles in when it starts. Opacity, not visibility, so a game can still focus its first box */
     board(){ if(calm()) return; const b=$('#gbody').children; if(b.length) gsap.from(b,{y:14,opacity:0,duration:.34,ease:'power3.out',clearProps:'transform,opacity'}); },
     /* the top bar's icons show that their action happened: Reset turns once, the hint bulb lights up */
