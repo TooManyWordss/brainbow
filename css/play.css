@@ -49,7 +49,7 @@
 .pround[hidden]{display:none}
 .ptier{font-weight:700;opacity:.72;white-space:nowrap}
 @media (max-width:380px){#pround:has(.ptier) .pdots{display:none}}
-@media (max-width:440px){.playbar{gap:6px}.pright{gap:6px}#playbar .pbtn.phint{width:42px;padding:0}#playbar .pbtn.phint>span{display:none}.pround{min-width:0;gap:6px;padding:6px 10px;overflow:hidden}.ptier{overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:440px){.playbar{gap:6px}.playbar .pright{gap:6px}#playbar .pbtn.phint{width:42px;padding:0}#playbar .pbtn.phint>span{display:none}.pround{min-width:0;gap:6px;padding:6px 10px;overflow:hidden}.ptier{overflow:hidden;text-overflow:ellipsis}}
 .pdots{display:inline-flex;align-items:center;gap:4px}
 .pdots i{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.32);transition:background-color .2s,width .2s}
 .pdots i.done{background:rgba(255,255,255,.88)}
@@ -406,6 +406,6 @@
 
 /* Reset sits with Hint on the right of the top bar, for every game. A game's own reset/clear button is pressed by it,
    so that button is hidden from the board (and its bar too when nothing else is left in it). */
-.pright{display:flex;align-items:center;gap:8px;margin-left:auto}
+.playbar .pright{display:flex;align-items:center;gap:8px;margin-left:auto} /* scoped: Word Pairs has its own .pright */
 #gbody .abtn[data-r="reset"],#gbody .abtn[data-r="clear"]{display:none}
 #gbody .abar:not(:has(.abtn:not([data-r="reset"]):not([data-r="clear"])))  {display:none}
