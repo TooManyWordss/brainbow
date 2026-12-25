@@ -2,7 +2,7 @@
 /* ---------- global actions ---------- */
 onAct({
   nav:d=>setView(d.v),
-  open:d=>{ sfx('open'); openGame(d.g); },
+  open:(d,el)=>{ const at=MOTION.markAt(el); sfx('open'); openGame(d.g); MOTION.markFrom(at); },
   replay:d=>{ sfx('start'); openGame(d.g); startPlay(); },
   play:()=>{ sfx('start'); startPlay(); },
   howto:()=>openHowTo(),
