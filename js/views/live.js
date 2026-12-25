@@ -32,6 +32,16 @@ function lbSkeleton(msg){
   const row=w=>'<div class="skelrow"><span class="sk c"></span><span style="flex:1;display:grid;gap:6px"><span class="sk" style="width:'+w+'%"></span><span class="sk" style="width:34%;height:10px"></span></span><span class="sk" style="width:44px"></span></div>';
   return '<div class="card lbcard" role="status" aria-label="'+esc(msg)+'" aria-busy="true">'+row(52)+row(64)+row(44)+'</div><p class="lbnote">'+esc(msg)+'</p>';
 }
+/* one line above the board: the next player to catch, your lead at #1, or what the top 100 still takes */
+function lbChase(rows,scope){
+  if(!UID||S.rankHidden||!Array.isArray(rows)||rows.length<2) return '';
+  const p=r=>Number(r&&r.points)||0, n=v=>'<b class="num">'+v+' '+(v===1?'pt':'pts')+'</b>', i=myRank(rows);
+  let t='';
+  if(i>0) t=n(p(rows[i-1])-p(rows[i])+1)+' to pass '+esc(rows[i-1].name||'Player')+' for #'+i;
+  else if(i===0){ const lead=p(rows[0])-p(rows[1]); t=lead>0?'You lead by '+n(lead):'Level with '+esc(rows[1].name||'Player')+' at the top'; }
+  else if(scope!=='weekly'&&rows.length>=100){ const need=p(rows[rows.length-1])-p(meRow())+1; if(need>0) t=n(need)+' to reach the top '+rows.length; }
+  return t?'<p class="lbchase">'+t+'</p>':'';
+}
 function vLive(){
   const scope=(typeof lbScope!=='undefined'&&lbScope)?lbScope:'global';
   const isRest=typeof CLOUD!=='undefined'&&CLOUD&&CLOUD.mode==='rest';
@@ -89,7 +99,7 @@ function vLive(){
   const note = S.prefs.needSignIn?'<p class="lbnote">Sign in again in Profile to count for Ranks.</p>':
     syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
     (lbLive?'<p class="lbnote">'+liveNote+'</p>':'');
-  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+scopeSeg+body+note;
+  return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+scopeSeg+(lbErr&&!lbRows?'':lbChase(rows,scope))+body+note;
 }
 if(typeof onAct==='function') onAct({
   lbscope:(d)=>{ if(typeof setLeaderboardScope==='function'){ setLeaderboardScope(d.k); if(typeof sfx==='function') sfx('tap'); } renderView(); }
