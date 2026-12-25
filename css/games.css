@@ -71,9 +71,7 @@
 .clear .cbig{font-family:var(--f-display);font-weight:800;font-size:26px}
 .clear .cpts{font-weight:700;color:var(--ct);margin-top:2px}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:46;overflow:hidden}
-.confetti i{position:absolute;left:50%;top:36%;width:9px;height:13px;border-radius:3px;animation:burst var(--d) cubic-bezier(.15,.7,.4,1) forwards}
-.confetti i.star{width:15px;height:15px;border-radius:0;clip-path:polygon(50% 0%,64% 34%,100% 38%,72% 62%,80% 98%,50% 79%,20% 98%,28% 62%,0% 38%,36% 34%)}
-@keyframes burst{0%{transform:translate(0,0) rotate(0);opacity:1}35%{transform:translate(var(--x),var(--y)) rotate(calc(var(--r) * .4))}100%{transform:translate(calc(var(--x) * 1.4),70vh) rotate(var(--r));opacity:0}}
+.confetti i{position:absolute;left:50%;top:36%;width:9px;height:13px;border-radius:3px;animation:burst var(--d) cubic-bezier(.15,.7,.4,1) forwards}@keyframes burst{0%{transform:translate(0,0) rotate(0);opacity:1}35%{transform:translate(var(--x),var(--y)) rotate(calc(var(--r) * .4))}100%{transform:translate(calc(var(--x) * 1.4),70vh) rotate(var(--r));opacity:0}}
 
 /* Word Ripple — clean native-keyboard letter tiles, zero pre-built keyboard */
 .wrwrap{gap:14px}

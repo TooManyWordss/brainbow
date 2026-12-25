@@ -122,7 +122,7 @@ function drawResult(R){
       '<span>Solving <b class="num">'+R.skillPts+'</b>/'+SKILL_MAX+'</span><span>Speed <b class="num">'+R.speedPts+'</b>/'+SPEED_MAX+'</span></div>'+
     '<div class="rstats">'+
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+timeSub+'</small></div>'+
-        '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
+        '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span><i class="sn plus" id="rgold">'+R.reward+'</i></b><small>'+goldSub+'</small></div>'+
         (streakUp?'<div class="rst streak"><span>Streak</span><b class="num">'+FLAME.svg()+'<i class="sn">'+S.streakN+'</i></b><small>'+(R.usedStreakFreeze?'Freeze used':S.streakN>1?'days in a row':'Day one')+'</small></div>':'')+
     '</div>'+
       (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
@@ -140,6 +140,8 @@ function drawResult(R){
     sfx(tune);
   } else {
     gLater(()=>sfx(tune),260);
-    if(R.reward>0) gLater(()=>sfx('coin'),780);
+    /* gold pays out: the coin spins while the amount counts up */
+    if(R.reward>0){ const n=$('#rgold'); n.textContent=0;
+      gLater(()=>{ sfx('coin'); MOTION.coin(n.parentNode.querySelector('.coinic')); countUp(n,R.reward,500); },780); }
   }
 }

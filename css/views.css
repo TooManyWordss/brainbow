@@ -44,6 +44,13 @@
 .step small{font-family:var(--f-body);font-size:12px;font-weight:700;letter-spacing:0;margin-top:2px}
 .podium.skel .step{background:var(--inset)}
 .podium.skel .sk.ava{border-radius:50%}
+/* the leader's crown, in the coin's three tones */
+.crown{display:block;width:34px;height:28px;margin-bottom:2px}
+.crown .k1{fill:#D08200}.crown .k2{fill:#F5B014;stroke:#F5B014;stroke-width:1.6;stroke-linejoin:round}.crown .k3{fill:#FFE27A}
+/* places gained since the last look */
+.up{display:flex;align-items:center;justify-content:center;gap:2px;font-family:var(--f-body);font-size:12px;font-weight:750;line-height:1.1;letter-spacing:0;color:var(--good)}
+.up svg{width:8px;height:8px}
+.step .up{display:inline-flex;margin-left:5px;color:inherit}
 .flag{font-weight:400}
 
 .lbcard{padding:0;overflow:hidden}
@@ -51,7 +58,7 @@
 .lbrow:last-child{border-bottom:none}
 .lbrow .rk{width:28px;flex:none;text-align:center;font-family:var(--f-display);font-weight:800;font-size:17px;letter-spacing:-.015em;color:var(--mut)}
 .lbrow .ava{width:36px;height:36px}
-.lbrow.me{background:var(--inset)}
+.lbrow.me{position:relative;z-index:1;background:var(--inset)}
 .lbrow.me .rk{color:var(--ink)}
 .lbwho{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
 .lbname{display:block;min-width:0;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

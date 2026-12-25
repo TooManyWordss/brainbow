@@ -85,6 +85,11 @@ the tab marker.
 - Move only `transform` and `opacity`. One family of easing: `--ease` in, `--ease-in` out, `--press` for pressing.
 - Press 90ms, state change 180ms, movement 320ms. Nothing the player waits for is longer than about half a second.
 - Motion explains: the wordmark travels from its band to the start screen, a wrong answer shakes, a score counts up.
+- **Icons act once, when their thing happens, then rest.** The flame burns when the streak grows, the coin turns when gold
+  is paid, your row climbs when you gain places, the picked tab's icon does what it stands for. The resting icon is always
+  the last frame. If nothing happened, nothing moves.
+- Reward icons (flame, coin, crown, ice) share one style: flat shapes in three tones, dark outside to light inside. Icons
+  for controls stay single-colour lines.
 - Nothing loops on screens the player reads. The one exception is the slow star field behind Globe Drop in dark mode,
   which stops while paused.
 - With reduced motion switched on, everything shows its final state at once.
