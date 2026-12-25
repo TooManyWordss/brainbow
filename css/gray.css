@@ -141,6 +141,25 @@
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
 #gameovl .btn.ibig,#gameovl .btn.primary:not(:disabled){background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+/* states keep their own colours. The base rules above are scoped with #gameovl, so without these lines they would
+   win over a filled slot, a matched letter, a wrong answer or a chosen tab (white words on white in dark mode) */
+#gameovl .tts.full,#gameovl .lslot.full{background:var(--card);border-color:var(--line)}
+#gameovl .tts.lock{background:var(--cs);border-color:var(--c)}
+#gameovl .tts.good{border-color:var(--good)}
+#gameovl .tts.bad{border-color:var(--bad)}
+#gameovl .tts.held{border-color:#FFD43B}
+#gameovl .goalrow span.g.hit{color:var(--good);border:1.5px solid var(--good)}
+#gameovl .chrow.now .chin.filled{background:var(--card);border-color:transparent;color:var(--ink)}
+#gameovl .chrow.now.bad .chin.filled{background:color-mix(in srgb,var(--bad) 12%,var(--card));border-color:var(--bad);color:var(--bad)}
+#gameovl .chrow.now .chin:focus{border-color:#FFD43B}
+#gameovl .dropzone.dropover{border-color:var(--c)}
+#gameovl .pips i.done,#gameovl .seqdots i.done{background:var(--g-ink)}
+#gameovl .pdots i.now{background:#FFD43B}
+#gameovl .cnsw button.on{color:#2B2140}
+#gameovl .llword.on,#gameovl .lll.on{color:#23305C}
+#gameovl .llq.on{background:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+#gameovl .ppc.on .ppshine{stroke:transparent}
+#gameovl .sfb.done .sft{box-shadow:none}
 /* a hint pulses in ink (its white ring disappeared on light grey) */
 #gameovl .hintglow{animation-name:hintg}
 @keyframes hintg{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g-ink) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
