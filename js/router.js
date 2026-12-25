@@ -57,7 +57,7 @@ function renderHeader(){
     d8.setAttribute('role','img'); d8.setAttribute('aria-label',lit.size+' of '+PLAYABLE.length+' intelligences trained today');
   }
   if(hdrPainted && !$('#gameovl').hidden) return;
-  MOTION.count($('#streakN'),S.streakN,hdrPainted); MOTION.count($('#coinN'),S.coins,hdrPainted);
+  paintStreakPill(); MOTION.count($('#streakN'),streakInfo().n,hdrPainted); MOTION.count($('#coinN'),S.coins,hdrPainted);
   hdrPainted=true;
   /* the little plus means "buy gold": only where something is for sale */
   const shop=shopMode()!=='none', plus=$('#coinPill .hplus'); if(plus) plus.hidden=!shop;

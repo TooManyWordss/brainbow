@@ -23,7 +23,7 @@ if(window.matchMedia){
 }
 
 /* a short buzz to match each sound; phones without vibration (iOS Safari) simply skip it */
-const HAPTICS={tap:8,open:8,start:12,good:[12,40,12],bad:30,solved:[15,50,30],win:[15,50,15,50,30]};
+const HAPTICS={tap:8,open:8,start:12,good:[12,40,12],bad:30,solved:[15,50,30],win:[15,50,15,50,30],streak:[10,60,18]};
 const canVibrate=()=>(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative)||typeof navigator.vibrate==='function';
 function haptic(kind){
   if(!S.prefs.haptics||!canVibrate()||!HAPTICS[kind]) return;

@@ -69,7 +69,7 @@ function buildDailyShareText(dateStr){
   const list=typeof dayBoard==='function'?dayBoard(d):[];
   const solvedCount=list.filter(x=>done[x.id]!=null).length;
   const spec=shareSpectrumBar(d);
-  const streak=(typeof S!=='undefined'&&S&&S.streakN!=null)?S.streakN:0;
+  const streak=typeof streakInfo==='function'?streakInfo().n:0;
   return [
     'Brainbow · '+shareDateLabel(d),
     'Daily Spectrum: '+spec.count+'/'+spec.of+' · '+solvedCount+'/'+list.length+' solved',

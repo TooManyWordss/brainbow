@@ -105,7 +105,7 @@ function drawResult(R){
   const under=R.prevAvg!=null&&!R.failed?Math.floor(R.prevAvg-R.secs):0;
   const timeSub=R.prevAvg==null?'First solve':under>=1?(under<100?under+'s':fmtT(under))+' under avg':'Avg '+fmtT(R.prevAvg);
   /* the day's first solve is the one that moves the streak */
-  const streakUp=isFirst&&!R.failed&&isToday()&&S.streakLast===todayStr()&&S.today.ids.length===1&&!R.usedStreakFreeze;
+  const streakUp=isFirst&&!R.failed&&isToday()&&S.streakLast===todayStr()&&S.today.ids.length===1;
   const goldSub=R.failed?'Needs a solve':R.reward===0?'Daily replay cap'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
@@ -123,10 +123,9 @@ function drawResult(R){
     '<div class="rstats">'+
         '<div class="rst"><span>Time</span><b class="num">'+fmtT(R.secs)+'</b><small>'+timeSub+'</small></div>'+
         '<div class="rst"><span>Gold</span><b class="num"><span class="coinic" aria-hidden="true"></span>+'+R.reward+'</b><small>'+goldSub+'</small></div>'+
-        (streakUp?'<div class="rst"><span>Streak</span><b class="num">'+S.streakN+'</b><small>'+(S.streakN>1?'days in a row':'Day one')+'</small></div>':'')+
+        (streakUp?'<div class="rst streak"><span>Streak</span><b class="num">'+FLAME.svg()+'<i class="sn">'+S.streakN+'</i></b><small>'+(R.usedStreakFreeze?'Freeze used':S.streakN>1?'days in a row':'Day one')+'</small></div>':'')+
     '</div>'+
       (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
-      (R.usedStreakFreeze?'<div class="rnote">Streak Freeze used · Streak saved at '+S.streakN+' '+(S.streakN===1?'day':'days')+'</div>':'')+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
       '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+
@@ -134,6 +133,7 @@ function drawResult(R){
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
+  if(streakUp) streakMoment(body.querySelector('.result'),S.streakN,!!R.usedStreakFreeze);
   if(st>=2||R.justCompletedSpectrum) burst(st===3||R.justCompletedSpectrum?60:34);
   const tune=R.failed||R.score<20?'over':st===3?'win':'solved';
   if(reducedMotion()){

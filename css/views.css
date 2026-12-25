@@ -306,3 +306,20 @@ a.setrow{box-sizing:border-box;text-decoration:none;color:inherit}
 .goldline{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0;font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.025em}
 .goldline .coinic{width:26px;height:26px}
 .cdlg .cerr{color:var(--danger);font-size:14px;font-weight:600}
+
+/* ===== the streak sheet ===== */
+.stk{display:flex;flex-direction:column;align-items:center;text-align:center;padding:var(--s2) 0 var(--s6)}
+.stk-f{display:block;padding:var(--s2);border-radius:var(--r-md)}
+.stk-f .flame{width:92px;height:92px}
+.stk-n{font-family:var(--f-display);font-weight:800;font-size:56px;line-height:1;letter-spacing:-.045em;margin-top:var(--s2)}
+.stk-l{font-weight:650;color:var(--mut);margin-top:var(--s1)}
+.stk p{margin:var(--s4) 0 0;max-width:32ch;text-wrap:balance}
+.stk-w{list-style:none;display:grid;grid-template-columns:repeat(7,1fr);margin:0;padding:var(--s4) 0;border:solid var(--line);border-width:1px 0}
+.stk-w li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut)}
+.stk-w li.now{color:var(--ink);font-weight:750}
+.stk-w .flame{width:26px;height:26px}
+.stk-w .none .flame{opacity:.55}
+.stk-z{display:flex;align-items:center;gap:var(--s3);padding:var(--s4) 0}
+.stk-z .flame{width:28px;height:28px;margin:0 var(--s1)}
+.stk-z b,.stk-z .small{display:block}
+@media (max-height:620px){.stk{padding-bottom:var(--s4)}.stk-f .flame{width:64px;height:64px}.stk-n{font-size:44px}.stk p{margin-top:var(--s2)}.stk-w,.stk-z{padding:var(--s3) 0}}

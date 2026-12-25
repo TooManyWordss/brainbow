@@ -246,6 +246,6 @@ function statsHTML(){
   const list=dayBoard(todayStr()), done=dayDone(todayStr()), n=list.filter(g=>done[g.id]!=null).length;
   const stat=(v,l)=>'<div class="stat"><b class="num">'+Number(v||0).toLocaleString()+'</b><span>'+l+'</span></div>';
   return '<div class="card statcard"><div class="statgrid">'+
-      stat(S.points,'Points')+stat(S.iq,'Mind')+stat(S.streakN,'Streak')+stat(S.solved,'Solved')+'</div>'+
+      stat(S.points,'Points')+stat(S.iq,'Mind')+stat(streakInfo().n,'Streak')+stat(S.solved,'Solved')+'</div>'+
     '<div class="statday"><span>Solved today</span><b class="num">'+n+' of '+list.length+'</b></div></div>';
 }
