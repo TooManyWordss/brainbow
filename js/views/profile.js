@@ -4,7 +4,6 @@ function priceTag(p){ return p===0?'<span class="price muted">owned</span>':'<sp
 /* --- 3D character creator (compact half-body Profile by default; full-body Studio with zoom-to-part on Customize) --- */
 let avEdit=false, avTab='presets', avDraft=null, avCam='full';
 const AV_MODES=['bust','head','full'];
-const AV_MODE_LBL={bust:'Half body',head:'Head only',full:'Full body'};
 /* Interactive focus zones inside Customize: tap any part to zoom the 3D camera right to it */
 const AV_FOCUSES=[
   ['full','Full'],
@@ -41,50 +40,26 @@ const LOCKIC='<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" widt
 const WAVE_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 11.5V6a1.5 1.5 0 0 0-3 0v4"/><path d="M15.5 10V4.5a1.5 1.5 0 0 0-3 0V10"/><path d="M12.5 10V5.5a1.5 1.5 0 0 0-3 0V12"/><path d="M9.5 12v-1.5a1.5 1.5 0 0 0-3 0V15a6 6 0 0 0 12 0v-3.5"/></svg>';
 const INK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 12l7-5M12 12v9M12 12L5 7"/></svg>';
 const EDIT_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const HEAD_IC='<svg class="bic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>';
 
 const PLUS_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.1 6.1 6.1 2.1-6.1 2.1L12 19.4l-2.1-6.1L3.8 11.2l6.1-2.1z"/></svg>';
-const ACCT_OK_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-const ACCT_STAR_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 15V10.5M9.8 12.6 12 10.4l2.2 2.2"/></svg>'; /* cloud save (stars are gone) */
-function accountSectionHTML(){
-  const signedIn=typeof isSignedInAccount==='function'&&isSignedInAccount();
-  if(signedIn&&S.prefs.needSignIn){
-    return '<div class="secthead">Account</div><div class="card acct-card acct-signed"><div class="acct-row"><div class="acct-info">'+
-      '<div class="acct-email">'+esc((S.account&&S.account.email)||'Signed out')+'</div>'+
-      '<div class="acct-meta"><span class="muted small">Sign in again to back up what you play</span></div></div>'+
-      '<button class="btn sm primary" data-act="openauth" data-k="login">Sign in</button></div></div>';
-  }
-  if(signedIn){
-    const rawP=String((S.account&&S.account.provider)||'email').toLowerCase();
-    const provLabel=rawP==='google'?'Google':rawP==='apple'?'Apple':rawP==='email'?'Email':(rawP.charAt(0).toUpperCase()+rawP.slice(1));
-    const fallbackAcct=(rawP==='apple'||rawP==='google')?(provLabel+' account'):'Signed in';
-    const email=(S.account&&S.account.email)||fallbackAcct;
-    return '<div class="secthead">Account</div>'+
-      '<div class="card acct-card acct-signed">'+
-        '<div class="acct-row">'+
-          '<span class="acct-ic ok" aria-hidden="true">'+ACCT_OK_IC+'</span>'+
-          '<div class="acct-info">'+
-            '<div class="acct-email">'+esc(email)+'</div>'+
-            '<div class="acct-meta"><span class="acct-prov">'+esc(provLabel)+'</span><span class="muted small">Synced across devices</span></div>'+
-          '</div>'+
-          '<button class="btn sm" data-act="authsignout">Sign out</button>'+
-        '</div>'+
-      '</div>';
-  }
-  return '<div class="secthead">Account</div>'+
-    '<div class="card acct-card acct-guest">'+
-      '<div class="acct-top">'+
-        '<span class="acct-ic star" aria-hidden="true">'+ACCT_STAR_IC+'</span>'+
-        '<div class="acct-info">'+
-          '<div class="acct-title">Save your progress &amp; streak</div>'+
-          '<p class="acct-desc">Create a free account to back up progress and sync across devices.</p>'+
-        '</div>'+
-      '</div>'+
-      '<div class="acct-acts">'+
-        '<button class="btn sm primary" data-act="openauth" data-k="signup">Sign up</button>'+
-        '<button class="btn sm" data-act="openauth" data-k="login">Sign in</button>'+
-      '</div>'+
-    '</div>';
+const CLOUD_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 15.5V11M9.8 13 12 10.8 14.2 13"/></svg>';
+/* what a player should act on sits high on Profile: a guest can save their progress, a signed-out player can sign
+   back in. Someone already signed in has nothing to do, so their account is a row further down (js/settings.js). */
+const acctOn=()=>typeof isSignedInAccount==='function'&&isSignedInAccount()&&!S.prefs.needSignIn;
+function acctName(){
+  const p=String((S.account&&S.account.provider)||'email').toLowerCase();
+  return (S.account&&S.account.email)||(p==='apple'?'Apple account':p==='google'?'Google account':'Signed in');
+}
+function accountAskHTML(){
+  if(acctOn()) return '';
+  const back=S.prefs.needSignIn&&S.account;
+  return '<div class="card acctask"><span class="acct-ic" aria-hidden="true">'+CLOUD_IC+'</span>'+
+    '<div class="acct-info"><b>'+(back?'You’re signed out':'Save your progress')+'</b>'+
+      '<span>'+(back?'Sign in again to back up what you play':'A free account keeps your streak and score on every device')+'</span></div>'+
+    '<div class="acct-acts">'+
+      (back?'<button class="btn sm primary" data-act="openauth" data-k="login">Sign in</button>'
+        :'<button class="btn sm primary" data-act="openauth" data-k="signup">Sign up</button><button class="btn sm" data-act="openauth" data-k="login">Sign in</button>')+
+    '</div></div>';
 }
 function avMode(){
   const m=S.prefs && S.prefs.avatarMode;
@@ -194,7 +169,6 @@ function setAvMode(next){
 function vProfile(){
   if(typeof ensureFreezeRefill==='function') ensureFreezeRefill();
   if(!avEdit||!avDraft) avDraft=Object.assign({},S.avatar);
-  const m=avMode();
   const plan=PLANS[S.premiumPlan]||PLANS.annual;
   const bg=ABGS[(avEdit?avDraft:S.avatar).bg]||ABGS[0];
 
@@ -204,7 +178,6 @@ function vProfile(){
         '<div class="avhead">'+
           '<div class="avmeta">'+
             '<div class="avt">Avatar Studio</div>'+
-            '<div class="muted small">Full 3D. Pick a view below to zoom.</div>'+
           '</div>'+
           '<span class="avhead-acts">'+
             '<button class="btn sm" data-act="avrand" aria-label="Shuffle look">'+DICE_IC+'Shuffle</button>'+
@@ -231,14 +204,13 @@ function vProfile(){
           :avatarHTML(S.avatar,'big',S.premium))+
         '<div class="avmeta">'+
           '<div class="avname">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
-          '<div class="avsub"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?'<span class="chip" style="background:transparent;box-shadow:inset 0 0 0 1px var(--line-2)">Plus</span>':'')+
-            '<span class="muted small">'+(DBNS&&UID&&!syncBlocked?'Worldwide':'On device')+'</span></div>'+
-          '<div class="avquick">'+
-            '<button class="btn sm primary" data-act="avedit">'+EDIT_IC+'Customize</button>'+
-            (AV3D.ok?'<button class="btn sm" data-act="avmode" title="Profile card view: Half body, Head only or Full body" aria-label="Profile card view: '+AV_MODE_LBL[m]+'. Tap to change">'+HEAD_IC+AV_MODE_LBL[m]+'</button>':'')+
-          '</div>'+
+          '<div class="avsub"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?'<span class="chip line">Plus</span>':'')+'</div>'+
+          '<button class="btn sm avgo" data-act="avedit">'+EDIT_IC+'Customize</button>'+
         '</div>'+
       '</div>';
+
+  /* the Studio has the screen to itself; Done brings the rest of Profile back */
+  if(avEdit) return heroCard;
 
   /* gold and Plus: slim rows in one card (what gold is for, or the shop where there is one, lives in the gold sheet) */
   const freezes=S.streakFreezes||0, shop=shopMode();
@@ -251,16 +223,11 @@ function vProfile(){
     :'<button class="setrow" data-act="paywall">'+plusMark+'<span class="lbl">Brainbow Plus<small>Full 12-month archive, 2 monthly freezes, all avatar items and 2× gold</small></span>'+CHEV+'</button>';
 
   return heroCard+
-    '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid">'+
-      '<div class="stat" style="--sc:var(--star)"><b class="num">'+S.points+'</b><span>Points</span></div>'+
-      '<div class="stat" style="--sc:var(--w4)"><b class="num">'+S.iq+'</b><span>Mind</span></div>'+
-      '<div class="stat" style="--sc:var(--sun)"><b class="num">'+S.streakN+'</b><span>Streak</span></div>'+
-      '<div class="stat" style="--sc:var(--w7)"><b class="num">'+S.solved+'</b><span>Solves</span></div></div></div>'+
-    todayStatsHTML()+
+    statsHTML()+
+    accountAskHTML()+
     '<div class="secthead">About you</div><div class="card">'+
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
       '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
-    accountSectionHTML()+
     '<div class="secthead">'+(plusRow?'Gold and Plus':'Gold')+(shop==='demo'?' · tester':'')+'</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
     adminSectionHTML()+
     settingsHTML();
@@ -274,10 +241,11 @@ function wireProfile(){
     renderView(); toast('Name updated'); });
 }
 
-/* today's solved puzzles on the board (stars were removed from the game) */
-function todayStatsHTML(){
+/* four lifetime numbers, with today's progress as the quiet line under them */
+function statsHTML(){
   const list=dayBoard(todayStr()), done=dayDone(todayStr()), n=list.filter(g=>done[g.id]!=null).length;
-  return '<div class="card statcard" style="margin-top:var(--s3)"><div class="statgrid" style="grid-template-columns:1fr">'+
-    '<div class="stat" style="--sc:var(--w4)"><b class="num">'+n+'<small class="muted" style="font-size:.6em"> /'+list.length+'</small></b><span>Solved today</span></div>'+
-  '</div></div>';
+  const stat=(v,l)=>'<div class="stat"><b class="num">'+Number(v||0).toLocaleString()+'</b><span>'+l+'</span></div>';
+  return '<div class="card statcard"><div class="statgrid">'+
+      stat(S.points,'Points')+stat(S.iq,'Mind')+stat(S.streakN,'Streak')+stat(S.solved,'Solved')+'</div>'+
+    '<div class="statday"><span>Solved today</span><b class="num">'+n+' of '+list.length+'</b></div></div>';
 }

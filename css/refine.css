@@ -6,13 +6,6 @@
 .rb .ltok{background:rgba(255,255,255,.16);border:0;box-shadow:none;padding:4px 9px}
 .rb .ltok b{font-size:12.5px}
 
-/* stats: no coloured strip over each number; the numbers and labels carry the meaning */
-.stat::before{display:none}
-
-/* no rainbow strips or tinted gradients on cards */
-.acct-card.acct-guest::before{display:none}
-.acct-card.acct-guest{background:var(--card);padding-top:var(--s4)}
-
 /* bottom nav: one active colour for every tab (the brand accent), no coloured glow, chunky game-style icons */
 .navind{top:4px;height:37px}
 .navind i{width:64px;box-shadow:none}
