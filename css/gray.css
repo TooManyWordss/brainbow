@@ -10,24 +10,24 @@
 #gameovl .gpill.good{color:var(--g-ink)}
 #gameovl .gpill.bad{color:var(--g-ink)}
 #gameovl .gstage{background:color-mix(in srgb,var(--g-sh) 18%,transparent);border:1.5px solid color-mix(in srgb,var(--g-ink) 16%,transparent)}
-#gameovl .tac.sel{box-shadow:none}
-#gameovl .tac.sel:not(:disabled):active{box-shadow:none}
-#gameovl .tac.good{box-shadow:none}
-#gameovl .tac.bad{box-shadow:none}
+#gameovl .tac.sel{box-shadow:0 5px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 3px rgba(255,212,59,.45)}
+#gameovl .tac.sel:not(:disabled):active{box-shadow:0 1px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 3px rgba(255,212,59,.45)}
+#gameovl .tac.good{box-shadow:0 4px 0 color-mix(in srgb,var(--good) 65%,#000)}
+#gameovl .tac.bad{box-shadow:0 4px 0 color-mix(in srgb,var(--bad) 65%,#000)}
 #gameovl .wrpill{background:color-mix(in srgb,var(--g-sh) 22%,transparent);color:var(--g-ink)}
 #gameovl .wrgoal{background:color-mix(in srgb,var(--g-sh) 18%,transparent);border:1px solid color-mix(in srgb,var(--g-ink) 16%,transparent)}
 #gameovl .wrg-lbl{color:color-mix(in srgb,var(--g-ink) 82%,transparent)}
 #gameovl .wrg-hit{color:color-mix(in srgb,var(--g-ink) 90%,transparent)}
 #gameovl .ladder .rung.cur{background:color-mix(in srgb,var(--g-ink) 12%,transparent);color:var(--g-ink);border-color:color-mix(in srgb,var(--g-ink) 40%,transparent)}
 #gameovl .wrcard{background:color-mix(in srgb,var(--g-sh) 16%,transparent);border:1.5px solid color-mix(in srgb,var(--g-ink) 18%,transparent)}
-#gameovl .wtile.sel{box-shadow:none}
+#gameovl .wtile.sel{box-shadow:0 5px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 3px rgba(255,212,59,.45)}
 #gameovl .wrtip{color:color-mix(in srgb,var(--g-ink) 88%,transparent)}
 #gameovl .ttgoal{color:var(--g-ink)}
 #gameovl .ttrow{background:color-mix(in srgb,var(--g-sh) 18%,transparent);color:var(--g-ink)}
 #gameovl .tts{background:color-mix(in srgb,var(--g-ink) 12%,transparent);border-color:color-mix(in srgb,var(--g-ink) 68%,transparent)}
-#gameovl .tts.held{box-shadow:none}
+#gameovl .tts.held{box-shadow:0 0 0 3px rgba(255,212,59,.6)}
 #gameovl .gcell.phead{outline:2.5px solid var(--g-ink)}
-#gameovl .stepper.sel{box-shadow:none}
+#gameovl .stepper.sel{box-shadow:0 5px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 3px rgba(255,212,59,.45)}
 #gameovl .tpen{background:color-mix(in srgb,var(--g-sh) 22%,transparent);color:var(--g-ink)}
 #gameovl .tbadge{color:var(--g-ink);background:color-mix(in srgb,var(--g-sh) 22%,transparent)}
 #gameovl .trailgrid.masked .tmask{background:color-mix(in srgb,var(--g-ink) 10%,transparent);border:1.5px solid color-mix(in srgb,var(--g-ink) 25%,transparent);color:color-mix(in srgb,var(--g-ink) 55%,transparent)}
@@ -52,7 +52,7 @@
 #gameovl .cw{color:var(--g-ink)}
 #gameovl .chrow.done .cht{background:color-mix(in srgb,var(--g-ink) 48%,transparent)}
 #gameovl .chrow.now .chin{background:color-mix(in srgb,var(--g-ink) 11%,transparent);border-color:color-mix(in srgb,var(--g-ink) 54%,transparent);color:var(--g-ink)}
-#gameovl .chrow.now .chin:focus{box-shadow:none}
+#gameovl .chrow.now .chin:focus{box-shadow:0 0 0 3px rgba(255,212,59,.45)}
 #gameovl .chrow.later .chdot{background:color-mix(in srgb,var(--g-ink) 16%,transparent)}
 #gameovl .ppbar{color:var(--g-ink)}
 #gameovl .ppgrid{background:color-mix(in srgb,var(--g-sh) 20%,transparent)}
@@ -64,7 +64,7 @@
 #gameovl .glcv:focus-visible{outline:3px solid var(--g-ink)}
 #gameovl .glz{background:color-mix(in srgb,var(--g-ink) 52%,transparent)}
 #gameovl .skb.blank{background:color-mix(in srgb,var(--g-ink) 12%,transparent);color:var(--g-ink);border-color:color-mix(in srgb,var(--g-ink) 45%,transparent)}
-#gameovl .skb.sel{box-shadow:none}
+#gameovl .skb.sel{box-shadow:0 0 0 3px rgba(255,212,59,.45)}
 #gameovl .spgrid{box-shadow:none}
 #gameovl .spk{border:3px solid var(--g-ink);color:color-mix(in srgb,var(--g-ink) 92%,transparent)}
 #gameovl .sfb{background:color-mix(in srgb,var(--g-sh) 28%,transparent);box-shadow:none}
@@ -74,9 +74,11 @@
 #gameovl .slc::after{background:color-mix(in srgb,var(--g-ink) 9%,transparent)}
 #gameovl .slk span{box-shadow:none}
 #gameovl .slk:not(.me) span::after{background:color-mix(in srgb,var(--g-ink) 28%,transparent)}
-#gameovl .slk.hintglow span{box-shadow:none}
+#gameovl .slk:focus-visible span{box-shadow:0 0 0 3px #FFD43B}
+#gameovl .slk.hintglow span{box-shadow:0 0 0 4px #FFD43B,0 0 18px 4px rgba(255,212,59,.7)}
 #gameovl .slx svg{color:var(--g-ink)}
 #gameovl .plb{box-shadow:none}
+#gameovl .plp.hintglow::before{box-shadow:0 0 0 4px #FFD43B}
 #gameovl .cnb{box-shadow:none}
 #gameovl .cnc:focus-visible{outline:3px solid var(--g-ink)}
 #gameovl .cnlives .on svg{stroke:var(--g-ink)}
@@ -85,10 +87,11 @@
 #gameovl .llq{background:color-mix(in srgb,var(--g-ink) 13%,transparent);box-shadow:none}
 #gameovl .llword{color:var(--g-ink)}
 #gameovl .llwheel{background:color-mix(in srgb,var(--g-sh) 26%,transparent);box-shadow:none}
+#gameovl .llwheel:focus-visible{box-shadow:0 0 0 4px #FFD43B}
 #gameovl .lll{color:var(--g-ink)}
 #gameovl .llmix{background:color-mix(in srgb,var(--g-ink) 9%,transparent);color:var(--g-ink)}
 #gameovl .rnote{border-top:1px solid color-mix(in srgb,var(--g-ink) 14%,transparent)}
-#gameovl .digits .tac.cur{box-shadow:none}
+#gameovl .digits .tac.cur{box-shadow:0 3px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 2px rgba(255,212,59,.45)}
 /* from css/play.css */
 #gameovl .logo{color:var(--g-ink)}
 #gameovl .dbars i{background:color-mix(in srgb,var(--g-ink) 19%,transparent)}
@@ -159,6 +162,9 @@
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
 #gameovl .btn.ibig{background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+/* a hint pulses in ink (its white ring disappeared on light grey) */
+#gameovl .hintglow{animation-name:hintg}
+@keyframes hintg{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g-ink) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
 #gameovl .btn.iline{border-color:color-mix(in srgb,var(--g-ink) 22%,transparent);color:var(--g-ink)}
 #gameovl .abtn{background:var(--g-chip);color:var(--g-ink)}
 /* the start screen's wordmark: light grey draws it in the game's colour with cut-outs in the grey;

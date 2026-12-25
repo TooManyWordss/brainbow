@@ -7,6 +7,8 @@ SRC = ['css/games.css', 'css/play.css', 'css/refine.css']
 WHITE = r'(?:#fff\b|#ffffff\b|#FFF\b|#FFFFFF\b|\bwhite\b)'
 RGBA_W = r'rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*([\d.]+)\s*\)'
 
+STATE = re.compile(r'\.(?:sel|good|bad|held|cur|hintglow)\b|:focus')
+
 def strip_comments(s): return re.sub(r'/\*.*?\*/', '', s, flags=re.S)
 
 def blocks(css):
@@ -56,7 +58,12 @@ def convert_rule(sel, body):
             # dark washes: lighter on light grey (--g-sh is ink at 35%), unchanged on dark grey
             nv = re.sub(r'rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*([\d.]+)\s*\)', lambda m: 'color-mix(in srgb,var(--g-sh) %d%%,transparent)' % round(float(m.group(1))*100), nv)
         elif p == 'box-shadow' or p == 'text-shadow':
-            if 'rgba(255' in nv.replace(' ', ''): nv = 'none'
+            if STATE.search(sel):                            # picked, right, wrong, hinted: keep the lip and ring, drop only white ones
+                keep = [x for x in re.split(r',(?![^()]*(?:\([^()]*\)[^()]*)*\))', nv) if not re.search(RGBA_W, x)]
+                nv = ','.join(keep) or 'none'
+                if 'FFD43B' in nv or '255,212,59' in nv:         # re-emitted, or a base rule above (#gameovl .slk span) would win
+                    out.append('box-shadow:' + nv); continue
+            elif 'rgba(255' in nv.replace(' ', ''): nv = 'none'
         if nv != v: out.append('%s:%s' % (p, nv))
     if not out: return None
     sels = []
@@ -104,6 +111,9 @@ TAIL = """
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
 #gameovl .btn.ibig{background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+/* a hint pulses in ink (its white ring disappeared on light grey) */
+#gameovl .hintglow{animation-name:hintg}
+@keyframes hintg{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g-ink) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
 #gameovl .btn.iline{border-color:color-mix(in srgb,var(--g-ink) 22%,transparent);color:var(--g-ink)}
 #gameovl .abtn{background:var(--g-chip);color:var(--g-ink)}
 /* the start screen's wordmark: light grey draws it in the game's colour with cut-outs in the grey;
