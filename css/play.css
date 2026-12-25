@@ -14,9 +14,6 @@
 .logo.xl{--lg:42px}.logo.sm{--lg:19px}
 /* the title screen keeps a playful tilt on the badge; everywhere else it sits square */
 .ihero .lgic{transform:rotate(-6deg)}
-/* on a light card (how-to sheet) the logo takes the puzzle color */
-.howto .logo{color:var(--ink);--lgc:var(--c)}
-.howto .lgic{background:var(--c);color:#fff;box-shadow:0 3px 0 color-mix(in srgb,var(--c) 65%,#000)}
 
 /* five rising difficulty bars */
 .dbars{display:inline-flex;align-items:flex-end;gap:2px;margin-right:6px;vertical-align:-1px}
@@ -173,20 +170,18 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hbulb{color:#fff;background:var(--c)}}
 
 /* --- how to play sheet --- */
-.hlogo{display:flex;justify-content:center;margin:4px 0 2px}
 .hgoal{text-align:center;font-weight:600;font-size:16px;line-height:1.45;margin:0 6px 12px;text-wrap:balance}
 .acc{border-top:1px solid var(--line)}
 .acc summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 2px;font-weight:700;
   font-family:var(--f-display);font-size:17px;letter-spacing:-.015em;border-radius:var(--r-sm)}
 .acc summary::-webkit-details-marker{display:none}
-.acc summary::before{content:'';width:0;height:0;border-left:7px solid var(--c);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform var(--d-2) var(--ease)}
-.acc[open] summary::before{transform:rotate(90deg)}
+.acc summary::after{content:'';width:8px;height:8px;margin:-4px 5px 0 auto;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform var(--d-2) var(--ease)}
+.acc[open] summary::after{transform:translateY(4px) rotate(225deg)}
+@media (prefers-reduced-motion:reduce){.acc summary::after{transition:none}}
 .acc ul{margin:0 0 14px;padding-left:22px;color:var(--mut);display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.45}
 .howto>.btn.primary{min-height:50px;border-radius:var(--r-md);font-family:var(--f-display);font-weight:800;font-size:17px;letter-spacing:-.015em;
   background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 55%,#000);box-shadow:0 4px 0 var(--lip)}
 .howto>.btn.primary:not(:disabled):active{transform:translateY(4px)}
-:root[data-theme="dark"] .acc summary::before{border-left-color:var(--ink)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .acc summary::before{border-left-color:var(--ink)}}
 
 /* mini demos */
 .demo{height:150px;border-radius:var(--r-lg);background:color-mix(in srgb,var(--c) 12%,var(--card));border:1px solid color-mix(in srgb,var(--c) 22%,var(--card));

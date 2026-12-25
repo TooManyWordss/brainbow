@@ -99,11 +99,11 @@
 .pack .amt{display:inline-flex;align-items:center;gap:var(--s2);font-family:var(--f-display);font-weight:800;font-size:22px;letter-spacing:-.025em;line-height:1.1}
 .pack .amt .coinic{width:20px;height:20px}
 .pack .tag{display:block;margin-top:2px;font-size:12.5px;font-weight:700;color:var(--gold)}
-.pack .cost{margin-left:auto;display:inline-flex;align-items:center;min-height:36px;padding:4px var(--s4);font-weight:800;font-size:15px;
-  border:1.5px solid var(--ink);border-radius:var(--r-md);transition:transform var(--d-1) var(--press),background-color var(--d-2),color var(--d-2)}
+.pack .cost{margin-left:auto;display:inline-flex;align-items:center;min-height:36px;padding:4px var(--s3);font-weight:700;font-size:15px;
+  background:var(--inset);border-radius:var(--r-md);transition:transform var(--d-1) var(--press),background-color var(--d-2),color var(--d-2)}
 .pack:active{background:var(--inset)}
 .pack:active .cost{transform:scale(.95)}
-@media (hover:hover){.pack:hover{background:color-mix(in srgb,var(--inset) 55%,var(--card))}.pack:hover .cost{background:var(--ink);color:var(--accent-ink)}}
+@media (hover:hover){.pack:hover{background:color-mix(in srgb,var(--inset) 55%,var(--card))}.pack:hover .cost{background:var(--accent);color:var(--accent-ink)}}
 
 /* ---------- segmented control: selected side uses lively brand accent ---------- */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:var(--s1);background:var(--inset);border-radius:var(--r-md);padding:var(--s1)}
@@ -119,12 +119,11 @@
 }
 
 /* ---------- Brainbow Plus sheet ---------- */
-.plusmark{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s4);font-family:var(--f-display);font-weight:800;font-size:28px;letter-spacing:-.04em;line-height:1}
-.plusmark .ptag{font-family:var(--f-body);font-size:13px;font-weight:800;letter-spacing:0;color:#fff;
-  background:linear-gradient(110deg,#D93B30,#BD5A00,#268634,#2563D8,#6F45DC,#C82E72);border-radius:var(--r-sm);padding:4px 10px}
+.plusmark{display:flex;align-items:center;gap:var(--s2);font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.04em;line-height:1}
+.plusmark .ptag{font-family:var(--f-body);font-size:13px;font-weight:800;letter-spacing:0;color:var(--accent-ink);background:var(--accent);border-radius:var(--r-sm);padding:4px 9px}
 .perks{list-style:none;margin:var(--s5) 0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
 .perks li{display:flex;gap:var(--s3);align-items:flex-start;line-height:1.35}
-.perks .pi{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-md);flex:none;background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
+.perks .pi{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--r-md);flex:none;background:var(--inset);color:var(--ink)}
 .perks .pi svg{width:20px;height:20px}
 .perks b{display:block;font-weight:700}
 .perks .small{display:block}
