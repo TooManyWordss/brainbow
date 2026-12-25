@@ -260,7 +260,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
         '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
           '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
         gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
-        '<button class="btn glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
+        '<button class="btn primary glgo"'+(guess&&!shown?'':' disabled')+'>Drop pin</button></div>';
       cv=el.querySelector('.glcv'); const box=el.querySelector('.glbox');
       GL=globeGL(); css=Math.min(box.clientWidth||320,360,Math.max(250,innerHeight*.5));
       S=Math.round(Math.min(GL?1080:660,css*Math.min(GL?3:2,window.devicePixelRatio||1))/6)*6; /* a multiple of 3, so 3×3 blocks fit */

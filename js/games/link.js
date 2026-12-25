@@ -72,7 +72,7 @@
   function say(msg,kind){ el.querySelector('.lkmsg').innerHTML=gMsg(msg,kind); }
   function paint(){
     el.querySelectorAll('.lkc').forEach((b,i)=>{ const on=sel.includes(i); b.classList.toggle('sel',on); b.classList.toggle('out',out.has(i)); b.disabled=busy||out.has(i); b.setAttribute('aria-pressed',on); });
-    const c=el.querySelector('[data-cnt]'); c.textContent=sel.length+' / 3'; c.classList.toggle('gold',sel.length===3); el.querySelector('[data-r="ok"]').disabled=busy||sel.length!==3;
+    const c=el.querySelector('[data-cnt]'); c.innerHTML='<b>'+sel.length+'</b> / 3'; el.querySelector('[data-r="ok"]').disabled=busy||sel.length!==3;
   }
   function advance(){
     if(!busy) return;
