@@ -107,10 +107,10 @@ TAIL = """
 @media (hover:hover){#gameovl .pausescr .btn.iline.quiet:not(:disabled):hover{color:var(--g-ink);background:var(--g-chip);border-color:transparent}}
 #gameovl{color:var(--g-ink)}
 /* top bar and pills: soft ink chips instead of dark-on-colour */
-#gameovl .pbtn,#gameovl .pbtn.phint,#gameovl .ichip,#gameovl .pround,#gameovl .gpill:not(.gold):not(.good):not(.bad){background:var(--g-chip);color:var(--g-ink)}
+#gameovl .pbtn,#gameovl .pbtn.phint,#gameovl .ichip,#gameovl .pround{background:var(--g-chip);color:var(--g-ink)}
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
-#gameovl .btn.ibig{background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+#gameovl .btn.ibig,#gameovl .btn.primary:not(:disabled){background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
 /* a hint pulses in ink (its white ring disappeared on light grey) */
 #gameovl .hintglow{animation-name:hintg}
 @keyframes hintg{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g-ink) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
