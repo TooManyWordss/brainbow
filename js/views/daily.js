@@ -28,6 +28,11 @@ const SOLVED_GREY='#3A3650';
 let calMonth=null;
 let calOpen=false;
 
+/* time left until the next day's puzzles (they change at local midnight), kept current while Today is open */
+function nextIn(){ const n=new Date(), m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/60000)), h=Math.floor(m/60);
+  return h?h+'h '+(m%60)+'m':m+'m'; }
+setInterval(()=>{ if(!document.hidden) $$('.nextin').forEach(e=>{ e.textContent=nextIn(); }); },20000);
+
 onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); },
 });
@@ -95,7 +100,7 @@ function heroHTML(next, n, totalStars){
       '<div class="hero-kicker"><span class="hero-tag">'+(isToday()?'Full rainbow':'Archive complete')+'</span>'+
         '<span class="hero-cat num">'+n+' / '+n+'</span></div>'+
       '<h2 class="hero-name">All '+n+' puzzles solved!</h2>'+
-      '<p class="hero-sub">All '+n+' daily puzzles cleared. Come back tomorrow for a new rainbow.</p>'+
+      '<p class="hero-sub"><span>'+(isToday()?'New puzzles in <span class="nextin num">'+nextIn()+'</span>':'Every puzzle from this day is solved.')+'</span></p>'+
       '<div class="hero-acts">'+
         '<button class="btn hero-mind" data-act="nav" data-v="live">See rankings</button>'+
         '<button class="btn sm hero-rand" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share</button>'+
@@ -213,7 +218,8 @@ function vDaily(){
     (next?'':heroHTML(next, n, totalStars))+
     boardHTML+
     (n>0&&next?'<div style="display:flex;justify-content:center;margin-top:var(--s4)"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
-    '<p class="dayfoot muted small">Solve all '+board.length+' daily puzzles for a Full Rainbow.</p>';
+    '<p class="dayfoot muted small"><span class="num">'+n+'</span> of <span class="num">'+board.length+'</span> solved'+
+      (isToday()&&next?' · New puzzles in <span class="nextin num">'+nextIn()+'</span>':'')+'</p>';
 }
 
 function goDate(d){
