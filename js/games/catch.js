@@ -36,17 +36,17 @@
       lastTimeStr=CFG.sec.toFixed(1)+'s';
       el.innerHTML='<div class="gwrap">'+
         '<div class="ghud">'+
-          '<span class="gpill num" id="chits">Caught 0</span>'+
-          '<span class="gpill num" id="ctime">'+lastTimeStr+'</span>'+
+          '<span class="gpill num" id="chits">Caught <b>0</b></span>'+
+          '<span class="gpill num" id="ctime"><b>'+lastTimeStr+'</b></span>'+
         '</div>'+
         '<div class="prog"><i id="cprog" style="width:100%;transform-origin:left center;transform:scaleX(1);will-change:transform"></i></div>'+
-        '<div class="catcharea" id="carea"><button class="btn catchgo" id="cgo">Start</button></div></div>';
-      hitsEl=$('#chits'); timeEl=$('#ctime'); progEl=$('#cprog'); areaEl=$('#carea');
+        '<div class="catcharea" id="carea"><button class="btn primary catchgo" id="cgo">Start</button></div></div>';
+      hitsEl=$('#chits'); timeEl=$('#ctime b'); progEl=$('#cprog'); areaEl=$('#carea');
     }
 
     function stat(){
       if(hitsEl){
-        hitsEl.textContent='Caught '+hits;
+        hitsEl.firstElementChild.textContent=hits;
         hitsEl.classList.toggle('good',hits>0);
       }
     }

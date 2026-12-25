@@ -6,19 +6,6 @@
 .rb .ltok{background:rgba(255,255,255,.16);border:0;box-shadow:none;padding:4px 9px}
 .rb .ltok b{font-size:12.5px}
 
-/* stats: no coloured strip over each number; the numbers and labels carry the meaning */
-.stat::before{display:none}
-
-/* no rainbow strips or tinted gradients on cards */
-.statecard::before,.acct-card.acct-guest::before{display:none}
-.acct-card.acct-guest{background:var(--card);padding-top:var(--s4)}
-
-/* leaderboard podium: flat cards, place shown by its number colour only, no sheen */
-.pod.first,.pod.second,.pod.third{background:var(--card)}
-.pod.first{box-shadow:none}
-.pod.first::after{display:none}
-.pod.first .place svg{filter:none}
-
 /* bottom nav: one active colour for every tab (the brand accent), no coloured glow, chunky game-style icons */
 .navind{top:4px;height:37px}
 .navind i{width:64px;box-shadow:none}
@@ -34,7 +21,3 @@
 .pbtn.phint:active{transform:scale(.96);box-shadow:none;background:rgba(0,0,0,.24)}
 @media (hover:hover){.pbtn.phint:hover{background:rgba(0,0,0,.22)}}
 .pbtn.phint .hcost{color:rgba(255,255,255,.86)}
-
-/* results: the game's name in plain type at the top, in place of the old icon logo */
-.rtop .rname{flex:1;min-width:0;text-align:center;color:#fff;font-family:var(--f-display);font-weight:800;font-size:17px;
-  letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

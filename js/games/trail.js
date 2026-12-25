@@ -169,7 +169,7 @@
     function draw(countN){
       let body='';
       if(phase==='look'){
-        body='<div class="tphase"><span class="tbadge">Glance at the trail · '+N+' targets</span><span class="tpen">'+CFG.decoys.length+' decoys</span></div>'+
+        body='<div class="tphase"><span class="gpill num">Targets <b>'+N+'</b></span><span class="gpill num">Decoys <b>'+CFG.decoys.length+'</b></span></div>'+
           '<div class="prog moodclock"><i style="animation-duration:'+CFG.lookSec+'s"></i></div>'+
           renderGrid('look')+
           '<button class="btn primary" data-r="skip">Randomize now</button>';

@@ -11,7 +11,7 @@ if(!/Firefox\//.test(navigator.userAgent)){
   const raf=window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame=cb=>(cb&&cb.name==='_rafBugFix')?0:raf(cb);
 }
-gsap.registerPlugin(ScrollTrigger, Flip);
+gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ignoreMobileResize:true});
 
 const MOTION=(()=>{
@@ -54,59 +54,9 @@ const MOTION=(()=>{
     if(num){ num.textContent='0'; tl.to(o,{v:to,duration:.6,ease:'power2.out',onUpdate:()=>{ num.textContent=Math.round(o.v); }},.35); }
   }
 
-  /* ---- pointer-driven 3D specular tilt + cursor spotlight for .lt & .hero cards ---- */
-  function bindTilt(root){
-    if(!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    let active=null;
-    const clear=el=>{
-      if(!el) return;
-      el.classList.remove('tilting');
-      el.style.transform='';
-      el.style.removeProperty('--mx');
-      el.style.removeProperty('--my');
-    };
-    const onMove=e=>{
-      if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen') return;
-      const card=e.target.closest('.lt, .hero');
-      if(!card||!root.contains(card)){ if(active){ clear(active); active=null; } return; }
-      if(active&&active!==card) clear(active);
-      active=card;
-      const r=card.getBoundingClientRect();
-      if(!r.width||!r.height) return;
-      const px=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
-      const py=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
-      const isHero=card.classList.contains('hero');
-      const max=isHero?4.5:7;
-      const rx=((0.5-py)*max).toFixed(2);
-      const ry=((px-0.5)*max).toFixed(2);
-      card.style.setProperty('--mx',(px*100).toFixed(1)+'%');
-      card.style.setProperty('--my',(py*100).toFixed(1)+'%');
-      card.classList.add('tilting');
-      card.style.transform='perspective(720px) rotateX('+rx+'deg) rotateY('+ry+'deg) translateY(-3px)';
-    };
-    const onOut=e=>{
-      if(!active) return;
-      const rel=e.relatedTarget;
-      if(!rel||!active.contains(rel)){ clear(active); active=null; }
-    };
-    const onDown=()=>{ if(active){ clear(active); active=null; } };
-    root.addEventListener('pointermove',onMove);
-    root.addEventListener('pointerout',onOut);
-    root.addEventListener('pointerleave',onDown);
-    root.addEventListener('pointerdown',onDown);
-    return ()=>{
-      if(active){ clear(active); active=null; }
-      root.removeEventListener('pointermove',onMove);
-      root.removeEventListener('pointerout',onOut);
-      root.removeEventListener('pointerleave',onDown);
-      root.removeEventListener('pointerdown',onDown);
-    };
-  }
-
   const SCENES={
-    /* Today: the spectrum fills left to right, the calendar ripples out from today, tiles rise as they scroll in */
+    /* Today: the last solve lands on its band, the calendar ripples out from today, the first bands rise in */
     daily(root,nav){
-      const cleanup=bindTilt(root);
       ignite(root);
       /* the calendar ripples out from today when it is opened (or arrives open), not on every re-render inside it */
       const heat=root.querySelector('.heat'), opened=!!heat&&(nav||!calShown); calShown=!!heat;
@@ -118,19 +68,21 @@ const MOTION=(()=>{
         const dist=pos.map(p=>Math.hypot(p[0]-pos[f][0],p[1]-pos[f][1]));
         from(days,{autoAlpha:0,scale:.55,duration:.4,ease:'power3.out',stagger:i=>dist[i]*.03,clearProps:CLEAR});
       }
-      if(!nav) return cleanup;
+      if(!nav) return;
       /* the rainbow arrives band by band from the top (only the first screen's bands, so nothing below stays hidden) */
-      from($$('.hero',root),{y:14,autoAlpha:0,duration:.5,ease:'power3.out',delay:.08,clearProps:CLEAR});
+      from($$('.daydone>*',root),{y:12,autoAlpha:0,duration:.45,ease:'power3.out',stagger:.05,clearProps:CLEAR});
       from($$('.rb',root).slice(0,8),{y:22,autoAlpha:0,duration:.45,ease:'power3.out',stagger:.035,clearProps:CLEAR});
-      return cleanup;
     },
     /* Ranks: the podium rises (2nd, 1st, 3rd as laid out), the first rows follow, your own row glows once.
        The board usually arrives after the tab opens, so it also plays the first time rows show up. */
     live(root,nav){
-      const pods=$$('.pod',root), rows=$$('.lbrow',root), has=pods.length+rows.length>0;
+      const pods=$$('.podium:not(.skel) .pod',root), rows=$$('.lbrow',root), has=pods.length+rows.length>0;
       if(!has||(!nav&&seen.board)) return;
       seen.board=true;
-      from(pods,{y:28,autoAlpha:0,duration:.5,ease:'power3.out',stagger:.07,clearProps:CLEAR});
+      /* the steps grow out of the list, third place first and the winner last */
+      const order=['.third','.second','.first'].map(c=>root.querySelector('.pod'+c)).filter(Boolean);
+      from(order.map(p=>p.querySelector('.step')),{scaleY:0,transformOrigin:'50% 100%',duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
+      from(order.map(p=>p.querySelector('.podwho')),{y:24,opacity:0,duration:.45,ease:'power3.out',stagger:.1,clearProps:CLEAR});
       from(rows.slice(0,12),{y:10,autoAlpha:0,duration:.34,ease:'power2.out',stagger:.035,delay:pods.length?.2:0,clearProps:CLEAR});
       const me=root.querySelector('.lbrow.me');
       /* your row warms once with the streak sun's colour, then settles into its inset pad */
@@ -177,6 +129,16 @@ const MOTION=(()=>{
 
   return {
     refresh,
+    /* opening a puzzle: its wordmark travels from the band that was tapped to the start screen, so the two screens read
+       as one move. markAt() notes where the drawing is now; markFrom() starts the new one from there. The start screen
+       can be used straight away: nothing waits for the movement */
+    markAt(el){ const s=el&&el.querySelector&&el.querySelector('.rb-mark svg'), m=s&&!calm()&&s.getScreenCTM(); return m?{k:m.a,x:m.e,y:m.f}:null; },
+    markFrom(at){
+      const box=$('#gbody .imark'), s=box&&box.querySelector('svg'); if(!at||!s) return;
+      box.closest('.intro').classList.add('fly');
+      const n=s.getScreenCTM(), r=s.getBoundingClientRect(), k=at.k/n.a;
+      gsap.from(s,{x:at.x-r.left-k*(n.e-r.left),y:at.y-r.top-k*(n.f-r.top),scale:k,transformOrigin:'0 0',duration:.46,ease:'power3.out',clearProps:'transform,transformOrigin'});
+    },
     /* a puzzle's board settles in when it starts. Opacity, not visibility, so a game can still focus its first box */
     board(){ if(calm()) return; const b=$('#gbody').children; if(b.length) gsap.from(b,{y:14,opacity:0,duration:.34,ease:'power3.out',clearProps:'transform,opacity'}); },
     /* the top bar's icons show that their action happened: Reset turns once, the hint bulb lights up */
@@ -234,34 +196,4 @@ const MOTION=(()=>{
       gsap.timeline().to(parts,{scale:1.12,duration:.12,ease:'power2.out'}).to(parts,{scale:1,duration:.4,ease:'back.out(3)',clearProps:'transform'});
     }
   };
-})();
-
-/* Idle shine. One short wave every few seconds sweeps the tiles on screen, the hero, the top ribbon and the streak
-   sun (CSS: .shine ...). It replaces ~30 endless CSS loops that kept a mid-range phone's main thread ~90% busy while
-   the player was only looking at Today; between waves the page is idle. Skipped while hidden, in a game or a sheet,
-   and never runs under reduced motion. */
-const SHINE=(()=>{
-  const root=document.documentElement, EVERY=6500;
-  const rm=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
-  let timer=0, endT=0, io=null;
-  function watch(){
-    const fresh=$$('#view .lt:not([data-io]),#view .hero:not([data-io])'); if(!fresh.length) return;
-    if(!('IntersectionObserver' in window)){ fresh.forEach(e=>{ e.dataset.io='1'; e.classList.add('inview'); }); return; }
-    if(!io) io=new IntersectionObserver(es=>es.forEach(e=>e.target.classList.toggle('inview',e.isIntersecting)));
-    io.disconnect(); /* forget tiles from earlier renders so their detached nodes can be collected */
-    $$('#view .lt,#view .hero').forEach(e=>{ e.dataset.io='1'; io.observe(e); });
-  }
-  function wave(){
-    clearTimeout(timer); timer=setTimeout(wave,EVERY);
-    if(rm.matches||document.hidden) return;
-    const ov=$('#gameovl'), sw=$('#sheetwrap'); if((ov&&!ov.hidden)||(sw&&!sw.hidden)||$('#auth')||$('#intro')) return;
-    watch();
-    const vis=$$('#view .lt.inview').map(e=>[e,e.getBoundingClientRect()]).sort((a,b)=>(a[1].top+a[1].left*.6)-(b[1].top+b[1].left*.6));
-    vis.forEach(([e],i)=>e.style.setProperty('--sd',(i*.11).toFixed(2)+'s'));
-    root.classList.add('shine'); clearTimeout(endT);
-    endT=setTimeout(()=>root.classList.toggle('shine',false),1700+vis.length*110);
-  }
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden) root.classList.toggle('shine',false); });
-  timer=setTimeout(wave,1800);
-  return {watch,wave};
 })();

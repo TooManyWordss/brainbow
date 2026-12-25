@@ -1,9 +1,8 @@
 'use strict';
 /* ---------- Post-intro & Profile Account Auth overlay ----------
-   One-look zero-scroll mobile Sign Up / Sign In dialog matching Brainbow's Rainbow Arcade identity.
+   One plain screen that fits a phone without scrolling: the wordmark, one line of why, then the form.
    Wires directly to REST_CLOUD.signup / login / oauth / continueAsGuest / signOut in js/sync.js. */
 
-const AU_STAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4l2.75 5.65 6.22.88-4.52 4.38 1.09 6.19L12 16.56 6.46 19.5l1.09-6.19-4.52-4.38 6.22-.88z" stroke="var(--star-edge)" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const AU_XIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
 const AU_ERRIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.2M12 16.2h.01"/></svg>';
 const AU_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.6-6.5 9.8-6.5S21.8 12 21.8 12s-3.6 6.5-9.8 6.5S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -60,14 +59,12 @@ function auLoadScript(url,readyCheck){
 function auHTML(st){
   const isUp=st.mode==='signup';
   const showGuest=st.afterIntro||st.afterSignOut;
-  const bars=SPECTRUM.map(k=>'<i style="--c:'+INTEL[k].c+'"></i>').join('');
   const initName=(S&&S.name&&S.name!=='Player')?S.name:'';
   const flags=auFlagsList().map(f=>
     '<button type="button" class="au-flag'+(st.flag===f?' on':'')+'" data-act="authflag" data-k="'+esc(f)+'" aria-pressed="'+(st.flag===f)+'" aria-label="Country flag '+esc(f)+'">'+f+'</button>'
   ).join('');
 
-  return '<div class="au-glow" aria-hidden="true"></div>'+
-    '<div class="au-wrap">'+
+  return '<div class="au-wrap">'+
       '<div class="au-top">'+
         (showGuest
           ?'<button type="button" class="au-skip" data-act="authguest">Play as guest</button>'
@@ -75,17 +72,17 @@ function auHTML(st){
       '</div>'+
       '<div class="au-shell">'+
         '<div class="au-hero">'+
-          '<div class="au-mark" aria-hidden="true"><span>brainbow</span><span class="au-bar8">'+bars+'</span></div>'+
-          '<h1 class="au-title" id="auTitle">'+(isUp?'Create your account':'Welcome back!')+'</h1>'+
+          '<div class="au-mark" aria-hidden="true">brainbow</div>'+
+          '<h1 class="au-title" id="auTitle">'+(isUp?'Create your account':'Welcome back')+'</h1>'+
           '<p class="au-sub" id="auSub">'+(isUp
-            ?'Save your progress, streak &amp; gold.'
-            :'Restore your rainbow, streak &amp; gold.')+'</p>'+
+            ?'Keep your streak, scores and gold on every device.'
+            :'Pick up where you left off.')+'</p>'+
         '</div>'+
         '<div class="au-card">'+
           '<div class="au-tabs" id="auTabs" role="tablist" aria-label="Account mode" data-mode="'+st.mode+'">'+
             '<span class="au-tab-ind" aria-hidden="true"></span>'+
-            '<button type="button" role="tab" id="auTabUp" class="au-tab'+(isUp?' on':'')+'" aria-selected="'+isUp+'" data-act="authmode" data-k="signup">Sign Up</button>'+
-            '<button type="button" role="tab" id="auTabIn" class="au-tab'+(!isUp?' on':'')+'" aria-selected="'+(!isUp)+'" data-act="authmode" data-k="login">Sign In</button>'+
+            '<button type="button" role="tab" id="auTabUp" class="au-tab'+(isUp?' on':'')+'" aria-selected="'+isUp+'" data-act="authmode" data-k="signup">Sign up</button>'+
+            '<button type="button" role="tab" id="auTabIn" class="au-tab'+(!isUp?' on':'')+'" aria-selected="'+(!isUp)+'" data-act="authmode" data-k="login">Sign in</button>'+
           '</div>'+
           '<div class="au-err" id="auErr" role="alert" hidden></div>'+
           /* filled by drawSocial() with the ways to sign in this server has set up; none = email only */
@@ -112,7 +109,7 @@ function auHTML(st){
                   '<button type="button" class="au-link" id="auForgot" data-act="authforgot" hidden>Forgot password?</button>'+
                 '</div>'+
                 '<div class="au-pw-wrap">'+
-                  '<input class="au-inp" id="auPass" name="password" type="password" autocomplete="'+(isUp?'new-password':'current-password')+'" placeholder="'+(isUp?'At least 8 characters':'Enter your password')+'">'+
+                  '<input class="au-inp" id="auPass" name="password" type="password" autocomplete="'+(isUp?'new-password':'current-password')+'" placeholder="'+(isUp?'Choose a password':'Enter your password')+'">'+
                   '<button type="button" class="au-eye" id="auEye" data-act="authtogglepw" aria-label="Show password" aria-pressed="false">'+AU_EYE+'</button>'+
                 '</div>'+
               '</div>'+
@@ -204,7 +201,7 @@ function showAuthErr(msg,opts){
   if(!msg){ box.hidden=true; box.innerHTML=''; box.classList.remove('au-shake'); return; }
   const o=opts||{};
   box.innerHTML=AU_ERRIC+'<div class="au-err-body"><span>'+esc(msg)+'</span>'+
-    (o.switchToLogin?'<button type="button" class="au-err-act" data-act="authmode" data-k="login">Switch to Sign In →</button>':'')+
+    (o.switchToLogin?'<button type="button" class="au-err-act" data-act="authmode" data-k="login">Sign in instead</button>':'')+
     '</div>';
   box.hidden=false;
   box.classList.remove('au-shake');
@@ -276,10 +273,10 @@ function setAuthMode(next){
   if(tUp){ tUp.classList.toggle('on',isUp); tUp.setAttribute('aria-selected',String(isUp)); }
   if(tIn){ tIn.classList.toggle('on',!isUp); tIn.setAttribute('aria-selected',String(!isUp)); }
   const title=el.querySelector('#auTitle'), sub=el.querySelector('#auSub');
-  if(title) title.textContent=isUp?'Create your account':'Welcome back!';
+  if(title) title.textContent=isUp?'Create your account':'Welcome back';
   if(sub) sub.textContent=isUp
-    ?'Save your progress, streak & gold.'
-    :'Restore your rainbow, streak & gold.';
+    ?'Keep your streak, scores and gold on every device.'
+    :'Pick up where you left off.';
   const nw=el.querySelector('#auNameWrap'), ph=el.querySelector('#auPwHint');
   if(nw) nw.hidden=!isUp;
   if(ph) ph.hidden=!isUp;
@@ -290,7 +287,7 @@ function setAuthMode(next){
   const pw=el.querySelector('#auPass');
   if(pw){
     pw.setAttribute('autocomplete',isUp?'new-password':'current-password');
-    pw.setAttribute('placeholder',isUp?'At least 8 characters':'Enter your password');
+    pw.setAttribute('placeholder',isUp?'Choose a password':'Enter your password');
   }
   setAuthBusy(false);
   showAuthErr('');
@@ -683,6 +680,7 @@ function openAuth(opts){
     if(o.mode) setAuthMode(o.mode);
     return;
   }
+  $('#toast').classList.add('top');
   const el=document.createElement('div');
   el.id='auth';
   el.setAttribute('role','dialog');

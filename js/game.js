@@ -294,7 +294,7 @@ function useHint(){
 let hintToasted=false;
 function takeHint(){
   const r=pendingHint; pendingHint=null; if(!r||!curGame) return closeSheet();
-  if(S.coins<HINT_COST){ closeSheet(); gPause(false); toast('A hint costs '+HINT_COST+' gold. Solve puzzles to earn more.'); openGold({onClose:gResume}); return; }
+  if(S.coins<HINT_COST){ closeSheet(); gPause(false); openGold({onClose:gResume}); return; }
   S.coins-=HINT_COST; gHints++; S.updated=Date.now();
   if(typeof ensureFreezeRefill==='function') ensureFreezeRefill();
   if(typeof queueSyncEvent==='function') queueSyncEvent('hint_spent',{playDate,gameId:curGame.id,cost:HINT_COST}); else save();
@@ -325,7 +325,7 @@ function openGame(id){
   if(id==='globe'&&typeof globeGL==='function'&&typeof requestIdleCallback==='function') requestIdleCallback(()=>{ try{ globeGL()||globeMap(); }catch(_){} },{timeout:1200});
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   if(typeof onLeaveLeaderboard==='function') onLeaveLeaderboard();
-  closeSheet(); newSession(); stopClock(); clearFx(); curGame=g;
+  closeSheet(); toastOff(); newSession(); stopClock(); clearFx(); curGame=g;
   flushTime();
   const dailyEntry=(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,id):null;
   curDiff=(dailyEntry&&Number.isInteger(dailyEntry.level))?dailyEntry.level:dayDiff(playDate,id);

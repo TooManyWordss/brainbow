@@ -132,11 +132,11 @@
       const doneCount=keys.filter(doneColor).length;
       const empty=cellsTotal()-filled();
       if(pairsEl){
-        pairsEl.textContent='Pairs '+doneCount+'/'+keys.length;
+        pairsEl.innerHTML='Pairs <b>'+doneCount+'</b> / '+keys.length;
         pairsEl.className='gpill num'+(doneCount===keys.length?' good':'');
       }
       if(leftEl){
-        leftEl.textContent=empty===0?'Board full!':empty+' square'+(empty===1?'':'s')+' left';
+        leftEl.innerHTML='Squares left <b>'+empty+'</b>';
         leftEl.className='gpill num'+(empty===0?' good':doneCount===keys.length?' bad':'');
       }
       if(undoBtn) undoBtn.disabled=!hist.length||busy;

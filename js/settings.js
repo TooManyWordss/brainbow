@@ -64,15 +64,16 @@ function settingsHTML(){
       '<div class="setrow"><span class="lbl" id="themelbl">Appearance</span>'+
         '<div class="seg seg3" role="radiogroup" aria-labelledby="themelbl">'+[['system','System'],['light','Light'],['dark','Dark']].map(([k,n])=>
           '<button role="radio" aria-checked="'+(th===k)+'" class="'+(th===k?'on':'')+'" data-act="theme" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>'+
-      (AV3D.ok?'<div class="setrow"><span class="lbl" id="avmlbl">Profile card view<small>Half body hides legs for lighter 3D</small></span>'+
+      (AV3D.ok?'<div class="setrow"><span class="lbl" id="avmlbl">Avatar view</span>'+
         '<div class="seg seg3" role="radiogroup" aria-labelledby="avmlbl">'+[['head','Head'],['bust','Half'],['full','Full']].map(([k,n])=>
           '<button role="radio" aria-checked="'+(am===k)+'" class="'+(am===k?'on':'')+'" data-act="avmode" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>':'')+
       switchRow('sound','Sound effects')+
       switchRow('haptics','Haptics',vib?'A light buzz on taps and solves':'Not available on this device',!vib)+
       '<button class="setrow" data-act="intro"><span class="lbl">Replay the intro<small>What Brainbow is and how it works</small></span>'+CHEV+'</button>'+
     '</div>'+
-    '<div class="secthead">Your data</div><div class="card setcard">'+
-      '<div class="setrow"><span class="lbl">Cloud backup<small class="sline" id="syncline">'+syncLine()+'</small></span></div>'+
+    '<div class="secthead">'+(acctOn()?'Account':'Your data')+'</div><div class="card setcard">'+
+      '<div class="setrow"><span class="lbl"><span class="oneline">'+(acctOn()?esc(acctName()):'Cloud backup')+'</span><small class="sline" id="syncline">'+syncLine()+'</small></span>'+
+        (acctOn()?'<button class="btn sm" data-act="authsignout">Sign out</button>':'')+'</div>'+
       '<button class="setrow danger" data-act="resetask"><span class="lbl">Delete my account<small>Erases your progress, gold and place on Ranks</small></span>'+CHEV+'</button>'+
     '</div>'+
     '<div class="secthead">About</div><div class="card setcard">'+
@@ -83,10 +84,10 @@ function settingsHTML(){
 /* the backup line changes on its own (a save lands, the network drops): keep it current while Profile is open */
 setInterval(()=>{ if(document.hidden||(typeof cur!=='undefined'&&cur!=='profile')) return; const el=$('#syncline'); if(!el) return; const h=syncLine(); if(el.innerHTML!==h) el.innerHTML=h; },2000);
 
-const RESET_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg>';
+const BIN_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6.5V4.2h5v2.3M6.5 6.5l.8 13h9.4l.8-13M10.3 10.5v5M13.7 10.5v5"/></svg>';
 function openDeleteAsk(){
   const mail=S.account&&S.account.email;
-  openSheet('<div class="cdlg"><span class="cic" aria-hidden="true">'+RESET_IC+'</span>'+
+  openSheet('<div class="cdlg"><span class="cic" aria-hidden="true">'+BIN_IC+'</span>'+
     '<b class="disp">Delete your account?</b>'+
     '<p class="muted">Your puzzles, streak, scores, gold, avatar and place on Ranks are erased'+(mail?', and '+esc(mail)+' can no longer sign in':'')+'. This can’t be undone.</p>'+
     '<p class="cerr" id="delErr" role="alert" hidden></p>'+

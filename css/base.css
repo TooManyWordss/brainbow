@@ -24,7 +24,8 @@ input,select{font:inherit;color:var(--ink)}
 a{color:inherit;text-underline-offset:3px}
 
 /* ===== header: wordmark + always-colourful 8-colour rainbow bow, then "?", sunlit streak & gold ===== */
-header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding-block:calc(16px + env(safe-area-inset-top,0px)) var(--s4)}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:44px;padding-block:calc(12px + env(safe-area-inset-top,0px)) var(--s3)}
+body:not([data-view="daily"]) .brand{display:none}
 .hright{display:flex;align-items:center;gap:var(--s2)}
 .brand{display:inline-grid;justify-items:stretch;row-gap:5px;text-align:left;font-family:var(--f-display);font-weight:800;font-size:26px;letter-spacing:-.045em;line-height:.9;
   font-optical-sizing:auto;padding-top:2px;border-radius:var(--r-sm);color:var(--ink);
@@ -64,8 +65,6 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
 .hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
 .hstat .hplus svg{width:11px;height:11px;color:currentColor}
 .hstat svg{width:17px;height:17px;color:var(--sun)}
-.shine .hstat.streak svg{animation:sunPulse 1.6s ease-in-out 1}
-@keyframes sunPulse{0%,100%{scale:1;filter:drop-shadow(0 0 0 transparent)}50%{scale:1.09;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--sun) 68%,transparent))}}
 
 @media (max-width:340px){.hbtn{display:none}}
 @media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}
@@ -96,7 +95,6 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
   .btn.ghost:not(:disabled):hover{background:var(--inset)}
 }
 @media (prefers-reduced-motion:reduce){
-  .hstat.streak svg{animation:none}
   .brand,.brand:hover,.brand:active,button.hstat,button.hstat:active,button.hstat.streak:active,.btn,.btn:not(.ghost):not(:disabled):active{transition:none;transform:none}
 }
 
@@ -105,7 +103,6 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
 .muted{color:var(--mut)}.small{font-size:13.5px;line-height:1.45}
 .chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;background:var(--inset);color:var(--ink)}
 .idot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.stripe{height:4px;border-radius:999px;background:var(--spectrum)}
 
 /* ===== bottom tab bar: each tab lights the sliding pill in its own joyful Brainbow colour ===== */
 nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--card) 94%,transparent);border-top:1px solid var(--line);
@@ -156,6 +153,14 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 .sheetwrap.center.open .sheet{transform:none;opacity:1}
 .sheetwrap.center.closing .sheet{transition:transform .16s ease-in,opacity .16s ease-in}
 .sheetwrap.drag,.sheetwrap.drag .sheet{transition:none}
+/* a wide screen has no thumb edge to rise from: the sheet is a dialog in the middle, with no swipe handle */
+@media (min-width:760px) and (min-height:560px){
+  .sheetwrap{align-items:center;padding:20px}
+  .sheet{max-width:480px;max-height:calc(100dvh - 40px);border-radius:var(--r-xl);padding-top:20px;transform:translateY(20px);opacity:0;transition:transform .3s var(--ease),opacity .2s ease-out}
+  .sheetwrap.open .sheet{opacity:1}
+  .sheetwrap.closing .sheet{transition:transform .16s ease-in,opacity .16s ease-in}
+  .sheet .sgrab{display:none}
+}
 @media (prefers-reduced-motion:reduce){.sheetwrap,.sheet,.sheetwrap.center .sheet,.sheetwrap.closing .sheet{transition:none}}
 .sgrab{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:26px;margin:0 calc(-1 * max(20px,env(safe-area-inset-right,0px))) 4px calc(-1 * max(20px,env(safe-area-inset-left,0px)));
   background:var(--card);touch-action:none;cursor:grab}
@@ -165,21 +170,24 @@ nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mi
 
 /* ===== toast ===== */
 #toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;pointer-events:none;
-  background:var(--ink);color:var(--bg);border-radius:var(--r-md);padding:10px 16px;font-weight:650;font-size:14.5px;box-shadow:var(--shadow-lift);max-width:85vw;text-align:center;
+  background:var(--ink);color:var(--bg);border-radius:var(--r-md);padding:10px 16px;font-weight:650;font-size:14.5px;box-shadow:var(--shadow-lift);width:max-content;max-width:min(85vw,420px);text-align:center;text-wrap:balance;
   animation:toastin var(--d-3) var(--ease) both}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,10px) scale(.96)}}
-@media (prefers-reduced-motion:reduce){#toast{animation:none}}
+#toast.top{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;animation-name:toastdown}
+@keyframes toastdown{from{opacity:0;transform:translate(-50%,-10px) scale(.96)}}
+#toast.out{opacity:0;transition:opacity .18s ease-in}
+@media (prefers-reduced-motion:reduce){#toast{animation:none}#toast.out{transition:none}}
 
 
 /* ===== desktop (≥1024px): left navigation rail + spacious arcade showcase column ===== */
 @media (min-width:1024px){
   body{padding-left:calc(112px + var(--s8));padding-right:var(--s8);padding-bottom:var(--s10)}
-  #app{max-width:860px}
+  #app{max-width:640px} /* one comfortable column: four bands of the rainbow fit a laptop screen */
   nav.bottom{top:0;right:auto;width:112px;border-top:0;border-right:1px solid var(--line);padding:calc(var(--s6) + 56px) var(--s3) var(--s6);display:flex}
   .navbar{flex-direction:column;justify-content:flex-start;gap:var(--s2);width:100%;max-width:none}
   .navbtn{flex:none;padding:10px 4px}
   .navind{top:0}
-  #toast{bottom:var(--s8);margin-left:56px}
+  #toast:not(.top){bottom:var(--s8);margin-left:56px}
 }
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hbulbi{width:1.05em;height:1.05em;vertical-align:-.15em;margin-right:.35em}

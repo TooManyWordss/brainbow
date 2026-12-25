@@ -176,9 +176,7 @@ IMPL.ripple=function(el,preset){
     const L=ladders[li];
     pips(li,ladders.length);
     el.innerHTML='<div class="gwrap wrwrap">'+
-      '<div class="wrmeta">'+
-        '<span class="wrpill num" data-wrs></span>'+
-      '</div>'+
+      '<div class="ppbar num" data-wrs></div>'+
       '<div class="wrgoal" aria-label="Target word '+L.t+'">'+
         '<span class="wrg-lbl">GOAL</span>'+
         '<div class="goalrow n'+N+'">'+L.t.split('').map(c=>'<span class="g">'+c+'</span>').join('')+'</div>'+
@@ -217,8 +215,7 @@ IMPL.ripple=function(el,preset){
       if(goalEls[i]) goalEls[i].classList.toggle('hit',hit);
     }
     if(stepsEl){
-      stepsEl.textContent='Steps '+moves+' · Best '+L.par;
-      stepsEl.classList.toggle('over',moves>L.par);
+      stepsEl.innerHTML='<span>Steps <b>'+moves+'</b></span><span>Best <b>'+L.par+'</b></span>';
     }
     if(goalHitEl) goalHitEl.textContent=matchCount+'/'+N;
     if(trailEl){

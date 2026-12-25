@@ -170,7 +170,6 @@ function openHowTo(){
   const g=curGame; if(!g) return;
   const H=HOWTO[g.id]; const did=gPause(false);
   openSheet('<div class="howto" style="--c:'+g.c+'">'+sheetHead('How to play')+
-    '<div class="hlogo">'+logoHTML(g)+'</div>'+
     '<div class="demo" aria-hidden="true">'+DEMOS[g.id]()+'</div>'+
     '<p class="hgoal">'+esc(H.goal)+'</p>'+
     SECTS.map((k,i)=>'<details class="acc"'+(i===0?' open':'')+'><summary>'+k+'</summary><ul>'+(k==='Points'?pointsOf(g):H[k]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>').join('')+
