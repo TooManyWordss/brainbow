@@ -267,6 +267,19 @@
 .rst small{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rst b{display:inline-flex;align-items:center;gap:5px;font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:-.03em;line-height:1.2}
 .rst b .coinic{width:17px;height:17px}
+.rst .sn{font-style:normal}
+.rst b .flame{width:22px;height:22px;margin:-3px -1px 0 0}
+/* the day's first solve: the flame catches here, then flies to its place in the row above (js/streak.js) */
+.result{position:relative}
+.smo{position:absolute;left:0;right:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--g-ink)}
+.smo-bg{position:absolute;inset:0;background:var(--g-bg)}
+.smo-f{position:relative;transform-origin:50% 100%}
+.smo-f .flame{position:relative;width:clamp(104px,22dvh,168px);height:clamp(104px,22dvh,168px)}
+.smo-f .em{position:absolute;left:50%;top:34%;width:9px;height:9px;margin-left:-4px;border-radius:50%;background:#FF9A1F;opacity:0}
+.smo-f .em:nth-of-type(even){width:6px;height:6px;background:#F2541B}
+.smo-n{position:relative;display:grid;overflow:hidden;margin-top:var(--s3);font-family:var(--f-display);font-weight:800;font-size:clamp(52px,11dvh,84px);line-height:1.08;letter-spacing:-.05em;padding:0 .06em}
+.smo-n span{grid-area:1/1;text-align:center}
+.smo-l{position:relative;font-size:17px;font-weight:650;color:var(--g-mut)}
 .rnote{margin:var(--s5) 0 0;text-align:center;font-size:13.5px;line-height:1.4;animation:rin var(--d-4) var(--ease) .28s backwards}
 
 .result>.ibtns{margin-top:auto;padding-top:var(--s8);animation:rin var(--d-4) var(--ease) .32s backwards}

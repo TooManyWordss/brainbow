@@ -64,7 +64,17 @@ button.hstat.streak:active{transform:translateY(2px);box-shadow:0 0 0 transparen
   box-shadow:0 2px 0 color-mix(in srgb,var(--sun) 44%,var(--lipn)),0 0 14px color-mix(in srgb,var(--sun) 32%,transparent)}}
 .hstat .hplus{display:grid;place-items:center;width:19px;height:19px;margin-left:1px;border-radius:6px;background:var(--coin);color:#1D1936}
 .hstat .hplus svg{width:11px;height:11px;color:currentColor}
-.hstat svg{width:17px;height:17px;color:var(--sun)}
+.hstat svg{width:17px;height:17px}
+/* nothing solved yet today: the pill waits, grey, until the flame is lit */
+button.hstat.streak.out{background:var(--card);border-color:var(--line);box-shadow:0 2px 0 var(--lipn)}
+
+/* the streak's flame: three flat tones. .out is unlit, .ice is a day covered by a freeze (js/streak.js) */
+.flame{--f1:#F2541B;--f2:#FF9A1F;--f3:#FFE27A;display:block;flex:none;overflow:visible}
+.flame.out{--f1:color-mix(in srgb,var(--mut) 42%,var(--card));--f2:color-mix(in srgb,var(--mut) 26%,var(--card));--f3:color-mix(in srgb,var(--mut) 12%,var(--card))}
+.flame.ice{--f1:#2A7FD6;--f2:#5FB4F5;--f3:#CDEBFF}
+.flame path{transition:fill .5s ease-out}
+.flame.snap path{transition:none}
+.flame .f1{fill:var(--f1)}.flame .f2{fill:var(--f2)}.flame .f3{fill:var(--f3)}
 
 @media (max-width:340px){.hbtn{display:none}}
 @media (max-width:360px){header.top{gap:6px}.hright{gap:4px}.hstat,button.hstat.streak{padding:0 7px;gap:4px;font-size:14px}.hstat svg{width:14px;height:14px}.hstat .hplus{display:none}.brand{font-size:22px}.hbtn{width:32px;height:32px}.hbtn::after{inset:-6px}}

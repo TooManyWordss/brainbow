@@ -98,6 +98,10 @@ function sfx(kind){
     chime(1568,0.07,'triangle',0.05,0,0);
     chime(2093,0.46,'sine',0.10,0,0.035);
     chime(3136,0.30,'sine',0.035,0,0.035);
+  } else if(kind==='streak'){ /* the flame catches: a soft rush upwards, then a warm note */
+    chime(180,0.32,'sine',0.09,520,0);
+    chime(523.25,0.3,'triangle',0.07,0,0.2);
+    chime(783.99,0.44,'sine',0.09,0,0.28);
   } else if(kind==='wave'){
     [523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51].forEach((f,i)=>{
       chime(f,i===7?0.32:0.17,'sine',0.085,0,i*0.042);

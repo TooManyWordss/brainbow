@@ -96,8 +96,7 @@ const MOTION=(()=>{
     }
   };
 
-  /* playful header micro-interactions: rainbow dot wave on wordmark tap & sun spin on streak pill tap */
-  let sunRot=0;
+  /* tapping the wordmark goes back to Today */
   if(typeof onAct==='function') onAct({
     brandwave:()=>{
       if(typeof cur!=='undefined'&&cur!=='daily'&&typeof setView==='function') setView('daily');
@@ -110,19 +109,6 @@ const MOTION=(()=>{
             .to(dots,{y:-6,scaleY:1.85,duration:.16,ease:'power2.out',stagger:.038})
             .to(dots,{y:0,scaleY:1,duration:.38,ease:'elastic.out(1.1,.45)',stagger:.038,clearProps:'transform'},.14);
         }
-      }
-    },
-    streakinfo:()=>{
-      if(typeof sfx==='function') sfx('tap');
-      if(!calm()){
-        const sun=$('.hstat.streak svg');
-        if(sun){
-          sunRot+=180;
-          gsap.to(sun,{rotation:sunRot,duration:.55,ease:'back.out(1.7)',overwrite:'auto'});
-        }
-      }
-      if(typeof toast==='function'){
-        toast(S.streakN?S.streakN+'-day streak! Solve any puzzle tomorrow to keep it glowing.':'Solve your first puzzle today to start a streak!');
       }
     }
   });
