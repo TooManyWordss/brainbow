@@ -13,10 +13,13 @@
   /* Fallback vibration patterns matching js/settings.js */
   const VIB = {
     tap: 8,
+    open: 8,
+    start: 12,
     medium: 15,
     heavy: 24,
     good: [12, 40, 12],
     bad: 30,
+    solved: [15, 50, 30],
     win: [15, 50, 15, 50, 30]
   };
 
@@ -36,7 +39,7 @@
       try{
         if(k === 'good' && typeof H.notification === 'function'){ safeCall(H.notification({ type: 'SUCCESS' })); return true; }
         if(k === 'bad' && typeof H.notification === 'function'){ safeCall(H.notification({ type: 'ERROR' })); return true; }
-        if(k === 'win'){
+        if(k === 'win' || k === 'solved'){
           if(typeof H.notification === 'function'){ safeCall(H.notification({ type: 'SUCCESS' })); return true; }
           if(typeof H.impact === 'function'){ safeCall(H.impact({ style: 'HEAVY' })); return true; }
         }
