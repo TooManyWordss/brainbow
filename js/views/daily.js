@@ -217,9 +217,8 @@ function vDaily(){
 }
 
 function goDate(d){
-  const today=todayStr(); if(d>today) d=today;
+  const today=todayStr(); if(d>today) d=today; sfx('tap');
   if(typeof isDateLocked==='function'&&isDateLocked(d)){
-    sfx('tap');
     if(shopMode()==='none') toast('You can go back 7 days');
     else { toast('Past 7 days are free. Join Brainbow Plus for the full 12-month archive.'); openPaywall(); }
     return;

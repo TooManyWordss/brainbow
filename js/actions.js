@@ -2,16 +2,16 @@
 /* ---------- global actions ---------- */
 onAct({
   nav:d=>setView(d.v),
-  open:d=>openGame(d.g),
-  replay:d=>{ openGame(d.g); startPlay(); },
-  play:()=>startPlay(),
+  open:d=>{ sfx('open'); openGame(d.g); },
+  replay:d=>{ sfx('start'); openGame(d.g); startPlay(); },
+  play:()=>{ sfx('start'); startPlay(); },
   howto:()=>openHowTo(),
-  pause:()=>gPause(true),
-  resume:()=>gResume(),
+  pause:()=>{ sfx('pause'); gPause(true); },
+  resume:()=>{ sfx('resume'); gResume(); },
   usehint:()=>takeHint(),
   closegame:()=>closeGame(),
   /* the play bar's X pauses first (the pause screen has Leave), so a stray tap never throws a run away */
-  exitplay:()=>{ if(gStage==='play'&&!gPaused) gPause(true); else if(gStage!=='play') closeGame(); },
+  exitplay:()=>{ if(gStage==='play'&&!gPaused){ sfx('pause'); gPause(true); } else if(gStage!=='play') closeGame(); },
   hint:()=>useHint(),
   greset:()=>askReset(),
   gresetgo:()=>doReset(),

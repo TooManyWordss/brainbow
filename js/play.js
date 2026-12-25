@@ -128,10 +128,11 @@ function drawResult(R){
   $('#gameovl').scrollTop=0; focusMain();
   countUp($('#rscore'),R.score,750);
   if(st>=2||R.justCompletedSpectrum) burst(st===3||R.justCompletedSpectrum?60:34);
+  const tune=R.failed||R.score<20?'over':st===3?'win':'solved';
   if(reducedMotion()){
-    sfx('win');
+    sfx(tune);
   } else {
-    gLater(()=>sfx('win'),260);
+    gLater(()=>sfx(tune),260);
     if(R.reward>0) gLater(()=>sfx('coin'),780);
   }
 }
