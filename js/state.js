@@ -8,6 +8,8 @@ const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,poi
   prefs:{theme:'system',sound:true,haptics:true,seenIntro:false,seenAuth:false,avatarMode:'bust'},
   /* account info (local + updated from /v1/me/bootstrap or auth responses) */
   account:{provider:'guest',email:null},
+  /* from the server: points that count for Ranks (plays it saw start), hidden from Ranks, may use the demo shop */
+  rankPoints:0,rankHidden:false,isTester:false,
   /* offline-first idempotent event queue for js/sync.js (local only, never synced as part of saveDoc) */
   syncQueue:[],
   /* when this device last confirmed its progress with the cloud (ms, 0 = never); bookkeeping for js/sync.js, never synced */

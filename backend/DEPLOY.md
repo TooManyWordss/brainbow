@@ -52,6 +52,8 @@ Product SKUs expected by the backend (`src/shared/catalog.ts`):
 ---
 
 ## 4. Connect Apple & Google Sign-In
+Step-by-step for the web app (Google, Apple, password reset emails, tester accounts): see [SETUP.md](../SETUP.md).
+
 - **Sign in with Apple:** Set `APPLE_CLIENT_IDS=com.brainbow.app` (add your Web Service ID comma-separated if using Sign in with Apple on web). Tokens are verified cryptographically against `https://appleid.apple.com/auth/keys`.
 - **Google Sign-In:** Set `GOOGLE_CLIENT_IDS=<ios-client-id>,<android-client-id>,<web-client-id>`. Tokens are verified against `https://www.googleapis.com/oauth2/v3/certs`.
 

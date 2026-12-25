@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- Word Dictionary & Online Learning ----------
-   Combines a comprehensive built-in English 4-letter dictionary (~5,470 words from
-   ENABLE1 + TWL06 + SOWPODS + Brainbow curated words) with live multi-book online
+   Combines a comprehensive built-in English 4-letter dictionary (ENABLE1, which is
+   public domain, plus Brainbow's own words) with live multi-book online
    dictionary verification (Brainbow API -> Free Dictionary API, Wiktionary English,
    Datamuse/WordNet) and persistent local learning so unfamiliar real words are
    accepted and remembered forever — even offline. */

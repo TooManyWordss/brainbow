@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Brainbow mobile & web shell (Capacitor iOS/Android + static web)",
   "scripts": {
+    "build:web": "node scripts/build-web.mjs",
     "mobile:build": "node scripts/build-mobile.mjs",
     "mobile:sync": "node scripts/build-mobile.mjs && npx cap sync",
     "mobile:ios": "npx cap open ios",
@@ -29,6 +30,7 @@
     "dotenv": "^16.4.7",
     "hono": "^4.7.5",
     "jose": "^6.0.10",
+    "nodemailer": "^11.1.0",
     "pg": "^8.14.1",
     "zod": "^3.24.2"
   },

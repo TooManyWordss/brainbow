@@ -88,11 +88,9 @@ function auHTML(st){
             '<button type="button" role="tab" id="auTabIn" class="au-tab'+(!isUp?' on':'')+'" aria-selected="'+(!isUp)+'" data-act="authmode" data-k="login">Sign In</button>'+
           '</div>'+
           '<div class="au-err" id="auErr" role="alert" hidden></div>'+
-          '<div class="au-social" id="auSocial">'+
-            '<button type="button" class="au-soc au-soc-google" id="auGoogleBtn" data-act="authoauth" data-k="google">'+AU_GOOGLE_IC+'<span>Google</span></button>'+
-            '<button type="button" class="au-soc au-soc-apple" id="auAppleBtn" data-act="authoauth" data-k="apple">'+AU_APPLE_IC+'<span>Apple</span></button>'+
-          '</div>'+
-          '<div class="au-div" id="auDiv" aria-hidden="true">or with email</div>'+
+          /* filled by drawSocial() with the ways to sign in this server has set up; none = email only */
+          '<div class="au-social" id="auSocial" hidden></div>'+
+          '<div class="au-div" id="auDiv" aria-hidden="true" hidden>or with email</div>'+
           '<form id="auForm" novalidate>'+
             '<div class="au-flds">'+
               '<div class="au-fld" id="auNameWrap"'+(isUp?'':' hidden')+'>'+
@@ -111,6 +109,7 @@ function auHTML(st){
                 '<div class="au-lbl-row">'+
                   '<label class="au-lbl" for="auPass">Password</label>'+
                   '<span class="au-pw-hint" id="auPwHint"'+(isUp?'':' hidden')+'><i></i><span>8+ chars</span></span>'+
+                  '<button type="button" class="au-link" id="auForgot" data-act="authforgot" hidden>Forgot password?</button>'+
                 '</div>'+
                 '<div class="au-pw-wrap">'+
                   '<input class="au-inp" id="auPass" name="password" type="password" autocomplete="'+(isUp?'new-password':'current-password')+'" placeholder="'+(isUp?'At least 8 characters':'Enter your password')+'">'+
@@ -137,7 +136,32 @@ function auHTML(st){
             '</div>'+
             '<button type="submit" class="btn primary block au-submit au-oauth-go" id="auOAuthSubmit">Continue</button>'+
           '</form>'+
+          /* forgotten password: 1 email → 2 code and a new password */
+          '<form class="au-oauth-box" id="auResetBox" hidden novalidate>'+
+            '<div class="au-oauth-head">'+
+              '<span class="au-oauth-prov">Reset password</span>'+
+              '<button type="button" class="au-oauth-back" data-act="authforgotback">← Back</button>'+
+            '</div>'+
+            '<p class="au-note" id="auResetNote"></p>'+
+            '<div class="au-flds">'+
+              '<div class="au-fld" id="auResetEmailWrap">'+
+                '<label class="au-lbl" for="auResetEmail">Email</label>'+
+                '<input class="au-inp" id="auResetEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com">'+
+              '</div>'+
+              '<div class="au-fld au-step2" hidden>'+
+                '<label class="au-lbl" for="auResetCode">6-digit code</label>'+
+                '<input class="au-inp au-code" id="auResetCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">'+
+              '</div>'+
+              '<div class="au-fld au-step2" hidden>'+
+                '<label class="au-lbl" for="auResetPass">New password</label>'+
+                '<input class="au-inp" id="auResetPass" type="password" autocomplete="new-password" placeholder="At least 8 characters">'+
+              '</div>'+
+            '</div>'+
+            '<button type="submit" class="btn primary block au-submit" id="auResetSubmit">Email me a code</button>'+
+            '<button type="button" class="au-link au-again au-step2" data-act="authcodeagain" hidden>Send a new code</button>'+
+          '</form>'+
         '</div>'+
+        '<p class="au-legal">By continuing you agree to the <a href="'+legalUrl('terms')+'" target="_blank" rel="noopener">Terms</a> and <a href="'+legalUrl('privacy')+'" target="_blank" rel="noopener">Privacy Policy</a>.</p>'+
       '</div>'+
     '</div>';
 }
@@ -151,7 +175,7 @@ function auFocusables(){
 function auKey(e){
   if(!au||au.closing) return;
   if(e.key==='Escape'){
-    if(au.oauthPanel&&!au.busy){
+    if((au.oauthPanel||au.reset)&&!au.busy){
       e.preventDefault(); e.stopPropagation();
       closeOAuthPanel();
       return;
@@ -207,17 +231,19 @@ function setAuthBusy(flag,kind){
   const aBtn=el.querySelector('#auAppleBtn');
   const oBtn=el.querySelector('#auOAuthSubmit');
 
-  if(gBtn){
-    gBtn.disabled=au.busy;
-    gBtn.innerHTML=(au.busy&&au.busyKind==='google')
-      ?'<span class="au-spin dark" aria-hidden="true"></span><span>Google…</span>'
-      :AU_GOOGLE_IC+'<span>Google</span>';
-  }
+  /* Google draws its own button in a frame (Google's rule), so it is only faded while busy */
+  const gWrap=el.querySelector('#auGoogleWrap'); if(gWrap) gWrap.classList.toggle('busy',au.busy);
+  if(gBtn) gBtn.disabled=au.busy;
   if(aBtn){
     aBtn.disabled=au.busy;
     aBtn.innerHTML=(au.busy&&au.busyKind==='apple')
-      ?'<span class="au-spin inv" aria-hidden="true"></span><span>Apple…</span>'
-      :AU_APPLE_IC+'<span>Apple</span>';
+      ?'<span class="au-spin inv" aria-hidden="true"></span><span>Waiting for Apple…</span>'
+      :AU_APPLE_IC+'<span>Continue with Apple</span>';
+  }
+  const rBtn=el.querySelector('#auResetSubmit');
+  if(rBtn){
+    rBtn.disabled=au.busy;
+    rBtn.textContent=au.busy?(au.reset==='code'?'Saving…':'Sending…'):(au.reset==='code'?'Set new password':'Email me a code');
   }
   if(btn){
     btn.disabled=au.busy;
@@ -257,6 +283,7 @@ function setAuthMode(next){
   const nw=el.querySelector('#auNameWrap'), ph=el.querySelector('#auPwHint');
   if(nw) nw.hidden=!isUp;
   if(ph) ph.hidden=!isUp;
+  drawForgot();
   if(!isUp&&au.flagOpen) toggleAuthFlagPicker(false);
   const onw=el.querySelector('#auOAuthNameWrap');
   if(onw) onw.hidden=!isUp;
@@ -322,9 +349,6 @@ function openOAuthPanel(provider){
   const label=prov==='apple'?'Apple':'Google';
   au.oauthPanel=prov;
   const el=au.el;
-  const soc=el.querySelector('#auSocial');
-  const div=el.querySelector('#auDiv');
-  const form=el.querySelector('#auForm');
   const box=el.querySelector('#auOAuthBox');
   const provHdr=el.querySelector('#auOAuthProv');
   const emailInp=el.querySelector('#auOAuthEmail');
@@ -334,12 +358,10 @@ function openOAuthPanel(provider){
   const mainName=el.querySelector('#auName');
   const goBtn=el.querySelector('#auOAuthSubmit');
 
-  if(soc) soc.hidden=true;
-  if(div) div.hidden=true;
-  if(form) form.hidden=true;
+  showMainForm(false);
   if(box) box.hidden=false;
   if(nameWrap) nameWrap.hidden=au.mode!=='signup';
-  if(provHdr) provHdr.innerHTML=(prov==='apple'?AU_APPLE_IC:AU_GOOGLE_IC)+'<span>Quick '+label+' Sign-In</span>';
+  if(provHdr) provHdr.innerHTML=(prov==='apple'?AU_APPLE_IC:AU_GOOGLE_IC)+'<span>'+label+' · test sign-in</span>';
   if(emailInp){
     emailInp.placeholder=prov==='apple'?'you@icloud.com':'you@gmail.com';
     if(!emailInp.value&&mainEmail&&mainEmail.value.trim()) emailInp.value=mainEmail.value.trim();
@@ -355,20 +377,65 @@ function openOAuthPanel(provider){
   if(emailInp) emailInp.focus();
 }
 
+/* the social buttons, divider and email form, all at once (the side panels take their place) */
+function showMainForm(on){
+  const el=au.el, social=on&&!!el.querySelector('#auSocial').childElementCount;
+  el.querySelector('#auTabs').hidden=!on;
+  el.querySelector('#auSocial').hidden=!social; el.querySelector('#auDiv').hidden=!social;
+  el.querySelector('#auForm').hidden=!on;
+}
 function closeOAuthPanel(){
   if(!au||!au.el||au.busy) return;
-  au.oauthPanel=null;
-  const el=au.el;
-  const soc=el.querySelector('#auSocial');
-  const div=el.querySelector('#auDiv');
-  const form=el.querySelector('#auForm');
-  const box=el.querySelector('#auOAuthBox');
-  if(box) box.hidden=true;
-  if(soc) soc.hidden=false;
-  if(div) div.hidden=false;
-  if(form) form.hidden=false;
+  au.oauthPanel=null; au.reset=null;
+  au.el.querySelector('#auOAuthBox').hidden=true;
+  au.el.querySelector('#auResetBox').hidden=true;
+  showMainForm(true);
   showAuthErr('');
   if(typeof sfx==='function') sfx('tap');
+}
+
+/* ---- forgotten password ---- */
+function drawForgot(){
+  const f=au&&au.el.querySelector('#auForgot'); if(f) f.hidden=!(au.mode==='login'&&au.cfg&&au.cfg.passwordReset);
+}
+function openReset(step){
+  if(!au||au.busy) return;
+  const el=au.el, email=el.querySelector('#auResetEmail'), first=au.reset==null;
+  au.reset=step;
+  if(first){ email.value=el.querySelector('#auEmail').value.trim(); showMainForm(false); el.querySelector('#auResetBox').hidden=false; }
+  $$('.au-step2',el).forEach(x=>{ x.hidden=step!=='code'; });
+  el.querySelector('#auResetEmailWrap').hidden=step==='code';
+  el.querySelector('#auResetNote').textContent=step==='code'
+    ?'If '+au.resetEmail+' has a Brainbow account, a code is on its way. It works for 15 minutes. Check your spam folder too.'
+    :'We’ll email you a code to set a new password.';
+  setAuthBusy(false); showAuthErr('');
+  el.querySelector(step==='code'?'#auResetCode':'#auResetEmail').focus();
+}
+async function sendResetCode(){
+  setAuthBusy(true,'reset');
+  try{ await REST_CLOUD.forgotPassword(au.resetEmail); if(au&&!au.closing){ setAuthBusy(false); openReset('code'); } return true; }
+  catch(err){ handleAuthError(err); return false; }
+}
+async function handleResetSubmit(e){
+  e.preventDefault();
+  if(!au||au.busy) return;
+  const el=au.el;
+  if(au.reset==='email'){
+    const email=el.querySelector('#auResetEmail').value.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showAuthErr('Please enter a valid email address.'); return; }
+    au.resetEmail=email; showAuthErr(''); await sendResetCode(); return;
+  }
+  const code=el.querySelector('#auResetCode').value.replace(/\D/g,''), password=el.querySelector('#auResetPass').value;
+  if(code.length!==6){ showAuthErr('Enter the 6-digit code from the email.'); el.querySelector('#auResetCode').focus(); return; }
+  if(password.length<8){ showAuthErr('Password must be at least 8 characters.'); el.querySelector('#auResetPass').focus(); return; }
+  showAuthErr(''); setAuthBusy(true,'reset');
+  const goDaily=Boolean(au.afterIntro||au.afterSignOut);
+  try{
+    await REST_CLOUD.resetPassword({email:au.resetEmail,code,password});
+    if(typeof sfx==='function') sfx('win');
+    closeAuth({goDaily,refresh:!goDaily});
+    toast('New password saved. You’re signed in.');
+  }catch(err){ handleAuthError(err); }
 }
 
 function handleAuthError(err,opts){
@@ -379,9 +446,13 @@ function handleAuthError(err,opts){
   const status=err&&err.status;
   if(code==='http-409'||status===409||errKey==='email_taken'){
     showAuthErr((err&&err.message)||'An account with this email already exists.',{switchToLogin:true});
-  } else if(status===401||code==='unauthenticated'||errKey==='invalid_credentials'||errKey==='provider_verification_failed'){
+  } else if(errKey==='provider_verification_failed'){
+    showAuthErr('That sign-in could not be confirmed. Please try again, or use your email.');
+  } else if(status===401||code==='unauthenticated'||errKey==='invalid_credentials'){
     showAuthErr((err&&err.message)||'Could not verify your sign-in. Please try again.');
     if(o.focusPass&&au&&au.el){ const p=au.el.querySelector('#auPass'); if(p) p.focus(); }
+  } else if(status===429){
+    showAuthErr('Too many tries. Please wait a few minutes and try again.');
   } else if(code==='timeout'){
     showAuthErr('The server took too long to respond. Please check your connection and try again.');
   } else if(code==='unavailable'||(err instanceof TypeError)){
@@ -392,173 +463,103 @@ function handleAuthError(err,opts){
 }
 
 async function completeOAuth(payload){
-  const wasSignup=au.mode==='signup';
-  const shouldGoDaily=Boolean(au.afterIntro||au.afterSignOut);
-  const nameEl=au.el&&au.el.querySelector('#auName');
-  const fallbackName=(nameEl&&nameEl.value.trim())||((S&&S.name&&S.name!=='Player')?S.name:'');
+  const goDaily=Boolean(au.afterIntro||au.afterSignOut);
+  const typed=au.el.querySelector('#auName').value.trim();
+  const own=typed||(S.name&&S.name!=='Player'?S.name:'');
   const res=await REST_CLOUD.oauth({
     provider:payload.provider,
     identityToken:payload.identityToken,
     providerSub:payload.providerSub,
     email:payload.email,
-    displayName:(payload.displayName||fallbackName||'').slice(0,16)||undefined,
-    countryFlag:au.flag||(S&&S.flag)||'🌐',
-    mode:au.mode
+    displayName:(own||payload.displayName||'').slice(0,16)||undefined,
+    countryFlag:au.flag||S.flag||'🌐'
   });
   if(typeof sfx==='function') sfx('win');
   if(typeof haptic==='function') haptic('win');
-  const welcomeName=(S&&S.name&&S.name!=='Player')?(', '+S.name):'';
-  const isNew=wasSignup||Boolean(res&&res.isNewUser);
-  closeAuth({goDaily:shouldGoDaily,refresh:!shouldGoDaily});
-  if(typeof toast==='function'){
-    toast(isNew?'Welcome to Brainbow'+welcomeName+'!':'Welcome back'+welcomeName+'!');
+  const name=S.name&&S.name!=='Player'?', '+S.name:'';
+  closeAuth({goDaily,refresh:!goDaily});
+  toast(res.switched||(!res.isNewUser&&res.switched===undefined)?'Welcome back'+name+'!':'You’re signed in'+name+'!');
+}
+
+/* ---- Google and Apple on the website ----
+   The ids come from the server (/v1/config), so setting GOOGLE_CLIENT_IDS / APPLE_SERVICE_ID there is all it takes.
+   Both scripts load as soon as this screen opens: their pop-ups must open straight from the tap or browsers block them. */
+const GOOGLE_JS='https://accounts.google.com/gsi/client';
+const APPLE_JS='https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
+const auNative=()=>typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.isNative;
+const auNativeHas=p=>auNative()&&NATIVE.auth&&NATIVE.auth.isAvailable(p);
+function drawSocial(){
+  if(!au||au.closing) return;
+  const cfg=au.cfg||{}, box=au.el.querySelector('#auSocial');
+  const g=auNative()?auNativeHas('google'):cfg.googleClientId||cfg.devProviderSignIn;
+  const a=auNative()?auNativeHas('apple'):cfg.appleClientId||cfg.devProviderSignIn;
+  const realG=!auNative()&&!!cfg.googleClientId;
+  box.innerHTML=(g?(realG?'<div class="au-gwrap" id="auGoogleWrap"></div>'
+      :'<button type="button" class="au-soc au-soc-google" id="auGoogleBtn" data-act="authoauth" data-k="google">'+AU_GOOGLE_IC+'<span>Continue with Google</span></button>'):'')+
+    (a?'<button type="button" class="au-soc au-soc-apple" id="auAppleBtn" data-act="authoauth" data-k="apple">'+AU_APPLE_IC+'<span>Continue with Apple</span></button>':'');
+  if(!au.oauthPanel&&!au.reset) showMainForm(true);
+  if(realG) drawGoogleButton(cfg.googleClientId);
+  if(a&&!auNative()&&cfg.appleClientId) loadApple(cfg.appleClientId).catch(()=>{});
+}
+async function drawGoogleButton(clientId){
+  const wrap=au.el.querySelector('#auGoogleWrap');
+  try{
+    await auLoadScript(GOOGLE_JS,()=>Boolean(window.google&&window.google.accounts&&window.google.accounts.id));
+    if(!au||au.closing||!wrap.isConnected) return;
+    window.google.accounts.id.initialize({client_id:clientId,ux_mode:'popup',auto_select:false,callback:onGoogleToken});
+    const root=document.documentElement.dataset.theme, dark=root?root==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    window.google.accounts.id.renderButton(wrap,{type:'standard',theme:dark?'filled_black':'outline',size:'large',text:'continue_with',
+      shape:'rectangular',logo_alignment:'center',locale:'en',width:Math.max(200,Math.min(400,Math.round(wrap.clientWidth)))});
+  }catch(e){
+    /* blocked (an ad blocker, a strict network): the other ways to sign in still work */
+    if(au&&wrap.isConnected){ wrap.remove(); if(!au.oauthPanel&&!au.reset) showMainForm(true); }
   }
 }
-
-async function requestGoogleWebToken(clientId){
-  await auLoadScript('https://accounts.google.com/gsi/client',()=>Boolean(window.google&&window.google.accounts&&window.google.accounts.id));
-  return new Promise((resolve,reject)=>{
-    let done=false;
-    const finish=(fn,val)=>{ if(done) return; done=true; clearTimeout(guard); fn(val); };
-    const guard=setTimeout(()=>finish(reject,{code:'timeout',message:'Google Sign-In timed out. Please try again.'}),45000);
-    try{
-      window.google.accounts.id.initialize({
-        client_id:clientId,
-        cancel_on_tap_outside:true,
-        callback:resp=>{
-          if(resp&&resp.credential){
-            const claims=auDecodeJwt(resp.credential)||{};
-            finish(resolve,{
-              identityToken:resp.credential,
-              email:typeof claims.email==='string'?claims.email:undefined,
-              displayName:typeof claims.name==='string'?claims.name:(typeof claims.given_name==='string'?claims.given_name:undefined)
-            });
-          } else {
-            finish(reject,{code:'oauth-failed',message:'Google did not return a sign-in token.'});
-          }
-        }
-      });
-      window.google.accounts.id.prompt(n=>{
-        if(!n) return;
-        if(n.isDismissedMoment&&n.isDismissedMoment()){
-          const reason=n.getDismissedReason?n.getDismissedReason():'';
-          if(reason!=='credential_returned') finish(resolve,null);
-        } else if((n.isNotDisplayed&&n.isNotDisplayed())||(n.isSkippedMoment&&n.isSkippedMoment())){
-          finish(reject,{code:'oauth-unavailable',message:'Google pop-up was blocked by this browser. Please allow pop-ups or use Email.'});
-        }
-      });
-    }catch(err){
-      finish(reject,err);
-    }
-  });
+async function onGoogleToken(resp){
+  if(!au||au.closing||au.busy) return;
+  if(!resp||!resp.credential){ showAuthErr('Google did not finish the sign-in. Please try again.'); return; }
+  const who=auDecodeJwt(resp.credential)||{};
+  showAuthErr(''); setAuthBusy(true,'google');
+  try{ await completeOAuth({provider:'google',identityToken:resp.credential,displayName:typeof who.given_name==='string'?who.given_name:undefined}); }
+  catch(err){ handleAuthError(err); }
 }
-
-async function requestAppleWebToken(clientId){
-  await auLoadScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js',()=>Boolean(window.AppleID&&window.AppleID.auth));
-  window.AppleID.auth.init({
-    clientId,
-    scope:'name email',
-    redirectURI:location.origin+location.pathname,
-    usePopup:true
-  });
+async function loadApple(clientId){
+  await auLoadScript(APPLE_JS,()=>Boolean(window.AppleID&&window.AppleID.auth));
+  /* the return address must be typed exactly like this in the Apple developer site */
+  window.AppleID.auth.init({clientId,scope:'name email',redirectURI:location.origin+'/',usePopup:true});
+}
+async function appleWebSignIn(clientId){
+  if(!(window.AppleID&&window.AppleID.auth)) await loadApple(clientId);
   let data;
-  try{
-    data=await window.AppleID.auth.signIn();
-  }catch(err){
-    if(err&&err.error==='popup_closed_by_user') return null;
-    throw err;
+  try{ data=await window.AppleID.auth.signIn(); }
+  catch(err){
+    const why=String((err&&err.error)||'');
+    if(why==='popup_closed_by_user'||why==='user_cancelled_authorize'||why==='user_trigger_new_signin_flow') return null;
+    throw {code:'oauth-failed',message:why==='popup_blocked_by_browser'?'Your browser blocked the Apple window. Allow pop-ups for Brainbow and try again.':'Apple did not finish the sign-in. Please try again.'};
   }
   const token=data&&data.authorization&&data.authorization.id_token;
-  if(!token) throw {code:'oauth-failed',message:'Apple did not return an identity token.'};
-  const u=data&&data.user;
-  const fullName=u&&u.name?[u.name.firstName,u.name.lastName].filter(Boolean).join(' '):undefined;
-  return {
-    identityToken:token,
-    email:(u&&u.email)||undefined,
-    displayName:fullName||undefined
-  };
+  if(!token) throw {code:'oauth-failed',message:'Apple did not finish the sign-in. Please try again.'};
+  const n=data.user&&data.user.name; /* Apple sends the name only the first time */
+  return {identityToken:token,displayName:n&&n.firstName||undefined};
 }
-
 async function handleOAuth(provider){
   if(!au||!au.el||au.busy) return;
-  const prov=provider==='apple'?'apple':'google';
-  const label=prov==='apple'?'Apple':'Google';
+  const prov=provider==='apple'?'apple':'google', cfg=au.cfg||{};
   showAuthErr('');
   if(typeof sfx==='function') sfx('tap');
-
-  /* 1. Native Capacitor Apple / Google Sign-In bridge */
-  if(typeof NATIVE!=='undefined'&&NATIVE&&NATIVE.auth&&typeof NATIVE.auth.isAvailable==='function'&&NATIVE.auth.isAvailable(prov)){
-    setAuthBusy(true,prov);
-    try{
-      const res=prov==='apple'?await NATIVE.auth.signInWithApple():await NATIVE.auth.signInWithGoogle();
-      if(!res){ setAuthBusy(false); return; }
-      const token=res.identityToken||res.idToken||'';
-      if(!token){
-        setAuthBusy(false);
-        showAuthErr('Could not complete '+label+' sign-in. Please try again.');
-        return;
-      }
-      await completeOAuth({
-        provider:prov,
-        identityToken:token,
-        email:res.email||undefined,
-        displayName:res.fullName||res.name||undefined
-      });
-    }catch(err){
-      handleAuthError(err);
-    }
-    return;
-  }
-
-  /* 2. Web OAuth via /v1/config */
+  const web=prov==='apple'&&cfg.appleClientId;
+  if(!auNativeHas(prov)&&!web){ if(cfg.devProviderSignIn&&!auNative()) openOAuthPanel(prov); return; }
   setAuthBusy(true,prov);
-  let cfg;
   try{
-    cfg=await REST_CLOUD.getAuthConfig();
-  }catch(e){
-    cfg={googleClientId:null,appleClientId:null,devProviderSignIn:false};
-  }
-  if(!au||au.closing) return;
-
-  if(prov==='google'&&cfg.googleClientId){
-    try{
-      const g=await requestGoogleWebToken(cfg.googleClientId);
-      if(!g){ setAuthBusy(false); return; }
-      await completeOAuth({
-        provider:'google',
-        identityToken:g.identityToken,
-        email:g.email,
-        displayName:g.displayName
-      });
-    }catch(err){
-      handleAuthError(err);
-    }
-    return;
-  }
-
-  if(prov==='apple'&&cfg.appleClientId){
-    try{
-      const a=await requestAppleWebToken(cfg.appleClientId);
-      if(!a){ setAuthBusy(false); return; }
-      await completeOAuth({
-        provider:'apple',
-        identityToken:a.identityToken,
-        email:a.email,
-        displayName:a.displayName
-      });
-    }catch(err){
-      handleAuthError(err);
-    }
-    return;
-  }
-
-  setAuthBusy(false);
-  if(cfg.devProviderSignIn){
-    openOAuthPanel(prov);
-    return;
-  }
-
-  showAuthErr(label+' Sign-In isn’t configured on this host yet. Please sign in with Email below.');
+    let r;
+    if(auNativeHas(prov)){
+      const n=prov==='apple'?await NATIVE.auth.signInWithApple():await NATIVE.auth.signInWithGoogle();
+      r=n&&{identityToken:n.identityToken||n.idToken||'',displayName:n.fullName||n.name||undefined};
+      if(r&&!r.identityToken) throw {code:'oauth-failed',message:'The sign-in did not finish. Please try again.'};
+    } else r=await appleWebSignIn(cfg.appleClientId);
+    if(!r){ setAuthBusy(false); return; } /* closed the window: not an error */
+    await completeOAuth(Object.assign({provider:prov},r));
+  }catch(err){ handleAuthError(err); }
 }
 
 async function handleOAuthPanelSubmit(e){
@@ -700,6 +701,9 @@ function openAuth(opts){
     busy:false,
     busyKind:null,
     oauthPanel:null,
+    reset:null, /* 'email' | 'code' while the forgotten-password panel is open */
+    resetEmail:'',
+    cfg:REST_CLOUD.authConfigCache,
     closing:false,
     prev:document.activeElement,
     bodyOv:document.body.style.overflow
@@ -716,6 +720,10 @@ function openAuth(opts){
   if(oauthBox) oauthBox.addEventListener('submit',handleOAuthPanelSubmit);
   const passEl=el.querySelector('#auPass');
   if(passEl) passEl.addEventListener('input',updatePwHint);
+  el.querySelector('#auResetBox').addEventListener('submit',handleResetSubmit);
+  drawSocial(); drawForgot();
+  if(!au.cfg){ const st=au; REST_CLOUD.getAuthConfig().then(cfg=>{ if(au!==st||st.closing) return; st.cfg=cfg; drawSocial(); drawForgot(); }); }
+  if(au.mode==='signup') REPORT.count('signup_open');
 
   document.addEventListener('keydown',auKey,true);
 
@@ -769,5 +777,8 @@ onAct({
   authtogglepw:()=>toggleAuthPw(),
   authoauth:d=>handleOAuth(d&&d.k),
   authoauthback:()=>closeOAuthPanel(),
+  authforgot:()=>openReset('email'),
+  authforgotback:()=>closeOAuthPanel(),
+  authcodeagain:()=>{ if(au&&!au.busy) sendResetCode(); },
   authsignout:()=>handleAuthSignOut()
 });

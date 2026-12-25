@@ -18,6 +18,12 @@ export function getJwtSecret(): string {
   return secret || DEV_FALLBACK_JWT_SECRET;
 }
 
+/** Where players can write to. Empty until SUPPORT_EMAIL is set; the old placeholder address never worked. */
+export function getSupportEmail(): string | null {
+  const v = process.env.SUPPORT_EMAIL?.trim() ?? '';
+  return v && v !== 'support@brainbow.app' ? v : null;
+}
+
 export function validateStartupEnv(): { warnings: string[] } {
   const warnings: string[] = [];
 
@@ -40,6 +46,12 @@ export function validateStartupEnv(): { warnings: string[] } {
     }
     if (!process.env.GOOGLE_CLIENT_IDS?.trim() && !process.env.GOOGLE_CLIENT_ID?.trim()) {
       warnings.push('GOOGLE_CLIENT_IDS is unset (Google Sign-In verification requires GOOGLE_CLIENT_IDS in production)');
+    }
+    if (!process.env.SMTP_USER?.trim() || !process.env.SMTP_PASS?.trim()) {
+      warnings.push('SMTP_USER / SMTP_PASS are unset (password reset by email is switched off)');
+    }
+    if (!getSupportEmail()) {
+      warnings.push('SUPPORT_EMAIL is unset (the legal pages and the app show no contact address)');
     }
     if (process.env.ALLOW_DEV_AUTH_LINK === 'true') {
       throw new Error('FATAL: ALLOW_DEV_AUTH_LINK=true is forbidden when NODE_ENV=production');

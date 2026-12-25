@@ -50,6 +50,10 @@ const adminGrantSchema = z
     { message: 'Provide at least one of gold, plusDays, or streakFreezes' },
   );
 
+const adminFlagsSchema = z
+  .object({ tester: z.boolean().optional(), rankHidden: z.boolean().optional() })
+  .refine((v) => v.tester != null || v.rankHidden != null);
+
 const SIGNUP_EVENT_TYPES_SQL = `('register_email', 'register_anon', 'link_email', 'link_apple', 'link_google')`;
 
 function renderAdminDashboardHtml(): string {
@@ -457,6 +461,17 @@ function renderAdminDashboardHtml(): string {
   .b-platform { background: var(--teal-soft); color: var(--teal); text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
   .b-plus { background: linear-gradient(90deg, rgba(255,77,109,0.16), rgba(58,134,255,0.16)); color: var(--accent); margin-left: 6px; font-size: 10px; }
 
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; background: var(--line); color: var(--ink-2); }
+  .row-acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .acts-col { position: sticky; right: 0; background: var(--surface); }
+  .acts-col .row-acts { flex-direction: column; align-items: stretch; }
+  .acts-col .pill { white-space: nowrap; }
+  .day-cell { white-space: nowrap; }
+  .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 0 20px; align-items: start; }
+  @media (max-width: 640px) { .health-grid { grid-template-columns: minmax(0, 1fr); } }
+  .err-msg { font-weight: 600; overflow-wrap: anywhere; }
+  .err-stack { margin: 6px 0 0; font-size: 11px; color: var(--mut); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow-y: auto; }
+  .panel-note { padding: 12px 20px; margin: 0; font-size: 13px; color: var(--mut); border-bottom: 1px solid var(--line); }
   .time-rel { font-weight: 600; color: var(--ink); white-space: nowrap; }
   .time-abs { font-size: 11px; color: var(--mut); white-space: nowrap; }
   .empty-state { padding: 36px 20px; text-align: center; color: var(--mut); font-size: 14px; }
@@ -604,19 +619,58 @@ function renderAdminDashboardHtml(): string {
             <th>Email</th>
             <th>Auth</th>
             <th class="align-right">Mind</th>
-            <th class="align-right">Points</th>
+            <th class="align-right" title="Points that count for Ranks / the player's own total">Rank / total pts</th>
             <th class="align-right">Solves</th>
             <th class="align-right">Streak</th>
             <th>Created</th>
             <th>Last Sign-In</th>
+            <th class="align-right acts-col">Actions</th>
           </tr>
         </thead>
         <tbody id="users-body">
-          <tr><td colspan="9" class="empty-state">Loading players…</td></tr>
+          <tr><td colspan="10" class="empty-state">Loading players…</td></tr>
         </tbody>
       </table>
     </div>
   </section>
+
+  <!-- Health & usage -->
+  <section class="panel" aria-label="Crash reports">
+    <div class="panel-head">
+      <div class="panel-title-wrap">
+        <h2 class="panel-title">Crash Reports</h2>
+        <span id="err-count" class="count-pill num">0</span>
+      </div>
+    </div>
+    <div class="table-wrap feed-scroll">
+      <table>
+        <thead><tr><th>Problem</th><th>Where</th><th class="align-right">Times</th><th>Last seen</th><th></th></tr></thead>
+        <tbody id="err-body"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="health-grid">
+    <section class="panel" aria-label="Daily usage">
+      <div class="panel-head"><h2 class="panel-title">Usage by Day (UTC)</h2></div>
+      <p id="funnel-note" class="panel-note"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Day</th><th class="align-right">App opens</th><th class="align-right">Players</th><th class="align-right">New</th><th class="align-right">Started</th><th class="align-right">Finished</th><th class="align-right">Shares</th></tr></thead>
+          <tbody id="days-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel" aria-label="Usage by game">
+      <div class="panel-head"><h2 class="panel-title">Games, Last 14 Days</h2></div>
+      <div class="table-wrap feed-scroll" style="max-height:640px">
+        <table>
+          <thead><tr><th>Game</th><th class="align-right">Started</th><th class="align-right">Finished</th><th class="align-right">Avg score</th><th class="align-right">Avg time</th></tr></thead>
+          <tbody id="games-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 
   <!-- Daily Puzzles & Calibration Panel -->
   <section class="panel">
@@ -852,7 +906,7 @@ function renderAdminDashboardHtml(): string {
     $('users-count').textContent = fmtNum(users.length);
     const tbody = $('users-body');
     if (!users.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No players found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="empty-state">No players found.</td></tr>';
       return;
     }
 
@@ -869,14 +923,16 @@ function renderAdminDashboardHtml(): string {
           '<td><div class="player-cell">' +
             '<span class="flag">' + flag + '</span>' +
             '<div>' +
-              '<div class="player-name">' + esc(u.displayName || 'Player') + plusTag + '</div>' +
+              '<div class="player-name">' + esc(u.displayName || 'Player') + plusTag +
+                (u.isTester ? '<span class="tag">Tester</span>' : '') +
+                (u.rankHidden && !u.isTester ? '<span class="tag">Hidden from Ranks</span>' : '') + '</div>' +
               '<div class="sub-text mono" title="' + esc(u.userId) + '">' + esc(String(u.userId || '').slice(0, 8)) + ' · ' + esc(u.platform || 'web') + '</div>' +
             '</div>' +
           '</div></td>' +
           '<td class="email-cell" title="' + esc(u.email || '') + '">' + email + '</td>' +
           '<td>' + providerBadge(u.authProvider) + '</td>' +
           '<td class="align-right num"><strong>' + fmtNum(u.mindScore) + '</strong></td>' +
-          '<td class="align-right num">' + fmtNum(u.totalPoints) + '</td>' +
+          '<td class="align-right num">' + fmtNum(u.rankPoints) + ' / ' + fmtNum(u.totalPoints) + '</td>' +
           '<td class="align-right num">' + fmtNum(u.totalSolved) + '</td>' +
           '<td class="align-right num">' + fmtNum(u.streakCurrent) + '🔥</td>' +
           '<td title="' + esc(u.createdAt || '') + '">' +
@@ -887,9 +943,36 @@ function renderAdminDashboardHtml(): string {
             '<div class="time-rel num">' + loginRel + '</div>' +
             '<div class="time-abs num">' + loginExact + '</div>' +
           '</td>' +
+          '<td class="acts-col"><div class="row-acts">' +
+            '<button type="button" class="pill" data-uact="tester" data-uid="' + esc(u.userId) + '" data-on="' + (u.isTester ? '1' : '0') + '" data-name="' + esc(u.displayName || 'Player') + '">' + (u.isTester ? 'Remove tester' : 'Make tester') + '</button>' +
+            (u.isTester ? '' : '<button type="button" class="pill" data-uact="hide" data-uid="' + esc(u.userId) + '" data-on="' + (u.rankHidden ? '1' : '0') + '" data-name="' + esc(u.displayName || 'Player') + '">' + (u.rankHidden ? 'Show on Ranks' : 'Hide from Ranks') + '</button>') +
+          '</div></td>' +
         '</tr>'
       );
     }).join('');
+  }
+
+  function renderHealth(h) {
+    const errs = (h && h.errors) || [];
+    $('err-count').textContent = fmtNum(errs.length);
+    $('err-body').innerHTML = errs.length ? errs.map((e) =>
+      '<tr><td><div class="err-msg">' + esc(e.message) + '</div>' +
+        (e.stack ? '<details><summary class="sub-text">Details</summary><pre class="err-stack mono">' + esc(e.stack) + '</pre></details>' : '') + '</td>' +
+      '<td><span class="badge b-platform">' + esc(e.source === 'api' ? 'server' : e.platform) + '</span> <span class="sub-text mono">' + esc(e.place) + (e.app_version ? ' v' + esc(e.app_version) : '') + '</span></td>' +
+      '<td class="align-right num">' + fmtNum(e.count) + '</td>' +
+      '<td><div class="time-rel num">' + esc(fmtRelative(e.last_seen)) + '</div><div class="time-abs num">first ' + esc(fmtRelative(e.first_seen)) + '</div></td>' +
+      '<td class="align-right"><button type="button" class="pill" data-resolve="' + esc(e.fingerprint) + '">Fixed</button></td></tr>'
+    ).join('') : '<tr><td colspan="5" class="empty-state">No open problems.</td></tr>';
+    const n = (h && h.newPlayers) || {};
+    const pct = (a, b) => b ? Math.round((a / b) * 100) + '%' : '—';
+    $('funnel-note').textContent = n.joined
+      ? 'Of ' + fmtNum(n.joined) + ' players who joined 2 to 15 days ago: ' + pct(n.played, n.joined) + ' finished a puzzle, ' + pct(n.backNextDay, n.joined) + ' came back the next day, ' + pct(n.signedUp, n.joined) + ' made an account.'
+      : 'Nobody joined 2 to 15 days ago yet, so there is no comeback rate to show.';
+    $('days-body').innerHTML = ((h && h.days) || []).map((d) =>
+      '<tr><td class="num day-cell">' + esc(d.day) + '</td>' + [d.opens, d.players, d.newPlayers, d.starts, d.finishes, d.shares].map((v) => '<td class="align-right num">' + fmtNum(v) + '</td>').join('') + '</tr>').join('');
+    $('games-body').innerHTML = ((h && h.games) || []).map((g) =>
+      '<tr><td>' + esc(g.gameId) + '</td><td class="align-right num">' + fmtNum(g.starts) + '</td><td class="align-right num">' + fmtNum(g.finishes) + '</td>' +
+      '<td class="align-right num">' + (g.avgScore == null ? '—' : fmtNum(g.avgScore)) + '</td><td class="align-right num">' + (g.avgSec == null ? '—' : fmtNum(g.avgSec) + 's') + '</td></tr>').join('');
   }
 
   const DIFF_NAMES = ['Easy', 'Medium', 'Hard', 'Super Hard', 'Omega'];
@@ -981,17 +1064,19 @@ function renderAdminDashboardHtml(): string {
           ? '/v1/admin/auth-events?limit=100'
           : '/v1/admin/auth-events?type=' + encodeURIComponent(eventFilter) + '&limit=100';
 
-      const [overview, users, events, daily] = await Promise.all([
+      const [overview, users, events, daily, health] = await Promise.all([
         apiGet('/v1/admin/overview'),
         apiGet(usersPath),
         apiGet(eventsPath),
         apiGet('/v1/admin/daily').catch(() => ({ days: [], totalPuzzles: 0 })),
+        apiGet('/v1/admin/health').catch(() => null),
       ]);
 
       renderOverview(overview);
       renderUsers(users);
       renderAuthEvents(events);
       renderDaily(daily);
+      renderHealth(health);
       showDashError('');
       $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
     } catch (err) {
@@ -1105,11 +1190,12 @@ function renderAdminDashboardHtml(): string {
     adminKey = trimmed;
 
     try {
-      const [overview, users, events, daily] = await Promise.all([
+      const [overview, users, events, daily, health] = await Promise.all([
         apiGet('/v1/admin/overview'),
         apiGet('/v1/admin/users?limit=100'),
         apiGet('/v1/admin/auth-events?limit=100'),
         apiGet('/v1/admin/daily').catch(() => ({ days: [], totalPuzzles: 0 })),
+        apiGet('/v1/admin/health').catch(() => null),
       ]);
       try { sessionStorage.setItem(STORAGE_KEY, trimmed); } catch (_) {}
       $('gate').classList.add('hidden');
@@ -1118,6 +1204,7 @@ function renderAdminDashboardHtml(): string {
       renderUsers(users);
       renderAuthEvents(events);
       renderDaily(daily);
+      renderHealth(health);
       $('updated-at').textContent = 'Updated ' + new Date().toLocaleTimeString();
       startAutoRefresh();
     } catch (err) {
@@ -1164,6 +1251,40 @@ function renderAdminDashboardHtml(): string {
     searchTimer = setTimeout(() => {
       refreshUsersOnly();
     }, 240);
+  });
+
+  $('users-body').addEventListener('click', async (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-uact]') : null;
+    if (!btn) return;
+    const on = btn.getAttribute('data-on') === '1';
+    const name = btn.getAttribute('data-name');
+    const tester = btn.getAttribute('data-uact') === 'tester';
+    const ask = tester
+      ? (on ? 'Remove tester access from ' + name + '? Any demo Plus ends.' : 'Make ' + name + ' a tester? They get free demo purchases and are hidden from Ranks.')
+      : (on ? 'Show ' + name + ' on Ranks again?' : 'Hide ' + name + ' from Ranks?');
+    if (!window.confirm(ask)) return;
+    btn.disabled = true;
+    try {
+      const body = tester ? { tester: !on } : { rankHidden: !on };
+      await apiPost('/v1/admin/users/' + encodeURIComponent(btn.getAttribute('data-uid')) + '/flags', body);
+      await refreshUsersOnly();
+    } catch (err) {
+      showDashError('Could not update the player: ' + ((err && err.message) || 'Unknown error'));
+      btn.disabled = false;
+    }
+  });
+
+  $('err-body').addEventListener('click', async (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-resolve]') : null;
+    if (!btn) return;
+    btn.disabled = true;
+    try {
+      await apiPost('/v1/admin/errors/' + encodeURIComponent(btn.getAttribute('data-resolve')) + '/resolve', {});
+      renderHealth(await apiGet('/v1/admin/health'));
+    } catch (err) {
+      showDashError('Could not update: ' + ((err && err.message) || 'Unknown error'));
+      btn.disabled = false;
+    }
   });
 
   if ($('daily-date-pills')) {
@@ -1530,11 +1651,15 @@ export function createAdminRoutes(): Hono {
       is_plus: boolean;
       plus_plan: string | null;
       plus_expires_at: Date | null;
+      is_tester: boolean;
+      rank_points: string;
+      rank_hidden: boolean;
     }>(
-      `SELECT u.id, u.auth_provider, u.email, u.platform, u.app_version, u.timezone,
+      `SELECT u.id, u.auth_provider, u.email, u.is_tester, u.platform, u.app_version, u.timezone,
               u.coin_balance, u.streak_freezes, u.created_at, u.last_login_at, u.last_seen_at,
               p.display_name, p.country_flag, p.mind_score, p.total_points::text,
-              p.total_solved, p.streak_current, p.is_plus, p.plus_plan, p.plus_expires_at
+              p.total_solved, p.streak_current, p.is_plus, p.plus_plan, p.plus_expires_at,
+              p.rank_points::text, p.rank_hidden
        FROM users u
        JOIN profiles p ON p.user_id = u.id
        ${whereClause}
@@ -1566,8 +1691,50 @@ export function createAdminRoutes(): Hono {
         createdAt: r.created_at.toISOString(),
         lastLoginAt: r.last_login_at?.toISOString() ?? null,
         lastSeenAt: r.last_seen_at?.toISOString() ?? null,
+        isTester: r.is_tester,
+        rankPoints: Number(r.rank_points),
+        rankHidden: r.rank_hidden,
       })),
     });
+  });
+
+  // Tester accounts (free demo purchases, never on Ranks) and hiding a player from Ranks
+  app.post('/v1/admin/users/:userId/flags', async (c) => {
+    const userId = c.req.param('userId').trim();
+    if (!UUID_RE.test(userId)) {
+      return c.json({ error: 'invalid_user_id', message: 'userId must be a valid UUID' }, 400);
+    }
+    const parsed = adminFlagsSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', message: 'Provide tester or rankHidden' }, 400);
+    }
+    const { tester, rankHidden } = parsed.data;
+    const res = await withTransaction(async (client) => {
+      const u = await client.query<{ is_tester: boolean }>(
+        `UPDATE users SET is_tester = COALESCE($1, is_tester), updated_at = now()
+         WHERE id = $2 AND deleted_at IS NULL RETURNING is_tester`,
+        [tester ?? null, userId],
+      );
+      if (!u.rows[0]) return null;
+      if (tester === false) {
+        // demo Plus ends with the tester role; a real store or support grant is left alone
+        await client.query(
+          `UPDATE profiles SET is_plus = false, plus_plan = NULL, plus_expires_at = NULL
+           WHERE user_id = $1 AND NOT EXISTS (
+             SELECT 1 FROM iap_transactions t
+             WHERE t.user_id = $1 AND t.tx_type = 'subscription' AND t.status = 'active' AND t.expires_at > now())`,
+          [userId],
+        );
+      }
+      const p = await client.query<{ rank_hidden: boolean }>(
+        `UPDATE profiles SET rank_hidden = COALESCE($1, rank_hidden), updated_at = now()
+         WHERE user_id = $2 RETURNING rank_hidden`,
+        [rankHidden ?? tester ?? null, userId],
+      );
+      return { isTester: u.rows[0].is_tester, rankHidden: p.rows[0]?.rank_hidden ?? false };
+    });
+    if (!res) return c.json({ error: 'not_found', message: 'User not found' }, 404);
+    return c.json({ ok: true, userId, ...res });
   });
 
   // IAP & subscription summary

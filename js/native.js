@@ -146,15 +146,17 @@
     }
   };
 
-  /* ---- Billing abstraction (RevenueCat / Capacitor store plugin with demo web fallback) ---- */
+  /* ---- Billing (RevenueCat / Capacitor store plugin) ----
+     Only asks the store. Gold and Plus are never granted here: the store tells our server (POST /v1/webhooks/revenuecat)
+     and the app reads the result back. Ids match backend/src/modules/billing.ts. */
   const PLAN_IDS = {
-    monthly: 'com.brainbow.plus.monthly',
-    annual: 'com.brainbow.plus.annual'
+    monthly: 'brainbow_plus_monthly',
+    annual: 'brainbow_plus_annual'
   };
   const PACK_IDS = {
-    150: 'com.brainbow.gold.150',
-    700: 'com.brainbow.gold.700',
-    1600: 'com.brainbow.gold.1600'
+    150: 'brainbow_gold_150',
+    700: 'brainbow_gold_700',
+    1600: 'brainbow_gold_1600'
   };
   const priceCache = { plans: {}, packs: {} };
 
@@ -172,21 +174,9 @@
     return prod.identifier || prod.productId || prod.productIdentifier || (prod.product && (prod.product.identifier || prod.product.productId)) || '';
   }
 
-  function fallbackProducts(){
-    const plans = {};
-    if(typeof PLANS !== 'undefined' && PLANS){
-      Object.keys(PLANS).forEach(function(k){
-        plans[k] = Object.assign({ id: PLAN_IDS[k] || k }, PLANS[k]);
-      });
-    }
-    const packs = (typeof GOLD_PACKS !== 'undefined' && Array.isArray(GOLD_PACKS))
-      ? GOLD_PACKS.map(function(p){ return Object.assign({ id: PACK_IDS[p.gold] || ('gold_' + p.gold) }, p); })
-      : [];
-    return { plans: plans, packs: packs };
-  }
-
   function cacheStoreProduct(item){
-    const id = extractProductId(item);
+    /* Google Play names a subscription "product:base-plan" */
+    const id = String(extractProductId(item)).split(':')[0];
     const price = extractPriceString(item);
     if(!id || !price) return;
     Object.keys(PLAN_IDS).forEach(function(k){
@@ -220,143 +210,56 @@
       return '';
     },
 
-    async getProducts(){
-      const base = fallbackProducts();
+    /* load the store's own prices, so the sheet shows them in the player's currency */
+    async loadPrices(){
       const store = isNative ? getStorePlugin() : null;
-      if(!store) return Object.assign(base, { source: 'fallback' });
-
+      if(!store) return;
       try{
         if(typeof store.getOfferings === 'function'){
           const res = await store.getOfferings();
           const current = (res && res.current) || (res && res.offerings && res.offerings.current);
-          const pkgs = (current && current.availablePackages) || [];
-          pkgs.forEach(function(pkg){
+          ((current && current.availablePackages) || []).forEach(function(pkg){
             cacheStoreProduct(pkg);
             if(pkg && pkg.product) cacheStoreProduct(pkg.product);
           });
         }
         if(typeof store.getProducts === 'function'){
-          const allIds = Object.values(PLAN_IDS).concat(Object.values(PACK_IDS));
-          const res = await store.getProducts({ productIdentifiers: allIds });
+          const res = await store.getProducts({ productIdentifiers: Object.values(PLAN_IDS).concat(Object.values(PACK_IDS)) });
           const list = (res && (res.products || res.items)) || (Array.isArray(res) ? res : []);
           list.forEach(cacheStoreProduct);
         }
-
-        Object.keys(base.plans).forEach(function(k){
-          if(priceCache.plans[k]) base.plans[k].price = priceCache.plans[k];
-        });
-        base.packs.forEach(function(p){
-          if(priceCache.packs[String(p.gold)]) p.price = priceCache.packs[String(p.gold)];
-        });
-        return Object.assign(base, { source: 'store' });
-      }catch(e){
-        return Object.assign(base, { source: 'fallback' });
-      }
+      }catch(e){}
     },
 
-    async purchasePack(goldAmount){
-      const amt = Number(goldAmount);
-      const productId = PACK_IDS[amt];
+    async purchase(productId){
       const store = isNative ? getStorePlugin() : null;
-
-      if(!store || !productId){
-        return { ok: true, gold: amt, demo: true };
-      }
-
+      if(!store) return { ok: false, error: 'The store is not available' };
       try{
-        let res = null;
+        /* the server matches the purchase to the player by this id */
+        if(typeof store.logIn === 'function' && typeof UID !== 'undefined' && UID) await store.logIn({ appUserID: UID });
         if(typeof store.purchaseStoreProduct === 'function' && typeof store.getProducts === 'function'){
           const fetched = await store.getProducts({ productIdentifiers: [productId] });
           const prod = fetched && fetched.products && fetched.products[0];
-          if(!prod) return { ok: false, error: 'Product unavailable' };
-          res = await store.purchaseStoreProduct({ product: prod });
+          if(!prod) return { ok: false, error: 'This is not available right now' };
+          await store.purchaseStoreProduct({ product: prod });
         }else if(typeof store.purchaseProduct === 'function'){
-          res = await store.purchaseProduct({ productIdentifier: productId });
-        }else{
-          return { ok: true, gold: amt, demo: true };
-        }
-        return { ok: true, gold: amt, demo: false, transaction: res };
+          await store.purchaseProduct({ productIdentifier: productId });
+        }else return { ok: false, error: 'The store is not available' };
+        return { ok: true };
       }catch(e){
-        if(e && (e.userCancelled || e.code === 1 || e.code === '1' || /cancel/i.test(String(e.message || '')))){
-          return { ok: false, cancelled: true };
-        }
-        return { ok: false, error: (e && e.message) || 'Purchase failed' };
-      }
-    },
-
-    async purchasePlus(planKey){
-      const key = (planKey === 'monthly' || planKey === 'annual') ? planKey : 'annual';
-      const productId = PLAN_IDS[key];
-      const store = isNative ? getStorePlugin() : null;
-
-      if(!store || !productId){
-        return { ok: true, plan: key, demo: true };
-      }
-
-      try{
-        let res = null;
-        if(typeof store.getOfferings === 'function' && typeof store.purchasePackage === 'function'){
-          const off = await store.getOfferings();
-          const cur = (off && off.current) || (off && off.offerings && off.offerings.current);
-          const pkgs = (cur && cur.availablePackages) || [];
-          const match = pkgs.find(function(pkg){
-            const pid = extractProductId(pkg) || extractProductId(pkg && pkg.product);
-            const ptype = String((pkg && pkg.packageType) || '').toLowerCase();
-            return pid === productId || ptype === key;
-          });
-          if(match) res = await store.purchasePackage({ aPackage: match });
-        }
-        if(!res && typeof store.purchaseStoreProduct === 'function' && typeof store.getProducts === 'function'){
-          const fetched = await store.getProducts({ productIdentifiers: [productId] });
-          const prod = fetched && fetched.products && fetched.products[0];
-          if(!prod) return { ok: false, error: 'Plan unavailable' };
-          res = await store.purchaseStoreProduct({ product: prod });
-        }else if(!res && typeof store.purchaseProduct === 'function'){
-          res = await store.purchaseProduct({ productIdentifier: productId });
-        }else if(!res){
-          return { ok: true, plan: key, demo: true };
-        }
-        return { ok: true, plan: key, demo: false, customerInfo: res };
-      }catch(e){
-        if(e && (e.userCancelled || e.code === 1 || e.code === '1' || /cancel/i.test(String(e.message || '')))){
-          return { ok: false, cancelled: true };
-        }
-        return { ok: false, error: (e && e.message) || 'Subscription failed' };
+        if(e && (e.userCancelled || e.code === 1 || e.code === '1' || /cancel/i.test(String(e.message || '')))) return { ok: false, cancelled: true };
+        return { ok: false, error: (e && e.message) || 'The purchase did not go through' };
       }
     },
 
     async restorePurchases(){
       const store = isNative ? getStorePlugin() : null;
-      if(store && typeof store.restorePurchases === 'function'){
-        try{
-          const res = await store.restorePurchases();
-          const info = (res && res.customerInfo) || res || {};
-          const active = (info.entitlements && info.entitlements.active) || info.activeEntitlements || {};
-          const hasPlus = !!(active.plus || active.premium || Object.keys(active).length > 0 || info.restored === true);
-          if(hasPlus){
-            if(typeof S !== 'undefined' && S){
-              S.premium = true;
-              S.updated = Date.now();
-              if(typeof save === 'function') save();
-              if(typeof syncUp === 'function') syncUp();
-            }
-            if(typeof closeSheet === 'function') closeSheet();
-            if(typeof renderView === 'function') renderView();
-            if(typeof renderHeader === 'function') renderHeader();
-            showToast('Purchases restored · Brainbow Plus is active');
-            return { ok: true, restored: true, demo: false };
-          }
-          showToast('No previous purchases found');
-          return { ok: true, restored: false, demo: false };
-        }catch(e){
-          showToast('Could not restore purchases right now');
-          return { ok: false, restored: false, error: (e && e.message) || 'Restore failed' };
-        }
-      }
-
-      const activeLocal = !!(typeof S !== 'undefined' && S && S.premium);
-      showToast(activeLocal ? 'Brainbow Plus is already active on this device' : 'No previous purchases found on this device');
-      return { ok: true, restored: activeLocal, demo: true };
+      if(!store || typeof store.restorePurchases !== 'function') return { ok: false };
+      try{
+        if(typeof store.logIn === 'function' && typeof UID !== 'undefined' && UID) await store.logIn({ appUserID: UID });
+        await store.restorePurchases();
+        return { ok: true };
+      }catch(e){ return { ok: false }; }
     }
   };
 
@@ -461,68 +364,8 @@
     }catch(e){}
   }
 
-  /* ---- When a native store plugin is present, route store purchases through NATIVE.billing ---- */
-  function bindNativeStoreActions(){
-    if(!billing.hasStore) return;
-    billing.getProducts().catch(function(){});
-
-    if(typeof ACTIONS === 'undefined') return;
-    const origPrem = ACTIONS.startprem;
-    const origPack = ACTIONS.demopack;
-
-    if(typeof origPrem === 'function'){
-      ACTIONS.startprem = function(d, el){
-        if(el) el.disabled = true;
-        const plan = (typeof payPlan !== 'undefined' && payPlan) ? payPlan : 'annual';
-        billing.purchasePlus(plan).then(function(res){
-          if(el && el.isConnected) el.disabled = false;
-          if(!res || !res.ok){
-            if(res && !res.cancelled) showToast(res.error || 'Could not complete purchase');
-            return;
-          }
-          if(res.demo){ origPrem(d, el); return; }
-          if(typeof S !== 'undefined' && S){
-            S.premium = true; S.premiumPlan = plan; S.updated = Date.now();
-            if(typeof save === 'function') save();
-            if(typeof syncUp === 'function') syncUp();
-          }
-          if(typeof closeSheet === 'function') closeSheet();
-          showToast('Welcome to Brainbow Plus');
-          if(typeof renderView === 'function') renderView();
-          if(typeof renderHeader === 'function') renderHeader();
-        });
-      };
-    }
-
-    if(typeof origPack === 'function'){
-      ACTIONS.demopack = function(d, el){
-        if(el) el.disabled = true;
-        const gold = Number(d && d.k);
-        billing.purchasePack(gold).then(function(res){
-          if(el && el.isConnected) el.disabled = false;
-          if(!res || !res.ok){
-            if(res && !res.cancelled) showToast(res.error || 'Could not complete purchase');
-            return;
-          }
-          if(res.demo){ origPack(d, el); return; }
-          if(typeof S !== 'undefined' && S){
-            S.coins += gold; S.updated = Date.now();
-            if(typeof save === 'function') save();
-            if(typeof syncUp === 'function') syncUp();
-          }
-          if(typeof renderHeader === 'function') renderHeader();
-          showToast('+' + gold + ' gold added');
-          if(typeof cur !== 'undefined' && cur === 'profile' && typeof renderView === 'function') renderView();
-        });
-      };
-    }
-  }
-
   bindNativeLifecycle();
-  if(typeof document !== 'undefined'){
-    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindNativeStoreActions);
-    else setTimeout(bindNativeStoreActions, 0);
-  }
+  billing.loadPrices();
 
   global.NATIVE = {
     isNative: isNative,

@@ -66,13 +66,13 @@ function calendarHTML(){
     const ds=calMonth+'-'+String(d).padStart(2,'0'), fut=ds>today, lv=fut?0:heatLv(ds), mins=Math.round(dayMinutes(ds));
     const locked=!fut&&typeof isDateLocked==='function'&&isDateLocked(ds);
     cells+='<button class="hday h'+lv+(ds===today?' today':'')+(ds===playDate?' on':'')+'" data-act="godate" data-d="'+ds+'"'+(fut?' disabled':'')+(locked?' data-locked="1" style="opacity:0.55"':'')+
-      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+(locked?', Brainbow Plus archive':'')+'">'+d+'</button>';
+      ' aria-label="'+esc(fmtDay(ds,{weekday:'long',month:'long',day:'numeric'}))+(lv?', played about '+Math.max(1,mins)+' min':', no play')+(locked?', locked':'')+'">'+d+'</button>';
   }
   return '<section class="card calcard" id="daycal" aria-label="Activity calendar">'+
     '<div class="calnav"><b>'+esc(first.toLocaleDateString(undefined,{month:'short',year:'numeric'}))+'</b>'+
       '<div class="calq">'+quick.map(([l,d])=>{
         const ql=typeof isDateLocked==='function'&&isDateLocked(d);
-        return '<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'"'+(ql?' data-locked="1" style="opacity:0.55"':'')+' aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago'+(ql?', Brainbow Plus archive':'')+'">'+l+'</button>';
+        return '<button class="qd'+(d===playDate?' on':'')+'" data-act="godate" data-d="'+d+'"'+(ql?' data-locked="1" style="opacity:0.55"':'')+' aria-label="'+{d:'A day',w:'A week',m:'A month',y:'A year'}[l[1]]+' ago'+(ql?', locked':'')+'">'+l+'</button>';
       }).join('')+'</div>'+
       '<div class="cala">'+
         '<button class="ar" data-act="calm" data-k="-1" aria-label="Previous month"'+(canBack?'':' disabled')+'>'+CAL_AR[0]+'</button>'+
@@ -220,8 +220,8 @@ function goDate(d){
   const today=todayStr(); if(d>today) d=today;
   if(typeof isDateLocked==='function'&&isDateLocked(d)){
     sfx('tap');
-    toast('Past 7 days are free. Join Brainbow Plus for the full 12-month archive.');
-    if(typeof openPaywall==='function') openPaywall();
+    if(shopMode()==='none') toast('You can go back 7 days');
+    else { toast('Past 7 days are free. Join Brainbow Plus for the full 12-month archive.'); openPaywall(); }
     return;
   }
   playDate=d; calMonth=d.slice(0,7);

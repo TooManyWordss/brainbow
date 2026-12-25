@@ -11,6 +11,9 @@ import {
   type GradeResult,
 } from './daily-engine.js';
 
+import { pruneOldPlayStarts } from './plays.js';
+import { pruneTelemetry } from './telemetry.js';
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAILY_CACHE_TTL_MS = 60_000;
 const DAILY_CACHE_MAX = 64;
@@ -413,6 +416,11 @@ export async function runNightlyDailyJob(opts: {
     });
     invalidateDailyCache(d);
   }
+
+  // 4. Housekeeping: old play starts, reset codes, crash reports and counts
+  await Promise.all([pruneOldPlayStarts(), pruneTelemetry()]).catch((err) =>
+    console.error('[daily] cleanup failed:', err),
+  );
 
   return {
     startDate: today,

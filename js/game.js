@@ -287,7 +287,7 @@ function useHint(){
 let hintToasted=false;
 function takeHint(){
   const r=pendingHint; pendingHint=null; if(!r||!curGame) return closeSheet();
-  if(S.coins<HINT_COST){ closeSheet(); gPause(false); toast('A hint costs '+HINT_COST+' gold — solve puzzles to earn more'); openGold({onClose:gResume}); return; }
+  if(S.coins<HINT_COST){ closeSheet(); gPause(false); toast('A hint costs '+HINT_COST+' gold. Solve puzzles to earn more.'); openGold({onClose:gResume}); return; }
   S.coins-=HINT_COST; gHints++; S.updated=Date.now();
   if(typeof ensureFreezeRefill==='function') ensureFreezeRefill();
   if(typeof queueSyncEvent==='function') queueSyncEvent('hint_spent',{playDate,gameId:curGame.id,cost:HINT_COST}); else save();
@@ -346,6 +346,7 @@ function startPlay(){
   gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow(); renderRoundBar();
   seedRng(curPuzzleSeed||(playDate+'|'+g.id+'|'+diffLv()));
   playT0=Date.now();
+  if(typeof openPlayTicket==='function') openPlayTicket(g.id,playDate);
   $('#playbar').hidden=false;
   const body=$('#gbody'); resetBody(body); body.innerHTML='';
   gHint(null);
@@ -353,7 +354,7 @@ function startPlay(){
   startClock(); $('#gameovl').scrollTop=0;
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
-function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
+function closeGame(){ const id=curGame&&curGame.id; if(gStage==='play'&&id) REPORT.count('game_quit',id); if(typeof takePlayTicket==='function') takePlayTicket(); flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
   document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gRound=null; renderRoundBar(); gHint(null); curGame=null;
@@ -365,6 +366,7 @@ function closeGame(){ const id=curGame&&curGame.id; flushTime(); newSession(); s
 function finishGame(score,secs){
   score=Math.max(0,Math.min(100,Math.round(score)));
   const g=curGame; if(!g) return {reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false,usedStreakFreeze:false};
+  const ticket=typeof takePlayTicket==='function'?takePlayTicket():null, offline=!!ticket&&!ticket.ok;
   flushTime();
   const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
   S.best[g.id]=Math.max(S.best[g.id]||0,score);
@@ -440,12 +442,16 @@ function finishGame(score,secs){
   if(typeof queueSyncEvent==='function'){
     const evPayload={playDate,gameId:g.id,score,durationSec:Math.round(secs||0),hintsUsed:gHints};
     if(curPuzzleId) evPayload.puzzleId=curPuzzleId;
+    if(ticket) evPayload.playId=ticket.id;
     queueSyncEvent('run_completed',evPayload);
+    /* what this solve should add to Ranks: shown there until the server has confirmed it (never sent) */
+    const ev=S.syncQueue[S.syncQueue.length-1];
+    if(ticket&&ticket.ok&&ev&&ev.type==='run_completed'){ ev.rank=pointsDelta; storeLocal(); }
   } else {
     save();
   }
   renderHeader();
-  return {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze};
+  return {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,offline};
 }
 
 /* counting score on the results screen */
@@ -489,9 +495,9 @@ function showResult(score,sub,speed){
   /* nothing solved at all: no gold, no lit day, no streak — the player just gets to try again */
   const failed=well<=0;
   if(failed) flushTime();
-  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze}=failed?{reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false,usedStreakFreeze:false}:finishGame(score,secs);
+  const {reward,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,offline}=failed?{reward:0,gains:{},isFirstSolve:false,pointsDelta:0,justCompletedSpectrum:false,usedStreakFreeze:false}:finishGame(score,secs);
   gStage='done'; $('#playbar').hidden=true;
-  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,skillPts,speedPts,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,gameId:g.id,date:playDate,diff:diffLv(),failed};
+  const resultData={score:Math.max(0,Math.min(100,Math.round(score))),sub,secs,skillPts,speedPts,reward,before,after:perfByType()[g.intel],prevBest,prevAvg,hints:gHints,gains,isFirstSolve,pointsDelta,justCompletedSpectrum,usedStreakFreeze,offline:!!offline,gameId:g.id,date:playDate,diff:diffLv(),failed};
   if(typeof window!=='undefined') window._lastResult=resultData;
   drawResult(resultData);
 }

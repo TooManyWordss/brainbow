@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
@@ -8,6 +8,7 @@ import {
   type GoldPackSku,
   type PlusSku,
 } from '../shared/catalog.js';
+import { isProduction } from '../shared/env.js';
 import { notifyOpsEvent } from '../shared/notify.js';
 import { requireAuth } from './auth.js';
 import { ensureMonthlyPlusFreezeRefill } from './bootstrap.js';
@@ -30,6 +31,14 @@ const revenueCatEventSchema = z.object({
   }),
 });
 
+const testerPurchaseSchema = z.object({
+  productId: z.enum([
+    ...(Object.keys(GOLD_PACK_SKUS) as [GoldPackSku, ...GoldPackSku[]]),
+    ...(Object.keys(PLUS_SKUS) as PlusSku[]),
+    'end_plus',
+  ]),
+});
+
 function verifyWebhookSecret(authHeader: string | undefined): boolean {
   const expectedSecret = process.env.REVENUECAT_WEBHOOK_SECRET?.trim();
   if (!expectedSecret) return false;
@@ -50,6 +59,11 @@ function normalizeStore(raw?: string): 'apple' | 'google' | 'stripe' | 'promo' {
   if (s === 'PLAY_STORE' || s === 'GOOGLE') return 'google';
   if (s === 'STRIPE') return 'stripe';
   return 'promo';
+}
+
+/** Google Play subscriptions arrive as "product:base-plan"; only the product matters here. */
+function normalizeProductId(raw?: string): string {
+  return (raw ?? '').trim().split(':')[0]!;
 }
 
 function isRefundCancelReason(reason?: string | null): boolean {
@@ -103,6 +117,62 @@ export function createBillingRoutes(): Hono {
     });
   });
 
+  // Demo purchases for tester accounts only (switched on per player in /admin), so buying can be tried
+  // without a store. Developer machines may use it with any account. Everyone else is refused.
+  app.post('/v1/me/tester/purchase', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const parsed = testerPurchaseSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', message: 'Unknown product' }, 400);
+    }
+    const { productId } = parsed.data;
+
+    const outcome = await withTransaction(async (client) => {
+      const res = await client.query<{ coin_balance: number; is_tester: boolean }>(
+        `SELECT coin_balance, is_tester FROM users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [userId],
+      );
+      const user = res.rows[0];
+      if (!user || (!user.is_tester && isProduction())) return null;
+
+      if (productId === 'end_plus') {
+        await client.query(
+          `UPDATE profiles SET is_plus = false, plus_plan = NULL, plus_expires_at = NULL, updated_at = now()
+           WHERE user_id = $1`,
+          [userId],
+        );
+        return { coins: user.coin_balance, isPlus: false };
+      }
+
+      if (Object.prototype.hasOwnProperty.call(GOLD_PACK_SKUS, productId)) {
+        const { gold } = GOLD_PACK_SKUS[productId as GoldPackSku];
+        const coins = user.coin_balance + gold;
+        await client.query(`UPDATE users SET coin_balance = $1, updated_at = now() WHERE id = $2`, [coins, userId]);
+        await client.query(
+          `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+           VALUES ($1, $2, $3, 'admin_adjust', $4, $5::jsonb)`,
+          [userId, gold, coins, `tester:${randomUUID()}`, JSON.stringify({ tester: true, productId })],
+        );
+        return { coins };
+      }
+
+      const { plan } = PLUS_SKUS[productId as PlusSku];
+      await client.query(
+        `UPDATE profiles
+         SET is_plus = true, plus_plan = $1, plus_expires_at = now() + make_interval(days => $2), updated_at = now()
+         WHERE user_id = $3`,
+        [plan, plan === 'annual' ? 366 : 32, userId],
+      );
+      await ensureMonthlyPlusFreezeRefill(client, userId, true, Date.now());
+      return { coins: user.coin_balance, isPlus: true, plan };
+    });
+
+    if (!outcome) {
+      return c.json({ error: 'not_a_tester', message: 'Demo purchases are for tester accounts only' }, 403);
+    }
+    return c.json({ ok: true, demo: true, ...outcome });
+  });
+
   app.post('/v1/webhooks/revenuecat', async (c) => {
     if (!verifyWebhookSecret(c.req.header('Authorization'))) {
       return c.json({ error: 'unauthorized', message: 'Invalid webhook secret' }, 401);
@@ -132,7 +202,7 @@ export function createBillingRoutes(): Hono {
     }
 
     const userId = ev.app_user_id?.trim() ?? '';
-    const productId = ev.product_id?.trim() ?? '';
+    const productId = normalizeProductId(ev.product_id);
 
     if (!userId || !UUID_RE.test(userId)) {
       return c.json({ error: 'invalid_user_id', message: 'app_user_id must be a valid UUID' }, 400);

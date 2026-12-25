@@ -40,37 +40,27 @@ function localTimezone(){
 const REST_CLOUD={
   tokenKey:'brainbow_token',
   uidKey:'brainbow_uid',
-  authConfigCache:null,
   getToken(){ try{ return localStorage.getItem(this.tokenKey)||''; }catch(e){ return ''; } },
   setToken(t){ try{ if(t) localStorage.setItem(this.tokenKey,t); else localStorage.removeItem(this.tokenKey); }catch(e){} },
   getUid(){ try{ return localStorage.getItem(this.uidKey)||''; }catch(e){ return ''; } },
   setUid(id){ try{ if(id) localStorage.setItem(this.uidKey,id); else localStorage.removeItem(this.uidKey); }catch(e){} },
-  async getAuthConfig(){
-    const winGoogle=(typeof window!=='undefined'&&window.BRAINBOW_GOOGLE_CLIENT_ID)?String(window.BRAINBOW_GOOGLE_CLIENT_ID).trim():null;
-    const winApple=(typeof window!=='undefined'&&window.BRAINBOW_APPLE_CLIENT_ID)?String(window.BRAINBOW_APPLE_CLIENT_ID).trim():null;
-    if(this.authConfigCache){
-      return {
-        googleClientId:this.authConfigCache.googleClientId||winGoogle||null,
-        appleClientId:this.authConfigCache.appleClientId||winApple||null,
-        devProviderSignIn:!!this.authConfigCache.devProviderSignIn
-      };
-    }
-    try{
-      const res=await inTime(this.req('/v1/config',{noAuth:true}),5000);
-      const a=(res&&res.auth&&typeof res.auth==='object')?res.auth:{};
-      this.authConfigCache={
-        googleClientId:(typeof a.googleClientId==='string'&&a.googleClientId.trim())?a.googleClientId.trim():(winGoogle||null),
-        appleClientId:(typeof a.appleClientId==='string'&&a.appleClientId.trim())?a.appleClientId.trim():(winApple||null),
-        devProviderSignIn:!!a.devProviderSignIn
-      };
-      return this.authConfigCache;
-    }catch(e){
-      return {
-        googleClientId:winGoogle||null,
-        appleClientId:winApple||null,
-        devProviderSignIn:false
-      };
-    }
+  /* what this server can do: {googleClientId, appleClientId, passwordReset, devProviderSignIn, supportEmail}.
+     Kept once it was read; a failed read gives everything switched off and is tried again next time. */
+  authConfigCache:null,
+  authConfigBusy:null,
+  getAuthConfig(){
+    if(this.authConfigCache) return Promise.resolve(this.authConfigCache);
+    if(this.authConfigBusy) return this.authConfigBusy;
+    const txt=v=>typeof v==='string'&&v.trim()?v.trim():null;
+    const read=res=>{
+      const a=(res&&res.auth&&typeof res.auth==='object')?res.auth:{}, l=(res&&res.legal&&typeof res.legal==='object')?res.legal:{};
+      return {googleClientId:txt(a.googleClientId),appleClientId:txt(a.appleClientId),passwordReset:!!a.passwordReset,
+        devProviderSignIn:!!a.devProviderSignIn,supportEmail:txt(l.supportEmail)};
+    };
+    this.authConfigBusy=inTime(this.req('/v1/config',{noAuth:true}),8000)
+      .then(res=>this.authConfigCache=read(res),()=>read(null))
+      .finally(()=>{ this.authConfigBusy=null; });
+    return this.authConfigBusy;
   },
   async req(path,opts){
     const base=apiBase();
@@ -206,173 +196,86 @@ const REST_CLOUD={
     stop.pause=stopTimer;
     return stop;
   },
+  /* deletes the account on the server. Throws when that did not happen, so nobody is told it is gone when it is not */
   async remove(){
-    try{ if(this.getToken()) await inTime(this.req('/v1/me',{method:'DELETE'}),8000); }catch(e){}
+    if(this.getToken()){
+      try{ await inTime(this.req('/v1/me',{method:'DELETE'}),12000); }
+      catch(e){ if(!(e&&(e.status===401||e.status===404)&&!isSignedInAccount())) throw e; }
+    } else if(S.prefs.needSignIn) throw {code:'unauthenticated',message:'Sign in again first, then delete your account.'};
     this.setToken(''); this.setUid('');
-    try{ localStorage.removeItem('brainbow'); }catch(e){}
+  },
+  /* the server signed this device in as somebody: store it and load their progress.
+     keep: it is still the same player (a guest who just made an account), so what is on this device stays */
+  async adopt(res,o){
+    const token=res.token||'', userId=res.userId||jwtSub(token)||'';
+    if(!token||!userId) throw {code:'invalid-response',message:'Something went wrong. Please try again.'};
+    const same=!!(S.prefs.needSignIn&&this.getUid()===String(userId));
+    const keep=!!o.keep||same;
+    if(!keep) resetLocalPlayer();
+    this.setToken(token); this.setUid(String(userId));
+    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false; pulled=false;
+    S.account={provider:res.provider||o.provider||'email',email:res.email||null};
+    if(res.displayName) S.name=String(res.displayName).trim().slice(0,16)||'Player';
+    S.prefs.seenAuth=true; S.prefs.needSignIn=false;
+    if(keep) S.updated=Date.now(); else dirty=false;
+    storeLocal();
+    if(keep) await flush(); else await pull();
+    startLB();
+    return res;
   },
   async signup(opts){
     const o=opts||{};
-    const email=String(o.email||'').trim().toLowerCase();
-    const password=String(o.password||'');
-    const displayName=String(o.displayName||(S&&S.name)||'Player').trim().slice(0,16)||'Player';
-    const countryFlag=String(o.countryFlag||(S&&S.flag)||'🌐')||'🌐';
+    const countryFlag=String(o.countryFlag||S.flag||'🌐');
     const res=await inTime(this.req('/v1/auth/signup',{
       method:'POST',
-      body:{email,password,displayName,countryFlag,timezone:localTimezone()}
-    }),10000);
-    const token=res.token||res.accessToken||res.jwt||'';
-    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
-    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
-    this.setToken(token); this.setUid(String(userId));
-    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false;
-    S.account={provider:res.provider||'email',email:res.email||email};
-    if(res.displayName||o.displayName) S.name=String(res.displayName||displayName).trim().slice(0,16)||'Player';
-    if(o.countryFlag) S.flag=countryFlag;
-    S.prefs.seenAuth=true;
-    S.updated=Date.now();
-    storeLocal();
-    pulled=false;
-    await flush();
-    startLB();
-    return res;
+      body:{email:String(o.email||'').trim().toLowerCase(),password:String(o.password||''),
+        displayName:String(o.displayName||S.name||'Player').trim().slice(0,16)||'Player',countryFlag,timezone:localTimezone()}
+    }),12000);
+    S.flag=countryFlag;
+    return this.adopt(res,{provider:'email',keep:true});
   },
   async login(opts){
     const o=opts||{};
-    const email=String(o.email||'').trim().toLowerCase();
-    const password=String(o.password||'');
     const res=await inTime(this.req('/v1/auth/login',{
-      method:'POST',
-      noAuth:true,
-      body:{email,password}
-    }),10000);
-    const token=res.token||res.accessToken||res.jwt||'';
-    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
-    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
-    if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
-    clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
-    lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
-    const prev=S.prefs||{};
-    S=DEF();
-    S.prefs=Object.assign(DEF().prefs,{
-      theme:prev.theme||'system',
-      sound:prev.sound!==false,
-      haptics:prev.haptics!==false,
-      avatarMode:prev.avatarMode||'bust',
-      seenIntro:prev.seenIntro!==undefined?!!prev.seenIntro:true,
-      seenAuth:true
-    });
-    if(typeof freshToday==='function') freshToday();
-    if(typeof avLeave==='function') avLeave();
-    this.setToken(token); this.setUid(String(userId));
-    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false; pulled=false; dirty=false;
-    S.account={provider:res.provider||'email',email:res.email||email};
-    if(res.displayName) S.name=String(res.displayName).trim().slice(0,16)||'Player';
-    S.prefs.seenAuth=true;
-    storeLocal();
-    await pull();
-    startLB();
-    return res;
+      method:'POST',noAuth:true,
+      body:{email:String(o.email||'').trim().toLowerCase(),password:String(o.password||'')}
+    }),12000);
+    return this.adopt(res,{provider:'email'});
   },
-  async oauth(opts){
-    const o=opts||{};
-    const provider=o.provider==='apple'?'apple':(o.provider==='google'?'google':'');
-    if(!provider) throw {code:'invalid-argument',message:'Unsupported OAuth provider'};
-    const identityToken=(typeof o.identityToken==='string'&&o.identityToken.trim())?o.identityToken.trim():undefined;
-    const providerSub=(typeof o.providerSub==='string'&&o.providerSub.trim())?o.providerSub.trim():undefined;
-    const email=(typeof o.email==='string'&&o.email.trim())?o.email.trim().toLowerCase():undefined;
-    const displayName=(typeof o.displayName==='string'&&o.displayName.trim())?o.displayName.trim().slice(0,16):'';
-    const countryFlag=(typeof o.countryFlag==='string'&&o.countryFlag.trim())?o.countryFlag.trim():'';
-    const mode=o.mode||'signin';
-    const isGuest=!S.account||S.account.provider==='anonymous'||S.account.provider==='guest';
-    const shouldLink=(mode==='signup'||mode==='link')&&Boolean(this.getToken())&&isGuest;
-
-    if(shouldLink){
-      const linkBody={provider};
-      if(identityToken) linkBody.identityToken=identityToken;
-      if(providerSub) linkBody.providerSub=providerSub;
-      if(email) linkBody.email=email;
+  /* forgotten password: ask for a code by email, then trade the code and a new password for a signed-in account */
+  forgotPassword(email){
+    return inTime(this.req('/v1/auth/password/forgot',{method:'POST',noAuth:true,timeoutMs:20000,body:{email:String(email||'').trim().toLowerCase()}}),21000);
+  },
+  async resetPassword(o){
+    const res=await inTime(this.req('/v1/auth/password/reset',{
+      method:'POST',noAuth:true,
+      body:{email:String(o.email||'').trim().toLowerCase(),code:String(o.code||'').replace(/\D/g,''),password:String(o.password||'')}
+    }),12000);
+    return this.adopt(res,{provider:'email'});
+  },
+  /* Google / Apple. A guest's sign-in is attached to the guest, so their progress comes along; when that Google or Apple
+     account already plays Brainbow, the server answers with the existing player instead (switched). */
+  async oauth(o){
+    const provider=o.provider==='apple'?'apple':'google';
+    const body={provider,timezone:localTimezone()};
+    ['identityToken','providerSub','email','displayName'].forEach(k=>{ if(typeof o[k]==='string'&&o[k].trim()) body[k]=o[k].trim(); });
+    if(body.displayName) body.displayName=body.displayName.slice(0,16);
+    if(this.getToken()&&!isSignedInAccount()){
+      /* the guest's last solves reach the server before the account takes over */
+      try{ await inTime(flush(),8000); }catch(e){}
       try{
-        const res=await inTime(this.req('/v1/auth/link',{method:'POST',body:linkBody}),10000);
-        const token=res.token||res.accessToken||res.jwt||'';
-        const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
-        if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
-        this.setToken(token); this.setUid(String(userId));
-        DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false;
-        S.account={provider:res.provider||provider,email:res.email||email||null};
-        const profPatch={};
-        if(displayName&&displayName!==S.name){ S.name=displayName; profPatch.displayName=displayName; }
-        if(countryFlag&&countryFlag!==S.flag){ S.flag=countryFlag; profPatch.countryFlag=countryFlag; }
-        if(Object.keys(profPatch).length){
-          S.syncQueue=Array.isArray(S.syncQueue)?S.syncQueue:[];
-          S.syncQueue.push({
-            idempotencyKey:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
-            type:'profile_updated',
-            payload:profPatch,
-            occurredAt:Date.now()
-          });
-        }
-        S.prefs.seenAuth=true;
-        S.updated=Date.now();
-        storeLocal();
-        pulled=false;
-        await flush();
-        startLB();
-        return res;
+        const res=await inTime(this.req('/v1/auth/link',{method:'POST',body}),12000);
+        return await this.adopt(res,{provider,keep:!res.switched});
       }catch(err){
-        /* If the stored guest token was stale/revoked, fall back cleanly to /v1/auth/signin */
+        /* a guest the server no longer knows: sign in without them */
         if(!(err&&err.status===401&&err.error==='unauthorized')) throw err;
         this.setToken(''); this.setUid('');
       }
     }
-
-    const signInBody={
-      provider,
-      displayName:displayName||(S&&S.name)||'Player',
-      countryFlag:countryFlag||(S&&S.flag)||'🌐',
-      timezone:localTimezone()
-    };
-    if(identityToken) signInBody.identityToken=identityToken;
-    if(providerSub) signInBody.providerSub=providerSub;
-    if(email) signInBody.email=email;
-
-    const res=await inTime(this.req('/v1/auth/signin',{
-      method:'POST',
-      noAuth:true,
-      body:signInBody
-    }),10000);
-    const token=res.token||res.accessToken||res.jwt||'';
-    const userId=res.userId||res.user_id||(res.user&&res.user.id)||res.id||jwtSub(token)||'';
-    if(!token||!userId) throw {code:'invalid-response',message:'Invalid server response'};
-
-    if(!res.isNewUser){
-      if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
-      clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
-      lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
-      const prev=S.prefs||{};
-      S=DEF();
-      S.prefs=Object.assign(DEF().prefs,{
-        theme:prev.theme||'system',
-        sound:prev.sound!==false,
-        haptics:prev.haptics!==false,
-        avatarMode:prev.avatarMode||'bust',
-        seenIntro:prev.seenIntro!==undefined?!!prev.seenIntro:true,
-        seenAuth:true
-      });
-      if(typeof freshToday==='function') freshToday();
-      if(typeof avLeave==='function') avLeave();
-    }
-
-    this.setToken(token); this.setUid(String(userId));
-    DBNS=REST_CLOUD; CLOUD.db=REST_CLOUD; CLOUD.mode='rest'; UID=String(userId); dbTried=true; syncBlocked=false; pulled=false; dirty=false;
-    S.account={provider:res.provider||provider,email:res.email||email||null};
-    S.prefs.seenAuth=true;
-    if(displayName&&res.isNewUser) S.name=displayName;
-    if(countryFlag&&res.isNewUser) S.flag=countryFlag;
-    storeLocal();
-    await pull();
-    startLB();
-    return res;
+    body.displayName=body.displayName||S.name||'Player';
+    body.countryFlag=o.countryFlag||S.flag||'🌐';
+    const res=await inTime(this.req('/v1/auth/signin',{method:'POST',noAuth:true,body}),12000);
+    return this.adopt(res,{provider,keep:!!res.isNewUser});
   },
   async continueAsGuest(){
     S.prefs.seenAuth=true;
@@ -382,30 +285,67 @@ const REST_CLOUD={
     }
   },
   async signOut(){
-    clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
-    if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
     this.setToken(''); this.setUid('');
-    DBNS=null; CLOUD.db=null; CLOUD.mode=null; UID=null;
-    pulled=false; dirty=false; syncBlocked=false; syncErr=false;
-    lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null; dbTried=true;
-    const prev=S.prefs||{};
-    S=DEF();
-    S.prefs=Object.assign(DEF().prefs,{
-      theme:prev.theme||'system',
-      sound:prev.sound!==false,
-      haptics:prev.haptics!==false,
-      avatarMode:prev.avatarMode||'bust',
-      seenIntro:true,
-      seenAuth:false
-    });
-    if(typeof freshToday==='function') freshToday();
-    if(typeof avLeave==='function') avLeave();
+    resetLocalPlayer();
+    DBNS=null; CLOUD.db=null; CLOUD.mode=null; UID=null; pulled=false; dirty=false; syncBlocked=false; syncErr=false; dbTried=true;
+    S.prefs.seenAuth=false;
     storeLocal();
     if(typeof renderHeader==='function') renderHeader();
     if(typeof renderView==='function') renderView();
     if(typeof openAuth==='function') openAuth({mode:'login',afterSignOut:true});
   }
 };
+/* another player takes over this device: forget the last one's progress, keep the device settings */
+function resetLocalPlayer(){
+  clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
+  if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
+  lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
+  const prev=S.prefs||{};
+  S=DEF();
+  ['theme','sound','haptics','avatarMode'].forEach(k=>{ if(prev[k]!==undefined) S.prefs[k]=prev[k]; });
+  S.prefs.seenIntro=true; S.prefs.seenAuth=true;
+  if(typeof freshToday==='function') freshToday();
+  if(typeof avLeave==='function') avLeave();
+}
+/* the server refused this account's sign-in (the password was changed, or it ran out): keep everything on the device
+   and ask to sign in again. Signing in to the same account uploads what was played meanwhile. */
+function signInExpired(){
+  if(!isSignedInAccount()||S.prefs.needSignIn) return;
+  REST_CLOUD.setToken(''); S.prefs.needSignIn=true; storeLocal();
+  if(typeof toast==='function') toast('Please sign in again to keep your progress backed up');
+  if(typeof gStage==='undefined'||gStage==='off') renderView();
+}
+/* read the account again from the server (after a purchase, for example); queued plays go up first */
+async function refreshFromServer(){
+  if(CLOUD.mode!=='rest'||!UID) return false;
+  pulled=false; await flush();
+  return pulled;
+}
+
+/* ---- play tickets: the server notes when a puzzle was opened. Only plays with a ticket count for Ranks ---- */
+let playTicket=null;
+function newUuid(){
+  if(window.crypto&&crypto.randomUUID) return crypto.randomUUID();
+  const b=crypto.getRandomValues(new Uint8Array(16)); b[6]=b[6]&15|64; b[8]=b[8]&63|128;
+  const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+function openPlayTicket(gameId,date){
+  playTicket=null;
+  if(!apiBase()) return;
+  const t=playTicket={id:newUuid(),ok:false};
+  let wait=1500;
+  const again=()=>{ setTimeout(send,wait); wait=Math.min(20000,wait*2); };
+  const send=()=>{
+    if(t!==playTicket||t.ok) return;
+    if(CLOUD.mode!=='rest'||!REST_CLOUD.getToken()||navigator.onLine===false) return again();
+    REST_CLOUD.req('/v1/play/start',{method:'POST',timeoutMs:8000,body:{playId:t.id,gameId,playDate:date}})
+      .then(()=>{ t.ok=true; },e=>{ if(e&&e.status>=400&&e.status<500&&e.status!==429) return; again(); });
+  };
+  send();
+}
+/* the play is over: its ticket (or null), and no more tries to open it */
+function takePlayTicket(){ const t=playTicket; playTicket=null; return t; }
 
 /* Unified cloud adapter: prefers REST_CLOUD when API URL is configured, else falls back to window.claude.use(...) */
 const CLOUD={
@@ -518,6 +458,10 @@ function applyServerState(res){
 
   const isPlus=firstDef(res.is_plus,res.isPlus,res.premium,p.is_plus,p.isPlus,p.premium);
   if(isPlus!==undefined) S.premium=!!isPlus;
+
+  S.isTester=res.isTester===true;
+  if(p.rankPoints!==undefined&&isFinite(Number(p.rankPoints))) S.rankPoints=Math.max(0,Math.round(Number(p.rankPoints)));
+  S.rankHidden=p.rankHidden===true;
 
   const plusPlan=firstDef(res.plus_plan,res.plusPlan,res.premiumPlan,p.plus_plan,p.plusPlan);
   if(plusPlan!==undefined) S.premiumPlan=plusPlan;
@@ -703,7 +647,7 @@ async function pull(){
       applyServerState(data);
     }catch(e){
       if(UID!==reqUid) return false;
-      if(e&&e.status===401){ syncBlocked=true; if(cur==='live') renderView(); }
+      if(e&&e.status===401){ syncBlocked=true; signInExpired(); if(cur==='live') renderView(); }
       return false;
     }
     pulled=true; S.syncedAt=Date.now(); storeLocal();
@@ -787,7 +731,7 @@ async function flush(opts){
             renderHeader(); if(typeof gStage==='undefined'||gStage==='off') renderView();
           }
         }catch(e){
-          if(e&&(e.status===401||e.status===403)){ syncBlocked=true; stopRetry=true; if(cur==='live') renderView(); }
+          if(e&&(e.status===401||e.status===403)){ syncBlocked=true; stopRetry=true; if(e.status===401) signInExpired(); if(cur==='live') renderView(); }
           if(e&&e.retryAfterMs) retryAfterMs=e.retryAfterMs;
           failed=true;
         }
@@ -829,6 +773,7 @@ window.addEventListener('pagehide',()=>{ if(dirty||(S.syncQueue&&S.syncQueue.len
 /* for the Profile settings card */
 function syncState(){
   const last=S.syncedAt||null;
+  if(S.prefs.needSignIn) return {status:'signin',last};
   if(!dbTried) return {status:'connecting',last};
   if(!DBNS||!UID||(syncBlocked&&saveOff)) return {status:'guest',last};
   if(navigator.onLine===false||!pulled&&!busy) return {status:'offline',last};
@@ -836,11 +781,14 @@ function syncState(){
   const hasQueued=CLOUD.mode==='rest'&&Array.isArray(S.syncQueue)&&S.syncQueue.length>0;
   return {status:syncErr?'error':(dirty||hasQueued)?'syncing':'synced',last};
 }
-/* erase this player everywhere we can, then start fresh */
+/* delete the account on the server first; only when that worked is this device wiped. Throws when it did not. */
 async function deleteMyData(){
   wiping=true; clearTimeout(syncT); clearTimeout(retryT); clearTimeout(lbSlowT);
+  if(apiBase()){
+    try{ await REST_CLOUD.remove(); }
+    catch(e){ wiping=false; syncUp(); throw e; }
+  } else if(DBNS&&UID){ try{ await inTime(CLOUD.remove(UID),8000); }catch(e){} }
   if(lbUnsub){ try{ lbUnsub(); }catch(e){} lbUnsub=null; }
-  if(DBNS&&UID){ try{ await inTime(CLOUD.remove(UID),8000); }catch(e){} }
   lockSave();
   try{ localStorage.removeItem('brainbow'); localStorage.removeItem('brainbow_token'); localStorage.removeItem('brainbow_uid'); }catch(e){}
   location.reload();
@@ -881,7 +829,9 @@ function setLeaderboardScope(nextScope){
   }
 }
 async function initSync(){
-  if(apiBase()&&!REST_CLOUD.getToken()&&!(S&&S.prefs&&S.prefs.seenAuth)){
+  if(apiBase()&&navigator.onLine!==false) REST_CLOUD.getAuthConfig().then(()=>{ if(cur==='profile'&&typeof avEdit!=='undefined'&&!avEdit) renderView(); });
+  /* no player yet (first visit), or one who must sign in again: never make a new guest behind their back */
+  if(apiBase()&&!REST_CLOUD.getToken()&&(!S.prefs.seenAuth||S.prefs.needSignIn)){
     dbTried=true;
     return;
   }

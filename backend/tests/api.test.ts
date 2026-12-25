@@ -419,6 +419,9 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
 
   // 8. Leaderboards (global, country, weekly)
   await t.test('8. GET /v1/leaderboard returns user with exact rank for global, country & weekly', async () => {
+    // Ranks only take plays the server saw start (tests/launch.test.ts covers how); here just the ordering
+    await pool.query(`UPDATE profiles SET rank_points = total_points WHERE user_id = $1`, [userId]);
+    await pool.query(`UPDATE puzzle_runs SET rank_points = points_awarded WHERE user_id = $1`, [userId]);
     const globalLb = await jsonReq('/v1/leaderboard?scope=global&limit=100', {
       headers: { Authorization: `Bearer ${token}` },
     });

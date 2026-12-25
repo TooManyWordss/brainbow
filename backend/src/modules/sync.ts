@@ -19,8 +19,11 @@ import {
   xpGain,
   type IntelKey,
 } from '../shared/catalog.js';
-import { requireAuth } from './auth.js';
+import { sanitizeDisplayName } from '../shared/names.js';
+import { extractClientMeta, requireAuth } from './auth.js';
 import { TIME_SENTINEL_GAME_ID, buildBootstrapState } from './bootstrap.js';
+import { verifyPlay } from './plays.js';
+import { countUsage } from './telemetry.js';
 
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -57,19 +60,6 @@ function isTodayWithinStreakWindow(playDate: string, nowMs: number): boolean {
   return playDate >= minToday && playDate <= maxToday;
 }
 
-const PROFANITY_RE =
-  /\b(fuck|shit|bitch|cunt|asshole|nigger|nigga|faggot|retard|dickhead|whore|slut)\b/i;
-
-function sanitizeDisplayName(raw: string): string | null {
-  const cleaned = raw
-    .replace(/[\u0000-\u001F\u007F<>]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (cleaned.length < 1 || cleaned.length > 16) return null;
-  if (PROFANITY_RE.test(cleaned)) return null;
-  return cleaned;
-}
-
 const runCompletedSchema = z.object({
   id: z.string().max(128).optional(),
   type: z.literal('run_completed'),
@@ -80,6 +70,8 @@ const runCompletedSchema = z.object({
   durationSec: z.number().int().min(0).max(7200).optional().default(0),
   hintsUsed: z.number().int().min(0).max(50).optional().default(0),
   puzzleId: z.string().trim().max(128).optional(),
+  // the start this play belongs to (POST /v1/play/start); without it the play never reaches Ranks
+  playId: z.string().uuid().optional().catch(undefined),
 });
 
 const hintSpentSchema = z
@@ -260,8 +252,9 @@ async function handleRunCompleted(
   const dailyRes = await client.query<{
     best_score: number;
     paid_replays: number;
+    rank_score: number;
   }>(
-    `SELECT best_score, paid_replays
+    `SELECT best_score, paid_replays, rank_score
      FROM daily_progress
      WHERE user_id = $1 AND play_date = $2::date AND game_id = $3
      FOR UPDATE`,
@@ -362,13 +355,25 @@ async function handleRunCompleted(
   }
   const mindScore = computeMindScore(levelsByIntel);
 
+  // Ranks only take plays this server saw start; the player's own totals above and below take every play
+  const rankScore = await verifyPlay(client, {
+    userId,
+    playId: ev.playId,
+    playDate: ev.playDate,
+    gameId: ev.gameId,
+    level: dlv,
+    score: ev.score,
+    durationSec: ev.durationSec,
+  });
+  const rankDelta = Math.max(0, rankScore - (existingDaily?.rank_score ?? 0));
+
   // Append puzzle_runs row
   const runInsertRes = await client.query<{ id: string }>(
     `INSERT INTO puzzle_runs (
        user_id, play_date, game_id, difficulty, score, stars,
        duration_sec, hints_used, is_first_daily_solve,
-       points_awarded, gold_awarded, xp_awarded_json, idempotency_key, puzzle_id
-     ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)
+       points_awarded, gold_awarded, xp_awarded_json, idempotency_key, puzzle_id, rank_points
+     ) VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)
      RETURNING id`,
     [
       userId,
@@ -385,6 +390,7 @@ async function handleRunCompleted(
       JSON.stringify(xpAwarded),
       ev.idempotencyKey,
       resolvedPuzzleId,
+      rankDelta,
     ],
   );
   const runId = runInsertRes.rows[0]!.id;
@@ -393,14 +399,15 @@ async function handleRunCompleted(
   await client.query(
     `INSERT INTO daily_progress (
        user_id, play_date, game_id, best_score, best_stars,
-       attempts, paid_replays, total_duration_sec, first_solved_at, updated_at
-     ) VALUES ($1, $2::date, $3, $4, $5, 1, 0, $6, now(), now())
+       attempts, paid_replays, total_duration_sec, first_solved_at, updated_at, rank_score
+     ) VALUES ($1, $2::date, $3, $4, $5, 1, 0, $6, now(), now(), $8)
      ON CONFLICT (user_id, play_date, game_id) DO UPDATE SET
        best_score = GREATEST(daily_progress.best_score, EXCLUDED.best_score),
        best_stars = GREATEST(daily_progress.best_stars, EXCLUDED.best_stars),
        attempts = daily_progress.attempts + 1,
        paid_replays = daily_progress.paid_replays + $7,
        total_duration_sec = daily_progress.total_duration_sec + EXCLUDED.total_duration_sec,
+       rank_score = GREATEST(daily_progress.rank_score, EXCLUDED.rank_score),
        updated_at = now()`,
     [
       userId,
@@ -410,6 +417,7 @@ async function handleRunCompleted(
       stars,
       ev.durationSec,
       consumedPaidReplay ? 1 : 0,
+      rankScore,
     ],
   );
 
@@ -484,6 +492,7 @@ async function handleRunCompleted(
          streak_current = $4,
          streak_best = $5,
          streak_last_date = $6::date,
+         rank_points = rank_points + $8,
          updated_at = now()
      WHERE user_id = $7`,
     [
@@ -494,6 +503,7 @@ async function handleRunCompleted(
       streakBest,
       streakLastDate,
       userId,
+      rankDelta,
     ],
   );
 
@@ -508,6 +518,8 @@ async function handleRunCompleted(
       xpAwarded,
       mindScore,
       usedStreakFreeze,
+      ranked: rankScore > 0,
+      rankDelta,
     },
   };
 }
@@ -617,10 +629,10 @@ async function handleProfileUpdated(
   let countryFlag = prof.country_flag;
   if (ev.countryFlag !== undefined) {
     const trimmed = ev.countryFlag.trim();
-    if (!trimmed || trimmed.length > 12 || /[\u0000-\u001F\u007F<>]/.test(trimmed)) {
+    if (!FLAGS.has(trimmed) && !/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(trimmed)) {
       throw new EventRejectError('invalid_country_flag');
     }
-    countryFlag = FLAGS.has(trimmed) ? trimmed : trimmed;
+    countryFlag = trimmed;
   }
 
   let avatar = cleanAvatar(prof.avatar_json);
@@ -875,6 +887,9 @@ export function createSyncRoutes(): Hono {
 
       return { processed, rejected };
     });
+
+    const finished = processed.filter((p) => p.type === 'run_completed' && !p.duplicate).length;
+    if (finished > 0) await countUsage('game_finish', '', extractClientMeta(c).platform, finished);
 
     // Assemble read-only bootstrap state after COMMIT so FOR UPDATE locks are released immediately
     // and the 6 read queries can execute in parallel on the pool.

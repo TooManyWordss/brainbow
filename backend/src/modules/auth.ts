@@ -1,5 +1,7 @@
 import {
+  createHmac,
   randomBytes,
+  randomInt,
   scrypt as scryptCallback,
   timingSafeEqual,
   type ScryptOptions,
@@ -11,6 +13,8 @@ import { z } from 'zod';
 import { pool, withTransaction } from '../db/pool.js';
 import { FLAGS, STARTER_GOLD } from '../shared/catalog.js';
 import { getJwtSecret, isProduction } from '../shared/env.js';
+import { canSendMail, sendMail } from '../shared/mailer.js';
+import { sanitizeDisplayName } from '../shared/names.js';
 import { notifyOpsEvent } from '../shared/notify.js';
 
 export type ClientPlatform = 'ios' | 'android' | 'web';
@@ -23,7 +27,8 @@ export type AuthEventType =
   | 'link_google'
   | 'login'
   | 'bootstrap'
-  | 'delete_account';
+  | 'delete_account'
+  | 'password_reset';
 
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_OPTIONS: ScryptOptions = { N: 16384, r: 8, p: 1 };
@@ -172,7 +177,7 @@ export async function signAuthToken(userId: string, provider: string): Promise<s
 
 export async function verifyAuthToken(
   token: string,
-): Promise<{ userId: string; provider: string } | null> {
+): Promise<{ userId: string; provider: string; issuedAt: number } | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecretBytes(), {
       issuer: JWT_ISSUER,
@@ -180,7 +185,7 @@ export async function verifyAuthToken(
     });
     if (typeof payload.sub !== 'string' || !payload.sub) return null;
     const provider = typeof payload.provider === 'string' ? payload.provider : 'anonymous';
-    return { userId: payload.sub, provider };
+    return { userId: payload.sub, provider, issuedAt: payload.iat ?? 0 };
   } catch {
     return null;
   }
@@ -192,25 +197,33 @@ function extractBearer(authHeader: string | undefined): string | null {
   return match?.[1]?.trim() || null;
 }
 
+/** The account behind a session token, or why it is refused (deleted account, or signed out by a password reset). */
+async function resolveSession(token: string): Promise<{ userId: string } | { reason: string }> {
+  const verified = await verifyAuthToken(token);
+  if (!verified) return { reason: 'Invalid or expired token' };
+  const res = await pool.query<{ tokens_valid_after: Date | null }>(
+    `SELECT tokens_valid_after FROM users WHERE id = $1 AND deleted_at IS NULL`,
+    [verified.userId],
+  );
+  const row = res.rows[0];
+  if (!row) return { reason: 'Account not found' };
+  // token times are whole seconds
+  if (row.tokens_valid_after && verified.issuedAt < Math.floor(row.tokens_valid_after.getTime() / 1000)) {
+    return { reason: 'Signed out by a password change' };
+  }
+  return { userId: verified.userId };
+}
+
 export const requireAuth: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
   const token = extractBearer(c.req.header('Authorization'));
   if (!token) {
     return c.json({ error: 'unauthorized', message: 'Missing bearer token' }, 401);
   }
-  const verified = await verifyAuthToken(token);
-  if (!verified) {
-    return c.json({ error: 'unauthorized', message: 'Invalid or expired token' }, 401);
+  const session = await resolveSession(token);
+  if ('reason' in session) {
+    return c.json({ error: 'unauthorized', message: session.reason }, 401);
   }
-
-  const res = await pool.query<{ id: string }>(
-    `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL`,
-    [verified.userId],
-  );
-  if (res.rowCount === 0) {
-    return c.json({ error: 'unauthorized', message: 'Account not found' }, 401);
-  }
-
-  c.set('userId', verified.userId);
+  c.set('userId', session.userId);
   await next();
 };
 
@@ -224,18 +237,11 @@ export const optionalAuth: MiddlewareHandler<{ Variables: OptionalAuthVariables 
     if (!token) {
       return c.json({ error: 'unauthorized', message: 'Malformed Authorization header' }, 401);
     }
-    const verified = await verifyAuthToken(token);
-    if (!verified) {
-      return c.json({ error: 'unauthorized', message: 'Invalid or expired token' }, 401);
+    const session = await resolveSession(token);
+    if ('reason' in session) {
+      return c.json({ error: 'unauthorized', message: session.reason }, 401);
     }
-    const res = await pool.query<{ id: string }>(
-      `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL`,
-      [verified.userId],
-    );
-    if (res.rowCount === 0) {
-      return c.json({ error: 'unauthorized', message: 'Account not found' }, 401);
-    }
-    c.set('userId', verified.userId);
+    c.set('userId', session.userId);
   }
   await next();
 };
@@ -255,6 +261,7 @@ const linkBodySchema = z.object({
   providerSub: z.string().trim().min(1).max(255).optional(),
   identityToken: z.string().min(1).max(8192).optional(),
   email: z.string().trim().email().max(255).optional(),
+  displayName: z.string().trim().min(1).max(64).optional(),
   platform: z.string().trim().max(16).optional(),
   appVersion: z.string().trim().max(32).optional(),
 });
@@ -265,7 +272,7 @@ const signInBodySchema = z.object({
   identityToken: z.string().min(1).max(8192).optional(),
   email: z.string().trim().email().max(255).optional(),
   timezone: z.string().trim().min(1).max(64).optional(),
-  displayName: z.string().trim().min(1).max(16).optional(),
+  displayName: z.string().trim().min(1).max(64).optional(),
   countryFlag: z.string().trim().min(1).max(12).optional(),
   platform: z.string().trim().max(16).optional(),
   appVersion: z.string().trim().max(32).optional(),
@@ -288,6 +295,23 @@ const emailLoginSchema = z.object({
   appVersion: z.string().trim().max(32).optional(),
 });
 
+const forgotSchema = z.object({ email: z.string().trim().email().max(255) });
+
+const resetSchema = z.object({
+  email: z.string().trim().email().max(255),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});
+
+const RESET_TTL_MIN = 15;
+const RESET_MAX_ATTEMPTS = 5;
+const RESET_MAX_PER_HOUR = 3;
+const RESET_MAX_PER_DAY = 8;
+
+function hashResetCode(userId: string, code: string): string {
+  return createHmac('sha256', getJwtSecret()).update(`reset:${userId}:${code}`).digest('hex');
+}
+
 export async function verifyProviderAssertion(params: {
   provider: 'apple' | 'google';
   providerSub?: string;
@@ -297,7 +321,8 @@ export async function verifyProviderAssertion(params: {
   if (params.identityToken) {
     try {
       if (params.provider === 'apple') {
-        const audiences = parseCsvEnv('APPLE_CLIENT_IDS', 'APPLE_CLIENT_ID');
+        // APPLE_SERVICE_ID is the website's id; APPLE_CLIENT_IDS holds the app's bundle id
+        const audiences = parseCsvEnv('APPLE_CLIENT_IDS', 'APPLE_CLIENT_ID', 'APPLE_SERVICE_ID');
         const expectedAud = audiences.length > 0 ? audiences : ['com.brainbow.app'];
         const { payload } = await jwtVerify(params.identityToken, APPLE_JWKS, {
           issuer: 'https://appleid.apple.com',
@@ -308,7 +333,11 @@ export async function verifyProviderAssertion(params: {
         if (params.providerSub && params.providerSub !== sub) {
           return { ok: false, sub: '', reason: 'Apple token subject mismatch' };
         }
-        const email = typeof payload.email === 'string' ? payload.email : undefined;
+        // Apple sends email_verified as a boolean or as the text "true"
+        const email =
+          typeof payload.email === 'string' && String(payload.email_verified ?? 'true') === 'true'
+            ? payload.email
+            : undefined;
         return { ok: true, sub, email };
       }
 
@@ -330,7 +359,7 @@ export async function verifyProviderAssertion(params: {
         return { ok: false, sub: '', reason: 'Google token subject mismatch' };
       }
       const email =
-        typeof payload.email === 'string' && payload.email_verified !== false
+        typeof payload.email === 'string' && payload.email_verified === true
           ? payload.email
           : undefined;
       return { ok: true, sub, email };
@@ -353,6 +382,241 @@ export async function verifyProviderAssertion(params: {
     sub: '',
     reason: 'identityToken is required in production',
   };
+}
+
+interface NewAccount {
+  provider: 'anonymous' | 'email' | 'apple' | 'google';
+  providerSub?: string;
+  email?: string | null;
+  emailVerified?: boolean;
+  passwordHash?: string;
+  timezone: string;
+  displayName: string;
+  countryFlag: string;
+  platform: ClientPlatform;
+  appVersion: string | null;
+}
+
+/** Creates the user, profile, starter gold and starter background in one go. */
+async function createAccount(client: PoolClient, a: NewAccount): Promise<string> {
+  const uRes = await client.query<{ id: string }>(
+    `INSERT INTO users (
+       auth_provider, provider_sub, email, email_verified_at, password_hash, timezone, coin_balance,
+       platform, app_version, last_login_at, last_seen_at, streak_freezes
+     )
+     VALUES ($1, $2, $3, CASE WHEN $4 THEN now() END, $5, $6, $7, $8, $9, now(), now(), 1)
+     RETURNING id`,
+    [
+      a.provider,
+      a.providerSub ?? null,
+      a.email ?? null,
+      Boolean(a.email && a.emailVerified),
+      a.passwordHash ?? null,
+      a.timezone,
+      STARTER_GOLD,
+      a.platform,
+      a.appVersion,
+    ],
+  );
+  const id = uRes.rows[0]!.id;
+  await client.query(
+    `INSERT INTO profiles (user_id, display_name, country_flag) VALUES ($1, $2, $3)`,
+    [id, a.displayName, a.countryFlag],
+  );
+  await client.query(
+    `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
+     VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
+    [id, STARTER_GOLD],
+  );
+  await client.query(
+    `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
+     VALUES ($1, 'bg:0', 'starter', 0)`,
+    [id],
+  );
+  return id;
+}
+
+interface ProviderSignIn {
+  provider: 'apple' | 'google';
+  sub: string;
+  /** only an address the provider vouches for */
+  email: string | null;
+  currentUserId?: string;
+  displayName?: string;
+  countryFlag?: string;
+  timezone?: string;
+  platform: ClientPlatform;
+  hasExplicitPlatform: boolean;
+  appVersion: string | null;
+}
+
+interface ProviderSignInResult {
+  userId: string;
+  isNewUser: boolean;
+  /** true when the caller was playing as someone else (a guest) and is now in their existing account */
+  switched: boolean;
+  email: string | null;
+  displayName: string;
+  platform: ClientPlatform;
+  appVersion: string | null;
+}
+
+/**
+ * Google / Apple sign-in and linking, one set of rules for both:
+ *  1. this Google/Apple account has been used before -> that player
+ *  2. its verified email belongs to an existing player -> the same person, so attach it to them
+ *  3. a guest (or email player) is signed in -> attach it to them, keeping their progress
+ *  4. otherwise a new player
+ */
+async function resolveProviderSignIn(client: PoolClient, p: ProviderSignIn): Promise<ProviderSignInResult> {
+  const email = p.email?.trim().toLowerCase() || null;
+  const linkEvent: AuthEventType = p.provider === 'apple' ? 'link_apple' : 'link_google';
+
+  const known = await client.query<{ user_id: string }>(
+    `SELECT i.user_id FROM user_identities i
+     JOIN users u ON u.id = i.user_id AND u.deleted_at IS NULL
+     WHERE i.provider = $1 AND i.provider_sub = $2`,
+    [p.provider, p.sub],
+  );
+  let userId = known.rows[0]?.user_id ?? null;
+  let attached = false;
+  let isNewUser = false;
+
+  if (!userId && email) {
+    const owner = await client.query<{ id: string; email_verified_at: Date | null; password_hash: string | null }>(
+      `SELECT id, email_verified_at, password_hash FROM users
+       WHERE lower(email) = $1 AND deleted_at IS NULL
+       FOR UPDATE`,
+      [email],
+    );
+    const row = owner.rows[0];
+    if (row) {
+      userId = row.id;
+      attached = true;
+      if (!row.email_verified_at && row.id !== p.currentUserId) {
+        // Whoever typed this address at sign-up never proved it was theirs; the provider just did.
+        // Drop that password and its sessions so nobody else keeps a way in ("Forgot password" sets a new one).
+        await client.query(
+          `UPDATE users SET password_hash = NULL, tokens_valid_after = now() WHERE id = $1`,
+          [row.id],
+        );
+      }
+    }
+  }
+
+  if (!userId && p.currentUserId) {
+    userId = p.currentUserId;
+    attached = true;
+  }
+
+  const safeName = p.displayName ? sanitizeDisplayName(p.displayName.slice(0, 16)) : null;
+
+  if (!userId) {
+    userId = await createAccount(client, {
+      provider: p.provider,
+      providerSub: p.sub,
+      email,
+      emailVerified: true,
+      timezone: p.timezone || 'UTC',
+      displayName: safeName ?? 'Player',
+      countryFlag: p.countryFlag && FLAGS.has(p.countryFlag) ? p.countryFlag : '🌐',
+      platform: p.platform,
+      appVersion: p.appVersion,
+    });
+    attached = true;
+    isNewUser = true;
+  }
+
+  if (attached) {
+    await client.query(
+      `INSERT INTO user_identities (provider, provider_sub, user_id, email) VALUES ($1, $2, $3, $4)`,
+      [p.provider, p.sub, userId, email],
+    );
+  }
+
+  const switched = Boolean(p.currentUserId && p.currentUserId !== userId);
+  let mergedFromUserId: string | undefined;
+  if (switched) {
+    // bring over what the guest unlocked, and drop the guest if it never solved anything
+    const guest = await client.query<{ auth_provider: string; total_solved: number }>(
+      `SELECT u.auth_provider, p.total_solved FROM users u JOIN profiles p ON p.user_id = u.id
+       WHERE u.id = $1 FOR UPDATE OF u`,
+      [p.currentUserId],
+    );
+    if (guest.rows[0]?.auth_provider === 'anonymous') {
+      await client.query(
+        `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
+         SELECT $1, item_key, acquired_via, price_paid FROM user_inventory WHERE user_id = $2
+         ON CONFLICT (user_id, item_key) DO NOTHING`,
+        [userId, p.currentUserId],
+      );
+      if (guest.rows[0].total_solved === 0) {
+        await client.query(`DELETE FROM users WHERE id = $1`, [p.currentUserId]);
+      }
+      mergedFromUserId = p.currentUserId;
+    }
+  }
+
+  const updated = await client.query<{ platform: ClientPlatform; app_version: string | null; email: string | null }>(
+    `UPDATE users
+     SET auth_provider = $1,
+         provider_sub = $2,
+         email = COALESCE(email, $3),
+         email_verified_at = CASE
+           WHEN $3::text IS NOT NULL AND lower(COALESCE(email, $3)) = $3 THEN COALESCE(email_verified_at, now())
+           ELSE email_verified_at END,
+         platform = COALESCE($4, platform),
+         app_version = COALESCE($5, app_version),
+         last_login_at = now(),
+         last_seen_at = now(),
+         updated_at = now()
+     WHERE id = $6
+     RETURNING platform, app_version, email`,
+    [p.provider, p.sub, email, p.hasExplicitPlatform ? p.platform : null, p.appVersion, userId],
+  );
+  const row = updated.rows[0]!;
+
+  // the provider's name is only used while the player has not picked one
+  const prof = await client.query<{ display_name: string }>(
+    `UPDATE profiles
+     SET display_name = CASE WHEN display_name = 'Player' AND $2::text IS NOT NULL THEN $2 ELSE display_name END
+     WHERE user_id = $1
+     RETURNING display_name`,
+    [userId, safeName],
+  );
+
+  await recordAuthEvent(client, {
+    userId,
+    eventType: attached || p.currentUserId ? linkEvent : 'login',
+    platform: row.platform,
+    appVersion: row.app_version,
+    metadata: {
+      provider: p.provider,
+      hasEmail: Boolean(email),
+      ...(isNewUser ? { via: 'signin_register' } : {}),
+      ...(mergedFromUserId ? { mergedFromUserId } : {}),
+    },
+  });
+
+  return {
+    userId,
+    isNewUser,
+    switched,
+    email: row.email,
+    displayName: prof.rows[0]?.display_name ?? 'Player',
+    platform: row.platform,
+    appVersion: row.app_version,
+  };
+}
+
+/** Two taps at once can both try to add the same sign-in; the second try finds the first one's row. */
+async function withUniqueRetry<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === '23505') return fn();
+    throw err;
+  }
 }
 
 export function createAuthRoutes(): Hono {
@@ -378,40 +642,20 @@ export function createAuthRoutes(): Hono {
     }
 
     const timezone = parsed.data?.timezone || 'UTC';
-    const displayName = (parsed.data?.displayName || 'Player').slice(0, 16);
+    const displayName = sanitizeDisplayName(parsed.data?.displayName || 'Player') ?? 'Player';
     const rawFlag = parsed.data?.countryFlag || '🌐';
     const countryFlag = FLAGS.has(rawFlag) ? rawFlag : '🌐';
     const { platform, appVersion } = extractClientMeta(c, parsed.data);
 
     const userId = await withTransaction(async (client) => {
-      const uRes = await client.query<{ id: string }>(
-        `INSERT INTO users (
-           auth_provider, timezone, coin_balance,
-           platform, app_version, last_login_at, last_seen_at, streak_freezes
-         )
-         VALUES ('anonymous', $1, $2, $3, $4, now(), now(), 1)
-         RETURNING id`,
-        [timezone, STARTER_GOLD, platform, appVersion],
-      );
-      const id = uRes.rows[0]!.id;
-
-      await client.query(
-        `INSERT INTO profiles (user_id, display_name, country_flag)
-         VALUES ($1, $2, $3)`,
-        [id, displayName, countryFlag],
-      );
-
-      await client.query(
-        `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
-         VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
-        [id, STARTER_GOLD],
-      );
-
-      await client.query(
-        `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
-         VALUES ($1, 'bg:0', 'starter', 0)`,
-        [id],
-      );
+      const id = await createAccount(client, {
+        provider: 'anonymous',
+        timezone,
+        displayName,
+        countryFlag,
+        platform,
+        appVersion,
+      });
 
       await recordAuthEvent(client, {
         userId: id,
@@ -453,7 +697,7 @@ export function createAuthRoutes(): Hono {
       );
     }
 
-    const { provider, providerSub, identityToken, email: bodyEmail } = parsed.data;
+    const { provider, providerSub, identityToken } = parsed.data;
     const { platform, hasExplicitPlatform, appVersion } = extractClientMeta(c, parsed.data);
     const assertion = await verifyProviderAssertion({ provider, providerSub, identityToken });
     if (!assertion.ok) {
@@ -462,144 +706,40 @@ export function createAuthRoutes(): Hono {
         401,
       );
     }
-    const email = assertion.email ?? bodyEmail;
 
-    const linkEventType: AuthEventType = provider === 'apple' ? 'link_apple' : 'link_google';
-
-    const { targetUserId, resolvedPlatform, resolvedVersion } = await withTransaction(
-      async (client) => {
-        const existingRes = await client.query<{ id: string }>(
-          `SELECT id FROM users
-           WHERE auth_provider = $1 AND provider_sub = $2 AND deleted_at IS NULL
-           FOR UPDATE`,
-          [provider, assertion.sub],
-        );
-
-        const existing = existingRes.rows[0];
-        let resolvedId: string;
-        let mergedFromUserId: string | undefined;
-
-        if (existing) {
-          if (existing.id === currentUserId) {
-            resolvedId = currentUserId;
-          } else {
-            // Another account already owns this providerSub: merge any non-duplicate inventory
-            // from an anonymous shell and switch cleanly to the linked account.
-            const currentRes = await client.query<{ auth_provider: string }>(
-              `SELECT auth_provider FROM users WHERE id = $1 FOR UPDATE`,
-              [currentUserId],
-            );
-            if (currentRes.rows[0]?.auth_provider === 'anonymous') {
-              await client.query(
-                `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
-                 SELECT $1, item_key, acquired_via, price_paid
-                 FROM user_inventory
-                 WHERE user_id = $2
-                 ON CONFLICT (user_id, item_key) DO NOTHING`,
-                [existing.id, currentUserId],
-              );
-
-              const profRes = await client.query<{ total_solved: number }>(
-                `SELECT total_solved FROM profiles WHERE user_id = $1`,
-                [currentUserId],
-              );
-              if ((profRes.rows[0]?.total_solved ?? 0) === 0) {
-                await client.query(`DELETE FROM users WHERE id = $1`, [currentUserId]);
-              }
-              mergedFromUserId = currentUserId;
-            }
-            resolvedId = existing.id;
-          }
-
-          const updated = await client.query<{
-            platform: ClientPlatform;
-            app_version: string | null;
-          }>(
-            `UPDATE users
-             SET email = COALESCE($1, email),
-                 platform = COALESCE($2, platform),
-                 app_version = COALESCE($3, app_version),
-                 last_login_at = now(),
-                 last_seen_at = now(),
-                 updated_at = now()
-             WHERE id = $4
-             RETURNING platform, app_version`,
-            [email ?? null, hasExplicitPlatform ? platform : null, appVersion, resolvedId],
-          );
-          const finalPlatform = updated.rows[0]?.platform ?? platform;
-          const finalVersion = updated.rows[0]?.app_version ?? appVersion;
-
-          await recordAuthEvent(client, {
-            userId: resolvedId,
-            eventType: linkEventType,
-            platform: finalPlatform,
-            appVersion: finalVersion,
-            metadata: {
-              provider,
-              hasEmail: Boolean(email),
-              ...(mergedFromUserId ? { mergedFromUserId } : {}),
-            },
-          });
-
-          return {
-            targetUserId: resolvedId,
-            resolvedPlatform: finalPlatform,
-            resolvedVersion: finalVersion,
-          };
-        }
-
-        const updated = await client.query<{
-          platform: ClientPlatform;
-          app_version: string | null;
-        }>(
-          `UPDATE users
-           SET auth_provider = $1,
-               provider_sub = $2,
-               email = COALESCE($3, email),
-               platform = COALESCE($4, platform),
-               app_version = COALESCE($5, app_version),
-               last_login_at = now(),
-               last_seen_at = now(),
-               updated_at = now()
-           WHERE id = $6
-           RETURNING platform, app_version`,
-          [
-            provider,
-            assertion.sub,
-            email ?? null,
-            hasExplicitPlatform ? platform : null,
-            appVersion,
-            currentUserId,
-          ],
-        );
-        const finalPlatform = updated.rows[0]?.platform ?? platform;
-        const finalVersion = updated.rows[0]?.app_version ?? appVersion;
-
-        await recordAuthEvent(client, {
-          userId: currentUserId,
-          eventType: linkEventType,
-          platform: finalPlatform,
-          appVersion: finalVersion,
-          metadata: { provider, hasEmail: Boolean(email) },
-        });
-
-        return {
-          targetUserId: currentUserId,
-          resolvedPlatform: finalPlatform,
-          resolvedVersion: finalVersion,
-        };
-      },
+    const result = await withUniqueRetry(() =>
+      withTransaction((client) =>
+        resolveProviderSignIn(client, {
+          provider,
+          sub: assertion.sub,
+          // an address in the request body proves nothing; it is only used by the local dev sign-in
+          email: assertion.email ?? (isProduction() ? null : (parsed.data.email ?? null)),
+          currentUserId,
+          displayName: parsed.data.displayName,
+          platform,
+          hasExplicitPlatform,
+          appVersion,
+        }),
+      ),
     );
 
     notifyOpsEvent('account_linked', {
-      userId: targetUserId,
+      userId: result.userId,
       provider,
-      platform: resolvedPlatform,
-      appVersion: resolvedVersion,
+      platform: result.platform,
+      appVersion: result.appVersion,
     });
 
-    const token = await signAuthToken(targetUserId, provider);
-    return c.json({ token, userId: targetUserId, provider });
+    const token = await signAuthToken(result.userId, provider);
+    return c.json({
+      token,
+      userId: result.userId,
+      provider,
+      email: result.email,
+      displayName: result.displayName,
+      switched: result.switched,
+      isNewUser: false,
+    });
   });
 
   // Returning player sign-in on a new device or fresh install (Apple / Google)
@@ -619,7 +759,7 @@ export function createAuthRoutes(): Hono {
       );
     }
 
-    const { provider, providerSub, identityToken, email: bodyEmail } = parsed.data;
+    const { provider, providerSub, identityToken } = parsed.data;
     const { platform, appVersion } = extractClientMeta(c, parsed.data);
     const assertion = await verifyProviderAssertion({ provider, providerSub, identityToken });
     if (!assertion.ok) {
@@ -629,84 +769,21 @@ export function createAuthRoutes(): Hono {
       );
     }
 
-    const verifiedEmail = assertion.email ?? bodyEmail ?? null;
-    const timezone = parsed.data.timezone || 'UTC';
-    const displayName = (parsed.data.displayName || 'Player').slice(0, 16);
-    const rawFlag = parsed.data.countryFlag || '🌐';
-    const countryFlag = FLAGS.has(rawFlag) ? rawFlag : '🌐';
-
-    const result = await withTransaction(async (client) => {
-      const existingRes = await client.query<{ id: string }>(
-        `SELECT id FROM users
-         WHERE auth_provider = $1 AND provider_sub = $2 AND deleted_at IS NULL
-         FOR UPDATE`,
-        [provider, assertion.sub],
-      );
-
-      const existing = existingRes.rows[0];
-      if (existing) {
-        await client.query(
-          `UPDATE users
-           SET email = COALESCE($1, email),
-               platform = $2,
-               app_version = COALESCE($3, app_version),
-               last_login_at = now(),
-               last_seen_at = now(),
-               updated_at = now()
-           WHERE id = $4`,
-          [verifiedEmail, platform, appVersion, existing.id],
-        );
-
-        await recordAuthEvent(client, {
-          userId: existing.id,
-          eventType: 'login',
+    const result = await withUniqueRetry(() =>
+      withTransaction((client) =>
+        resolveProviderSignIn(client, {
+          provider,
+          sub: assertion.sub,
+          email: assertion.email ?? (isProduction() ? null : (parsed.data.email ?? null)),
+          displayName: parsed.data.displayName,
+          countryFlag: parsed.data.countryFlag,
+          timezone: parsed.data.timezone,
           platform,
+          hasExplicitPlatform: true,
           appVersion,
-          metadata: { provider },
-        });
-
-        return { userId: existing.id, isNewUser: false };
-      }
-
-      const uRes = await client.query<{ id: string }>(
-        `INSERT INTO users (
-           auth_provider, provider_sub, email, timezone, coin_balance,
-           platform, app_version, last_login_at, last_seen_at, streak_freezes
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now(), 1)
-         RETURNING id`,
-        [provider, assertion.sub, verifiedEmail, timezone, STARTER_GOLD, platform, appVersion],
-      );
-      const id = uRes.rows[0]!.id;
-
-      await client.query(
-        `INSERT INTO profiles (user_id, display_name, country_flag)
-         VALUES ($1, $2, $3)`,
-        [id, displayName, countryFlag],
-      );
-
-      await client.query(
-        `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
-         VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
-        [id, STARTER_GOLD],
-      );
-
-      await client.query(
-        `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
-         VALUES ($1, 'bg:0', 'starter', 0)`,
-        [id],
-      );
-
-      await recordAuthEvent(client, {
-        userId: id,
-        eventType: provider === 'apple' ? 'link_apple' : 'link_google',
-        platform,
-        appVersion,
-        metadata: { provider, via: 'signin_register' },
-      });
-
-      return { userId: id, isNewUser: true };
-    });
+        }),
+      ),
+    );
 
     if (result.isNewUser) {
       notifyOpsEvent('account_linked', {
@@ -724,6 +801,8 @@ export function createAuthRoutes(): Hono {
         token,
         userId: result.userId,
         provider,
+        email: result.email,
+        displayName: result.displayName,
         isNewUser: result.isNewUser,
       },
       result.isNewUser ? 201 : 200,
@@ -751,8 +830,11 @@ export function createAuthRoutes(): Hono {
     const { platform, appVersion } = extractClientMeta(c, parsed.data);
     const currentUserId = c.get('userId');
     const requestedDisplayName = parsed.data.displayName
-      ? parsed.data.displayName.slice(0, 16)
+      ? sanitizeDisplayName(parsed.data.displayName)
       : undefined;
+    if (requestedDisplayName === null) {
+      return c.json({ error: 'invalid_display_name', message: 'Please choose a different player name' }, 400);
+    }
     const requestedFlag =
       parsed.data.countryFlag && FLAGS.has(parsed.data.countryFlag)
         ? parsed.data.countryFlag
@@ -842,34 +924,16 @@ export function createAuthRoutes(): Hono {
           }
         }
 
-        const uRes = await client.query<{ id: string }>(
-          `INSERT INTO users (
-             auth_provider, email, password_hash, timezone, coin_balance,
-             platform, app_version, last_login_at, last_seen_at, streak_freezes
-           )
-           VALUES ('email', $1, $2, $3, $4, $5, $6, now(), now(), 1)
-           RETURNING id`,
-          [email, passwordHash, defaultTimezone, STARTER_GOLD, platform, appVersion],
-        );
-        const id = uRes.rows[0]!.id;
-
-        await client.query(
-          `INSERT INTO profiles (user_id, display_name, country_flag)
-           VALUES ($1, $2, $3)`,
-          [id, defaultDisplayName, defaultCountryFlag],
-        );
-
-        await client.query(
-          `INSERT INTO wallet_ledger (user_id, delta, balance_after, reason, ref_id, metadata)
-           VALUES ($1, $2, $2, 'starter_grant', 'starter_grant', '{}'::jsonb)`,
-          [id, STARTER_GOLD],
-        );
-
-        await client.query(
-          `INSERT INTO user_inventory (user_id, item_key, acquired_via, price_paid)
-           VALUES ($1, 'bg:0', 'starter', 0)`,
-          [id],
-        );
+        const id = await createAccount(client, {
+          provider: 'email',
+          email,
+          passwordHash,
+          timezone: defaultTimezone,
+          displayName: defaultDisplayName,
+          countryFlag: defaultCountryFlag,
+          platform,
+          appVersion,
+        });
 
         await recordAuthEvent(client, {
           userId: id,
@@ -917,7 +981,6 @@ export function createAuthRoutes(): Hono {
 
     notifyOpsEvent(result.linked ? 'link_email' : 'register_email', {
       userId: result.userId,
-      email,
       displayName: result.displayName,
       countryFlag: result.countryFlag,
       platform,
@@ -1004,7 +1067,6 @@ export function createAuthRoutes(): Hono {
 
     notifyOpsEvent('login', {
       userId: row.id,
-      email,
       displayName: row.display_name,
       platform,
       appVersion,
@@ -1022,6 +1084,138 @@ export function createAuthRoutes(): Hono {
       },
       200,
     );
+  });
+
+  // Forgot password, step 1: email a 6-digit code. The answer is the same whether or not the address has an account.
+  app.post('/v1/auth/password/forgot', async (c) => {
+    if (!canSendMail()) {
+      return c.json(
+        { error: 'reset_unavailable', message: 'Password reset is not available right now' },
+        503,
+      );
+    }
+    const parsed = forgotSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json({ error: 'validation_error', message: 'Enter a valid email address' }, 400);
+    }
+    const email = parsed.data.email.toLowerCase();
+
+    const issued = await withTransaction(async (client) => {
+      const res = await client.query<{ id: string; display_name: string }>(
+        `SELECT u.id, p.display_name FROM users u JOIN profiles p ON p.user_id = u.id
+         WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
+         FOR UPDATE OF u`,
+        [email],
+      );
+      const user = res.rows[0];
+      if (!user) return null;
+      const recent = await client.query<{ hour: number; day: number }>(
+        `SELECT COUNT(*) FILTER (WHERE created_at > now() - INTERVAL '1 hour')::int AS hour,
+                COUNT(*)::int AS day
+         FROM password_resets WHERE user_id = $1 AND created_at > now() - INTERVAL '1 day'`,
+        [user.id],
+      );
+      if (recent.rows[0]!.hour >= RESET_MAX_PER_HOUR || recent.rows[0]!.day >= RESET_MAX_PER_DAY) return null;
+
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      // only the newest code works
+      await client.query(`UPDATE password_resets SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`, [user.id]);
+      await client.query(
+        `INSERT INTO password_resets (user_id, code_hash, expires_at)
+         VALUES ($1, $2, now() + make_interval(mins => $3))`,
+        [user.id, hashResetCode(user.id, code), RESET_TTL_MIN],
+      );
+      return { code };
+    });
+
+    if (issued) {
+      const { code } = issued;
+      try {
+        await sendMail({
+          to: email,
+          subject: `${code} is your Brainbow code`,
+          text: `Your Brainbow password reset code is ${code}\n\nIt works for ${RESET_TTL_MIN} minutes. If you didn't ask for it, you can ignore this email. Your password stays the same.`,
+          html: `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#1c1c1e">
+<p style="font-size:16px;margin:0 0 16px">Your Brainbow password reset code:</p>
+<p style="font-size:34px;font-weight:700;letter-spacing:6px;margin:0 0 16px">${code}</p>
+<p style="font-size:14px;color:#5f5f66;margin:0">It works for ${RESET_TTL_MIN} minutes. If you didn't ask for it, you can ignore this email. Your password stays the same.</p>
+</div>`,
+        });
+      } catch (err) {
+        console.error('[auth] reset email failed:', err instanceof Error ? err.message : err);
+        return c.json(
+          { error: 'mail_failed', message: 'We couldn’t send the email. Please try again in a few minutes.' },
+          502,
+        );
+      }
+    }
+
+    return c.json({ ok: true, expiresInMin: RESET_TTL_MIN });
+  });
+
+  // Forgot password, step 2: code + new password. Signs the player in here and out everywhere else.
+  app.post('/v1/auth/password/reset', async (c) => {
+    const parsed = resetSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json(
+        { error: 'validation_error', message: parsed.error.issues[0]?.message ?? 'Invalid input' },
+        400,
+      );
+    }
+    const email = parsed.data.email.toLowerCase();
+    const { platform, appVersion } = extractClientMeta(c);
+    const passwordHash = await hashPassword(parsed.data.password);
+
+    const done = await withTransaction(async (client) => {
+      const res = await client.query<{ id: string; user_id: string; code_hash: string; display_name: string }>(
+        `SELECT r.id, r.user_id, r.code_hash, p.display_name
+         FROM password_resets r
+         JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+         JOIN profiles p ON p.user_id = u.id
+         WHERE lower(u.email) = $1 AND r.used_at IS NULL AND r.expires_at > now() AND r.attempts < $2
+         ORDER BY r.created_at DESC
+         LIMIT 1
+         FOR UPDATE OF r`,
+        [email, RESET_MAX_ATTEMPTS],
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+
+      const given = Buffer.from(hashResetCode(row.user_id, parsed.data.code), 'hex');
+      const stored = Buffer.from(row.code_hash, 'hex');
+      if (given.length !== stored.length || !timingSafeEqual(given, stored)) {
+        await client.query(`UPDATE password_resets SET attempts = attempts + 1 WHERE id = $1`, [row.id]);
+        return null;
+      }
+
+      await client.query(`UPDATE password_resets SET used_at = now() WHERE id = $1`, [row.id]);
+      await client.query(
+        `UPDATE users
+         SET password_hash = $1,
+             tokens_valid_after = now(),
+             email_verified_at = COALESCE(email_verified_at, now()),
+             last_login_at = now(), last_seen_at = now(), updated_at = now()
+         WHERE id = $2`,
+        [passwordHash, row.user_id],
+      );
+      await recordAuthEvent(client, {
+        userId: row.user_id,
+        eventType: 'password_reset',
+        platform,
+        appVersion,
+      });
+      return { userId: row.user_id, displayName: row.display_name };
+    });
+
+    if (!done) {
+      return c.json(
+        { error: 'invalid_code', message: 'That code is wrong or has expired. Check it, or ask for a new one.' },
+        400,
+      );
+    }
+
+    const token = await signAuthToken(done.userId, 'email');
+    return c.json({ token, userId: done.userId, provider: 'email', email, displayName: done.displayName });
   });
 
   // Current authenticated user summary

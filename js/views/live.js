@@ -14,7 +14,10 @@ function lbChip(){
     (!dbTried||(DBNS&&UID&&!lbLoaded&&(!lbErr||lbErr==='slow')&&navigator.onLine!==false))?['Connecting','var(--gold)']:['Offline','var(--mut)'];
   return '<span class="chip" data-lb="'+st[0].toLowerCase()+'"><span class="idot" style="background:'+st[1]+'"></span>'+st[0]+'</span>';
 }
-function meRow(){ return {id:UID,name:S.name,flag:S.flag,avatar:S.avatar,points:S.points,iq:S.iq,premium:S.premium}; }
+/* points on Ranks: what the server confirmed, plus solves still uploading */
+const pendingRank=()=>(Array.isArray(S.syncQueue)?S.syncQueue:[]).reduce((a,e)=>a+(e&&e.type==='run_completed'&&e.rank>0?e.rank:0),0);
+function meRow(){ const rest=typeof CLOUD!=='undefined'&&CLOUD.mode==='rest';
+  return {id:UID,name:S.name,flag:S.flag,avatar:S.avatar,points:rest?(S.rankPoints||0)+pendingRank():S.points,iq:S.iq,premium:S.premium}; }
 /* offline, empty or failed: the player's own avatar and numbers, one sentence of what is happening, one next action */
 function lbStateCard(rank,title,sentence){
   return '<div class="card statecard" role="status">'+avatarHTML(S.avatar,'big',S.premium)+
@@ -38,18 +41,20 @@ function vLive(){
       '<button role="radio" aria-checked="'+(scope===k)+'" class="'+(scope===k?'on':'')+'" data-act="lbscope" data-k="'+k+'">'+n+'</button>'
     ).join('')+'</div>';
   let rows=(Array.isArray(lbRows)&&!isRest&&scope==='country')?lbRows.filter(r=>r.flag===S.flag):lbRows;
-  /* solves still uploading: place the player by the points they already have, instead of a stale or made-up rank */
-  const pending=isRest&&Array.isArray(S.syncQueue)&&S.syncQueue.some(e=>e&&e.type==='run_completed');
-  const placed=pending&&scope!=='weekly'&&S.points>0&&Array.isArray(rows)&&!!UID;
+  /* the board can be a few seconds behind this player (solves uploading, or a list from just before them):
+     place them by the points they have now, instead of a stale or made-up rank */
+  const pending=isRest&&!S.rankHidden&&pendingRank()>0;
+  const mine=Array.isArray(rows)&&UID?rows.find(r=>r.id===UID):null;
+  const placed=isRest&&!S.rankHidden&&scope!=='weekly'&&Array.isArray(rows)&&!!UID&&meRow().points>((mine&&mine.points)||0);
   if(placed) rows=rows.filter(r=>r.id!==UID).concat(meRow()).sort((a,b)=>(b.points||0)-(a.points||0)||(b.iq||0)-(a.iq||0)).slice(0,100);
   let body='';
   if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
-    body=lbStateCard('Local #1 · On this device','Playing offline.','Your progress is saved on this device and joins the worldwide board when you are connected.');
+    body=lbStateCard('Local #1 · On this device','Playing offline.','Your progress is saved on this device. Puzzles you open while online count for Ranks.');
   } else if(lbErr==='slow' && !lbLoaded){
     body=lbSkeleton('Still trying to reach the leaderboard');
   } else if(lbErr && !lbRows){
-    body=lbStateCard('Local #1 · Not on the board yet','The leaderboard is unavailable right now.','Your scores are safe and will count once the connection returns.');
+    body=lbStateCard('Local #1 · Not on the board yet','The leaderboard is unavailable right now.','Your scores are safe on this device. Try again in a moment.');
   } else if(!rows){
     body=lbSkeleton('Loading the leaderboard');
   } else if(rows.length===0){
@@ -71,17 +76,18 @@ function vLive(){
     if(mr<0){
       const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;
       const myIdx=exactRank?exactRank-1:-1;
-      const myMsg=exactRank
+      const myMsg=S.rankHidden?'This account is hidden from Ranks.':exactRank
         ?(scope==='country'?'Your rank among players from '+esc(S.flag||'🌐')+'.':scope==='weekly'?'Your rank over the last 7 days.':'Your global rank across all players.')
         :pending?'Your latest scores are uploading.'
         :(scope==='weekly'?'Solve a puzzle this week to claim your spot.':'Solve a puzzle to claim your spot.');
       body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), myIdx)+'<div class="lbmore" style="padding-top:var(--s1)">'+myMsg+'</div></div>'+body;
     }
   }
-  const liveNote=placed?'Your latest scores are uploading.':scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
+  const liveNote=pending?'Your latest scores are uploading.':scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
     scope==='weekly'?(isRest?'Points earned over the last 7 days.':'Weekly rankings require cloud sync; showing worldwide scores.'):
-    'Updates as players around the world solve puzzles.';
-  const note = syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
+    'Counts puzzles opened while online.';
+  const note = S.prefs.needSignIn?'<p class="lbnote">Sign in again in Profile to count for Ranks.</p>':
+    syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
     (lbLive?'<p class="lbnote">'+liveNote+'</p>':'');
   return '<div class="todaybar"><h1 class="vtitle">Ranks</h1>'+lbChip()+'</div>'+scopeSeg+body+note;
 }

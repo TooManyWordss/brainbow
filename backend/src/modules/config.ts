@@ -8,6 +8,8 @@ import {
   HINT_COST,
   PLUS_SKUS,
 } from '../shared/catalog.js';
+import { getSupportEmail } from '../shared/env.js';
+import { canSendMail } from '../shared/mailer.js';
 import { requireAdminKey } from './admin.js';
 
 const PACK_KEY_RE = /^[a-z0-9][a-z0-9._-]{1,62}$/;
@@ -87,16 +89,16 @@ async function loadConfigSnapshot(): Promise<CachedConfig> {
           (process.env.GOOGLE_CLIENT_IDS || process.env.GOOGLE_CLIENT_ID || '')
             .split(',')[0]
             ?.trim() || null,
-        appleClientId:
-          (process.env.APPLE_CLIENT_IDS || process.env.APPLE_CLIENT_ID || '')
-            .split(',')[0]
-            ?.trim() || null,
+        // the website signs in with a Services ID, never with the app's bundle id
+        appleClientId: process.env.APPLE_SERVICE_ID?.trim() || null,
+        passwordReset: canSendMail(),
         devProviderSignIn: process.env.NODE_ENV !== 'production',
       },
       legal: {
         privacyUrl: '/legal/privacy',
         termsUrl: '/legal/terms',
         accountDeletionUrl: '/legal/account-deletion',
+        supportEmail: getSupportEmail(),
       },
       contentPacks,
     };

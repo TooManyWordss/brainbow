@@ -28,7 +28,17 @@ interface RawLbRow {
   streak_current: number;
   is_plus: boolean;
   plus_expires_at?: Date | null;
+  rank_hidden?: boolean;
 }
+
+/* total_points in these rows is the verified rank total (see plays.ts), not the player's own points */
+const ME_SQL = `SELECT user_id, display_name, country_flag, avatar_json,
+        rank_points::text AS total_points, mind_score, total_solved, streak_current,
+        is_plus, plus_expires_at, rank_hidden
+ FROM profiles
+ WHERE user_id = $1`;
+
+const isRanked = (r: RawLbRow): boolean => Number(r.total_points) > 0 && !r.rank_hidden;
 
 const MAX_LIMIT = 100;
 const MAX_CACHE_ENTRIES = 200;
@@ -175,12 +185,12 @@ async function getWeeklySnapshot(): Promise<WeeklySnapshot> {
     const weeklyRes = await pool.query<RawLbRow>(
       `WITH weekly_scores AS (
          SELECT pr.user_id,
-                COALESCE(SUM(pr.points_awarded), 0)::bigint AS weekly_points,
+                COALESCE(SUM(pr.rank_points), 0)::bigint AS weekly_points,
                 COUNT(*) FILTER (WHERE pr.is_first_daily_solve)::int AS weekly_solved
          FROM puzzle_runs pr
          WHERE pr.created_at >= now() - INTERVAL '7 days'
          GROUP BY pr.user_id
-         HAVING COALESCE(SUM(pr.points_awarded), 0) > 0
+         HAVING COALESCE(SUM(pr.rank_points), 0) > 0
        )
        SELECT ROW_NUMBER() OVER (
                 ORDER BY ws.weekly_points DESC, p.mind_score DESC, ws.user_id ASC
@@ -190,7 +200,7 @@ async function getWeeklySnapshot(): Promise<WeeklySnapshot> {
               ws.weekly_solved AS total_solved, p.streak_current,
               p.is_plus, p.plus_expires_at
        FROM weekly_scores ws
-       JOIN profiles p ON p.user_id = ws.user_id
+       JOIN profiles p ON p.user_id = ws.user_id AND NOT p.rank_hidden
        ORDER BY rank ASC
        LIMIT $1`,
       [WEEKLY_SNAPSHOT_LIMIT + 1],
@@ -257,11 +267,11 @@ export function createLeaderboardRoutes(): Hono {
       const topRows = await cachedTopRows('global', async () => {
         const topRes = await pool.query<RawLbRow>(
           `SELECT user_id, display_name, country_flag, avatar_json,
-                  total_points::text, mind_score, total_solved, streak_current,
+                  rank_points::text AS total_points, mind_score, total_solved, streak_current,
                   is_plus, plus_expires_at
            FROM profiles
-           WHERE total_solved > 0
-           ORDER BY total_points DESC, mind_score DESC, user_id ASC
+           WHERE rank_points > 0 AND NOT rank_hidden
+           ORDER BY rank_points DESC, mind_score DESC, user_id ASC
            LIMIT $1`,
           [MAX_LIMIT],
         );
@@ -276,24 +286,20 @@ export function createLeaderboardRoutes(): Hono {
           me = cachedMe;
         } else {
           const meProfRes = await pool.query<RawLbRow>(
-            `SELECT user_id, display_name, country_flag, avatar_json,
-                    total_points::text, mind_score, total_solved, streak_current,
-                    is_plus, plus_expires_at
-             FROM profiles
-             WHERE user_id = $1`,
+            ME_SQL,
             [callerId],
           );
           const meProf = meProfRes.rows[0];
           if (meProf) {
-            if (meProf.total_solved > 0) {
+            if (isRanked(meProf)) {
               const rankRes = await pool.query<{ ahead: number }>(
                 `SELECT COUNT(*)::int AS ahead
                  FROM profiles
-                 WHERE total_solved > 0
+                 WHERE rank_points > 0 AND NOT rank_hidden
                    AND (
-                     total_points > $1::bigint
-                     OR (total_points = $1::bigint AND mind_score > $2)
-                     OR (total_points = $1::bigint AND mind_score = $2 AND user_id < $3::uuid)
+                     rank_points > $1::bigint
+                     OR (rank_points = $1::bigint AND mind_score > $2)
+                     OR (rank_points = $1::bigint AND mind_score = $2 AND user_id < $3::uuid)
                    )`,
                 [meProf.total_points, meProf.mind_score, meProf.user_id],
               );
@@ -326,11 +332,7 @@ export function createLeaderboardRoutes(): Hono {
       let meProf: RawLbRow | undefined;
       if (!country && callerId) {
         const meProfRes = await pool.query<RawLbRow>(
-          `SELECT user_id, display_name, country_flag, avatar_json,
-                  total_points::text, mind_score, total_solved, streak_current,
-                  is_plus, plus_expires_at
-           FROM profiles
-           WHERE user_id = $1`,
+          ME_SQL,
           [callerId],
         );
         meProf = meProfRes.rows[0];
@@ -346,11 +348,11 @@ export function createLeaderboardRoutes(): Hono {
       const topRows = await cachedTopRows(`country:${country}`, async () => {
         const topRes = await pool.query<RawLbRow>(
           `SELECT user_id, display_name, country_flag, avatar_json,
-                  total_points::text, mind_score, total_solved, streak_current,
+                  rank_points::text AS total_points, mind_score, total_solved, streak_current,
                   is_plus, plus_expires_at
            FROM profiles
-           WHERE total_solved > 0 AND country_flag = $1
-           ORDER BY total_points DESC, mind_score DESC, user_id ASC
+           WHERE rank_points > 0 AND NOT rank_hidden AND country_flag = $1
+           ORDER BY rank_points DESC, mind_score DESC, user_id ASC
            LIMIT $2`,
           [country, MAX_LIMIT],
         );
@@ -366,26 +368,22 @@ export function createLeaderboardRoutes(): Hono {
         } else {
           if (!meProf) {
             const meProfRes = await pool.query<RawLbRow>(
-              `SELECT user_id, display_name, country_flag, avatar_json,
-                      total_points::text, mind_score, total_solved, streak_current,
-                      is_plus, plus_expires_at
-               FROM profiles
-               WHERE user_id = $1`,
+              ME_SQL,
               [callerId],
             );
             meProf = meProfRes.rows[0];
           }
           if (meProf) {
-            if (meProf.total_solved > 0 && meProf.country_flag === country) {
+            if (isRanked(meProf) && meProf.country_flag === country) {
               const rankRes = await pool.query<{ ahead: number }>(
                 `SELECT COUNT(*)::int AS ahead
                  FROM profiles
-                 WHERE total_solved > 0
+                 WHERE rank_points > 0 AND NOT rank_hidden
                    AND country_flag = $1
                    AND (
-                     total_points > $2::bigint
-                     OR (total_points = $2::bigint AND mind_score > $3)
-                     OR (total_points = $2::bigint AND mind_score = $3 AND user_id < $4::uuid)
+                     rank_points > $2::bigint
+                     OR (rank_points = $2::bigint AND mind_score > $3)
+                     OR (rank_points = $2::bigint AND mind_score = $3 AND user_id < $4::uuid)
                    )`,
                 [country, meProf.total_points, meProf.mind_score, meProf.user_id],
               );
@@ -414,12 +412,12 @@ export function createLeaderboardRoutes(): Hono {
         const weeklyMeRes = await pool.query<RawLbRow>(
           `WITH weekly_scores AS (
              SELECT pr.user_id,
-                    COALESCE(SUM(pr.points_awarded), 0)::bigint AS weekly_points,
+                    COALESCE(SUM(pr.rank_points), 0)::bigint AS weekly_points,
                     COUNT(*) FILTER (WHERE pr.is_first_daily_solve)::int AS weekly_solved
              FROM puzzle_runs pr
              WHERE pr.created_at >= now() - INTERVAL '7 days'
              GROUP BY pr.user_id
-             HAVING COALESCE(SUM(pr.points_awarded), 0) > 0
+             HAVING COALESCE(SUM(pr.rank_points), 0) > 0
            ),
            ranked AS (
              SELECT ROW_NUMBER() OVER (
@@ -430,7 +428,7 @@ export function createLeaderboardRoutes(): Hono {
                     ws.weekly_solved AS total_solved, p.streak_current,
                     p.is_plus, p.plus_expires_at
              FROM weekly_scores ws
-             JOIN profiles p ON p.user_id = ws.user_id
+             JOIN profiles p ON p.user_id = ws.user_id AND NOT p.rank_hidden
            )
            SELECT * FROM ranked WHERE user_id = $1`,
           [callerId],

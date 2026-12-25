@@ -37,12 +37,17 @@ function switchRow(k,label,sub,disabled){
   return '<button class="setrow" role="switch" aria-checked="'+(!!S.prefs[k]&&!disabled)+'" data-act="pref" data-k="'+k+'"'+(disabled?' disabled':'')+'>'+
     '<span class="lbl">'+label+(sub?'<small>'+sub+'</small>':'')+'</span><span class="tgl" aria-hidden="true"></span></button>';
 }
+/* the legal pages come from the API (backend/src/modules/legal.ts) and open in a new tab */
+const legalUrl=page=>esc((typeof apiBase==='function'&&apiBase())||'')+'/legal/'+page;
+const supportEmail=()=>{ const c=typeof REST_CLOUD!=='undefined'&&REST_CLOUD.authConfigCache; return (c&&c.supportEmail)||''; };
+const linkRow=(href,label,sub)=>'<a class="setrow" href="'+esc(href)+'"'+(/^mailto:/.test(href)?'':' target="_blank" rel="noopener"')+'><span class="lbl">'+label+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+CHEV+'</a>';
 /* friendly words and a coloured dot for the cloud state js/sync.js reports */
 function syncLine(){
   const st=typeof syncState==='function'?syncState():null, s=st&&st.status;
   const ago=st&&st.last?agoText(st.last):'';
   const T={connecting:['Connecting…','wait'],syncing:['Saving to the cloud…','wait'],synced:['Backed up'+(ago?' · '+ago:''),'ok'],
     guest:['Saved on this device only','off'],offline:['Offline. Saved on this device, backs up when you’re back online','off'],
+    signin:['Signed out. Sign in again to back up','bad'],
     error:['Couldn’t back up just now — saved on this device, will retry','bad']}[s]||['Saved on this device','off'];
   return '<i class="sdot '+T[1]+'"></i>'+T[0];
 }
@@ -68,27 +73,35 @@ function settingsHTML(){
     '</div>'+
     '<div class="secthead">Your data</div><div class="card setcard">'+
       '<div class="setrow"><span class="lbl">Cloud backup<small class="sline" id="syncline">'+syncLine()+'</small></span></div>'+
-      '<button class="setrow danger" data-act="resetask"><span class="lbl">Reset progress on this device<small>Start over from day one</small></span>'+CHEV+'</button>'+
+      '<button class="setrow danger" data-act="resetask"><span class="lbl">Delete my account<small>Erases your progress, gold and place on Ranks</small></span>'+CHEV+'</button>'+
+    '</div>'+
+    '<div class="secthead">About</div><div class="card setcard">'+
+      linkRow(legalUrl('privacy'),'Privacy Policy')+linkRow(legalUrl('terms'),'Terms of Service')+
+      (supportEmail()?linkRow('mailto:'+supportEmail(),'Contact support',supportEmail()):'')+
     '</div>';
 }
 /* the backup line changes on its own (a save lands, the network drops): keep it current while Profile is open */
 setInterval(()=>{ if(document.hidden||(typeof cur!=='undefined'&&cur!=='profile')) return; const el=$('#syncline'); if(!el) return; const h=syncLine(); if(el.innerHTML!==h) el.innerHTML=h; },2000);
 
 const RESET_IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></svg>';
-function openResetAsk(){
-  const st=typeof syncState==='function'?syncState().status:'', cloud=st==='synced'||st==='syncing'||st==='error';
+function openDeleteAsk(){
+  const mail=S.account&&S.account.email;
   openSheet('<div class="cdlg"><span class="cic" aria-hidden="true">'+RESET_IC+'</span>'+
-    '<b class="disp">Reset all progress?</b>'+
-    '<p class="muted">Your solved puzzles, streak, scores, gold and avatar will be erased'+(cloud?', along with your cloud backup and your place on the leaderboard':'')+'. This can’t be undone.</p>'+
-    '<button class="btn danger block" data-act="resetgo">Erase and start over</button>'+
-    '<button class="btn ghost block" data-act="closesheet">Keep my progress</button></div>',
-    {center:true,label:'Reset all progress?'});
+    '<b class="disp">Delete your account?</b>'+
+    '<p class="muted">Your puzzles, streak, scores, gold, avatar and place on Ranks are erased'+(mail?', and '+esc(mail)+' can no longer sign in':'')+'. This can’t be undone.</p>'+
+    '<p class="cerr" id="delErr" role="alert" hidden></p>'+
+    '<button class="btn danger block" data-act="resetgo">Delete for good</button>'+
+    '<button class="btn ghost block" data-act="closesheet">Keep my account</button></div>',
+    {center:true,label:'Delete your account?'});
 }
-async function resetAll(btn){
-  if(btn){ btn.disabled=true; btn.textContent='Erasing…'; }
-  if(typeof deleteMyData==='function'){ await deleteMyData(); return; }
-  try{ localStorage.removeItem('brainbow'); }catch(e){}
-  location.reload();
+async function deleteAccount(btn){
+  const err=$('#delErr'); if(err) err.hidden=true;
+  if(btn){ btn.disabled=true; btn.textContent='Deleting…'; }
+  try{ await deleteMyData(); }
+  catch(e){
+    if(err&&err.isConnected){ err.textContent=e&&(e.status===401||e.code==='unauthenticated')?'Sign in again first, then delete your account.':'We couldn’t reach the server, so nothing was deleted. Check your connection and try again.'; err.hidden=false; }
+    if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent='Delete for good'; }
+  }
 }
 
 onAct({
@@ -102,6 +115,6 @@ onAct({
     /* a little sample of what was just switched on */
     if(!S.prefs[k]) return;
     if(k==='haptics') haptic('tap'); else if(typeof sfx==='function') sfx('tap'); },
-  resetask:()=>openResetAsk(),
-  resetgo:(d,el)=>resetAll(el)
+  resetask:()=>openDeleteAsk(),
+  resetgo:(d,el)=>deleteAccount(el)
 });
