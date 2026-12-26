@@ -9,11 +9,16 @@
 /* bottom nav: one active colour for every tab (the brand accent), no coloured glow, chunky game-style icons */
 .navind{top:4px;height:37px}
 .navind i{width:64px;box-shadow:none}
-.navbtn{--nav-cut:var(--card);padding:8px 4px 8px;gap:4px}
-.navbtn.on{--nav-cut:var(--accent)}
+.navbtn{padding:8px 4px 8px;gap:4px}
+@media (max-width:1023px){
+  .navbtn:not(.on){color:var(--glass-ink)} /* darker than elsewhere: colours pass behind these words */
+  .navbtn.on{font-weight:800}
+  .navbtn.on .ni{transform:translateY(-19.5px)}
+}
 .navbtn svg.nav-ic{width:29px;height:29px}
 .navbtn.on svg.nav-ic{transform:scale(1.04)}
 .navbtn:active svg.nav-ic{transform:scale(.86)}
+@media (max-width:1023px){.navind{top:0}.navind i{width:100%}} /* its size and height come from MOTION.nav */
 @media (min-width:1024px){.navind{top:0}.navbtn{padding:10px 4px}}
 
 /* in a game, Hint is a quiet control like Exit and Reset, so the puzzle stays the brightest thing on screen */
