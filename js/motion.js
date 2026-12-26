@@ -64,24 +64,58 @@ const MOTION=(()=>{
     }
   }
 
-  /* the picked tab's icon does what it stands for: the piece clicks into place, the podium rises, the player looks up */
+  /* the picked tab's icon does what it stands for as it lands: the piece turns, the podium pumps, the player nods.
+     Every move starts and ends at rest, because the icon is already in view when it plays */
+  const nudge=(t,k,o)=>gsap.to(t,Object.assign({keyframes:k,duration:.44,ease:'power2.out',clearProps:'transform'},o));
   const TAB={
-    daily:ic=>gsap.from(ic,{rotation:-24,y:-6,duration:.5,ease:'back.out(2.4)',clearProps:'transform'}),
-    live:(ic,p)=>{
-      gsap.from([p[3],p[1],p[2]],{scaleY:.15,transformOrigin:'50% 100%',duration:.42,ease:'back.out(1.8)',stagger:.07,clearProps:'transform'});
-      gsap.from(p[0],{y:-7,opacity:0,duration:.4,ease:'back.out(2)',delay:.22,clearProps:'transform,opacity'});
-    },
-    profile:(ic,p)=>gsap.from(p[0],{y:4.5,duration:.5,ease:'back.out(3)',clearProps:'transform'})
+    daily:ic=>nudge(ic,{rotation:[0,-16,0]}),
+    live:(ic,p)=>{ nudge([p[3],p[1],p[2]],{scaleY:[1,.72,1]},{transformOrigin:'50% 100%',stagger:.05}); nudge(p[0],{y:[0,-3.5,0]},{delay:.06}); },
+    profile:(ic,p)=>nudge(p[0],{y:[0,2.6,0]})
   };
 
-  /* the bar's outline: a rounded bar with a smooth dip that leaves an even gap around the raised circle at cx */
+  /* the bar's outline: a rounded bar with a smooth dip at cx that leaves an even gap around the raised circle.
+     lift 1 = the full dip, 0 = a flat top; in between the dip closes evenly, like a liquid surface */
   const NOTCH={r:26,R:34,f:11,cy:3}; /* corner radius, dip radius, its rounded shoulders, the circle's centre below the top edge */
-  function notch(nav,cx){
-    const g=nav.querySelector('.navglass'), W=nav.offsetWidth, H=nav.offsetHeight, {r,R,f,cy}=NOTCH; if(!g||!W) return;
-    const dx=Math.sqrt((R+f)**2-(f-cy)**2), k=R/(R+f), tx=dx*k, ty=cy+(f-cy)*k, n=v=>v.toFixed(2);
+  function notch(nav,cx,lift){
+    const g=nav.querySelector('.navglass'), W=nav.offsetWidth, H=nav.offsetHeight, {r,R,f}=NOTCH, cy=Math.max(-R,-R+(NOTCH.cy+R)*lift); if(!g||!W) return;
+    const dx=Math.sqrt(Math.max(0,(R+f)**2-(f-cy)**2)), k=R/(R+f), tx=dx*k, ty=cy+(f-cy)*k, n=v=>v.toFixed(2);
     const d='M'+r+' 0H'+n(cx-dx)+'A'+f+' '+f+' 0 0 1 '+n(cx-tx)+' '+n(ty)+'A'+R+' '+R+' 0 0 0 '+n(cx+tx)+' '+n(ty)+'A'+f+' '+f+' 0 0 1 '+n(cx+dx)+' 0H'+(W-r)+
       'A'+r+' '+r+' 0 0 1 '+W+' '+r+'V'+(H-r)+'A'+r+' '+r+' 0 0 1 '+(W-r)+' '+H+'H'+r+'A'+r+' '+r+' 0 0 1 0 '+(H-r)+'V'+r+'A'+r+' '+r+' 0 0 1 '+r+' 0Z';
     g.style.clipPath='path("'+d+'")'; nav.querySelectorAll('.navedge>path').forEach(p=>p.setAttribute('d',d));
+  }
+
+  /* the marker behind the active tab. At rest it is a circle raised out of the bar; between tabs it is a flat pill inside
+     the bar, a little longer while it moves. One state draws the marker, the bar's outline and the icons, so they stay one shape:
+     lead and trail are its two ends, lift is how far each tab's icon has risen */
+  const PILL={w:64,h:37,y:22.5}, RING={w:56,h:56,y:3}, RISE=19.5;
+  const mark={lead:0,trail:0,lift:[]}; let markTl=null;
+  function paintMark(el,rest){
+    const bar=el.parentNode, btns=Array.from(bar.querySelectorAll('.navbtn')), k=Math.max(0,...mark.lift), mix=(a,b)=>a+(b-a)*k;
+    const w=mix(PILL.w,RING.w), h=mix(PILL.h,RING.h), l=Math.min(mark.lead,mark.trail)-w/2, r=Math.max(mark.lead,mark.trail)+w/2;
+    gsap.set(el,{x:l,y:mix(PILL.y,RING.y)-h/2,width:r-l,height:h});
+    notch(bar.parentNode,bar.offsetLeft+(l+r)/2,k);
+    const ink=rest?'':getComputedStyle(btns[0]).color;
+    btns.forEach((b,i)=>{
+      const n=b.firstElementChild; if(rest){ n.style.transform=n.style.color=''; return; } /* at rest the stylesheet takes over */
+      /* an icon is white exactly while the marker is behind it */
+      const c=b.offsetLeft+b.offsetWidth/2, on=Math.min(1,Math.max(0,(Math.min(c-l,r-c)+4)/16));
+      n.style.transform='translateY('+(-RISE*(mark.lift[i]||0)).toFixed(2)+'px)'; n.style.color=gsap.utils.interpolate(ink,'#ffffff',on);
+    });
+  }
+  function moveMark(el,i,animate,landed){
+    const btns=Array.from(el.parentNode.querySelectorAll('.navbtn')), to=btns[i].offsetLeft+btns[i].offsetWidth/2;
+    if(markTl){ markTl.kill(); markTl=null; }
+    if(!animate){ mark.lead=mark.trail=to; mark.lift=btns.map((b,n)=>n===i?1:0); paintMark(el,true); return; }
+    paintMark(el); /* the tabs were just redrawn: show them where the marker still is */
+    const down={}, tl=markTl=gsap.timeline({paused:true,onUpdate:()=>paintMark(el),onComplete:()=>{ markTl=null; paintMark(el,true); }});
+    btns.forEach((b,n)=>{ down[n]=0; });
+    tl.to(mark.lift,Object.assign({duration:.17,ease:'power2.inOut'},down),0)
+      .to(mark,{lead:to,duration:.25,ease:'power2.inOut'},.08)
+      .to(mark,{trail:to,duration:.32,ease:'power2.inOut'},.08)
+      .to(mark.lift,{[i]:1,duration:.3,ease:'back.out(1.5)'},.33)
+      .add(landed,.36);
+    /* drawing the new screen takes a moment: start after it, so the first part is not skipped */
+    requestAnimationFrame(()=>requestAnimationFrame(()=>tl.play()));
   }
 
   const SCENES={
@@ -195,31 +229,19 @@ const MOTION=(()=>{
       });
       refresh();
     },
-    /* the tab circle, and the curve in the bar around it, slide to the active tab (instantly the first time and under reduced motion). It measures the tab,
-       so the same code serves the bottom bar and the desktop left rail; a resize re-places it */
+    /* the marker goes to the active tab (instantly the first time and under reduced motion). On the desktop rail it is a plain
+       pill that slides down the list; a resize re-places it */
     nav(el,i){
       const bar=el.parentNode, btn=bar&&bar.querySelectorAll('.navbtn')[i]; if(!btn) return;
-      const place=animate=>{
-        const rail=matchMedia('(min-width:1024px)').matches;
-        const to={x:btn.offsetLeft,y:rail?btn.offsetTop+6:0,width:btn.offsetWidth};
-        /* the curve follows the circle's own position, so the two can never drift apart */
-        const cut=()=>{ if(!rail) notch(bar.parentNode,bar.offsetLeft+gsap.getProperty(el,'x')+btn.offsetWidth/2); };
-        if(!animate||calm()){ gsap.killTweensOf(el); gsap.set(el,to); cut(); } else gsap.to(el,Object.assign({duration:.46,ease:'power3.out',overwrite:true,onUpdate:cut},to));
-      };
-      const moved=navIdx>=0&&navIdx!==i, ic=btn.querySelector('svg'), was=moved&&bar.querySelectorAll('.navbtn .ni')[navIdx];
-      place(moved);
-      /* the picked icon rises into the circle while the last one settles back into the bar (the tabs were just redrawn) */
-      if(was&&!calm()){
-        const up=btn.querySelector('.ni'), a=getComputedStyle(up), z=getComputedStyle(was), t={duration:420,easing:'cubic-bezier(.16,1,.3,1)'};
-        const on={transform:a.transform}, off={transform:z.transform}, far=Math.abs(i-navIdx)>1?.1:0;
-        up.animate([off,on],t); was.animate([on,off],t);
-        /* each icon is white only while the circle is behind it: it reaches the new one about a third of the way in */
-        up.animate([{color:z.color},{color:z.color,offset:.22+far},{color:a.color,offset:.34+far},{color:a.color}],460);
-        was.animate([{color:a.color},{color:z.color}],50);
-      }
-      navIdx=i;
+      const moved=navIdx>=0&&navIdx!==i&&!calm(), ic=btn.querySelector('svg');
       /* the tab you picked answers with its own icon */
-      if(moved&&ic&&!calm()&&TAB[btn.dataset.v]) TAB[btn.dataset.v](ic,Array.from(ic.children));
+      const landed=()=>{ if(ic.isConnected&&TAB[btn.dataset.v]) TAB[btn.dataset.v](ic,Array.from(ic.children)); };
+      if(matchMedia('(min-width:1024px)').matches){
+        if(markTl){ markTl.kill(); markTl=null; }
+        const to={x:btn.offsetLeft,y:btn.offsetTop+6,width:btn.offsetWidth}; el.style.height='';
+        if(moved){ gsap.to(el,Object.assign({duration:.42,ease:'power3.out',overwrite:true},to)); landed(); } else { gsap.killTweensOf(el); gsap.set(el,to); }
+      } else { gsap.killTweensOf(el); moveMark(el,i,moved,landed); }
+      navIdx=i;
       if(!navX){ navX=true; let t=null; addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(()=>{ const b=document.querySelector('.navbtn.on'); if(b) MOTION.nav(el,Array.from(b.parentNode.querySelectorAll('.navbtn')).indexOf(b)); },120); }); }
     },
     /* header numbers count from what is shown to the new value and pop, so a streak or gold change is noticed */

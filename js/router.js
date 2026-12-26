@@ -32,8 +32,8 @@ function navIcon(v){
     cut('ncb','<path d="M11.4 18.2l2.6 2.5 2.6-2.5" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>')+
   '</svg>';
 }
-/* the active tab's icon sits in a raised circle and the glass bar curves around it; circle and curve slide together between
-   tabs (MOTION.nav). On the desktop rail the circle is a plain pill. */
+/* the active tab's icon sits in a raised circle and the glass bar curves around it; between tabs it sinks
+   into a flat pill, glides along the bar and rises again (MOTION.nav). On the desktop rail it is a plain pill. */
 let navInd=null;
 function renderNav(){
   const nb=$('#navbar');
