@@ -40,6 +40,11 @@ const DEMOS={
   catnap:()=>{ const C=['#FFD166','#8FD3F4','#F7A1B5','#A5DDA0'], g=[0,0,1,1,2,0,1,1,2,2,3,1,2,3,3,3];
     return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,21px)">'+g.map((c,i)=>'<span class="dg" style="width:21px;height:21px;display:grid;place-items:center;background:'+C[c]+'">'+([1,7,8,14].includes(i)?CAT_FACE.replace('class="cnf"','width="19" height="19"'):'')+'</span>').join('')+'</div><span class="dchip w" style="--d:1s">No row, column or colour twice</span></div>'; },
   loop:()=>'<div class="dm col"><div class="row">'+dt('T','s on w',.3)+dt('E','s on w',.6)+dt('A','s on w',.9)+'</div><svg viewBox="0 0 120 22" width="130" aria-hidden="true"><path d="M8 8q52 22 104 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg><span class="dchip w" style="--d:1.4s">T → E → A fills TEA</span></div>',
+  sour:()=>{ const g=[0,1,1,0,1,0,0,1];
+    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,32px)">'+g.map((f,i)=>'<span class="dg" style="width:32px;height:32px;display:grid;place-items:center;background:#FFF8EA">'+(FRUIT_ART[f].replace('<svg','<svg width="26" height="26"'+([2,5].includes(i)?' class="w" style="--d:'+(i*.3)+'s"':'')))+'</span>').join('')+'</div><span class="dchip w" style="--d:2s">Two of each, never three in a row</span></div>'; },
+  bee:()=>'<div class="dm col"><svg viewBox="0 0 150 82" width="180" aria-hidden="true">'+[[25,24],[59,24],[93,24],[42,54],[76,54],[110,54]].map(([x,y])=>'<path d="M'+x+' '+(y-19)+'l16 9.5v19l-16 9.5-16-9.5v-19z" fill="#FFC83D"/>').join('')+'<path class="w" style="--d:.5s" d="M25 24L42 54 59 24 76 54 93 24 110 54" fill="none" stroke="#2B2140" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'+[[25,24,1],[59,24,2],[110,54,3]].map(([x,y,n])=>'<circle cx="'+x+'" cy="'+y+'" r="9" fill="#fff"/><text x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="13" font-weight="800" fill="#2B2140">'+n+'</text>').join('')+'</svg><span class="dchip w" style="--d:1.4s">1 → 2 → 3, every cell once</span></div>',
+  hue:()=>{ const g=[0,1,2,1,2,0,2,0,1];
+    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(3,27px)">'+g.map((k,i)=>'<span class="dg" style="width:27px;height:27px;display:grid;place-items:center;background:#FFFDF7">'+hueArt(k).replace('<svg','<svg width="23" height="23"'+(i%4===0?' class="w" style="--d:'+(.3+i*.2)+'s"':''))+'</span>').join('')+'</div><span class="dchip w" style="--d:2.2s">Each colour once per line</span></div>'; },
   spill:()=>{ const C=['#E5484D','#2F7CF6','#2FA84F'], g=[0,0,1,2,0,1,1,2,2,1,0,0,1,2,2,0];
     return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,22px)">'+g.map((c,i)=>'<span class="dg" style="background:'+C[c]+'">'+([0,1,4].includes(i)?'<i class="w" style="--d:.9s;background:'+C[1]+'"></i>':'')+'</span>').join('')+'</div><span class="dchip w" style="--d:1.4s">Pick blue → the spill grows</span></div>'; }
 };
@@ -150,6 +155,21 @@ const HOWTO={
     Hints:['A hint fills in one letter of the crossword.'],
     Points:['Find every word for all 70.','Three wrong tries are free, then each costs about 2. A bonus word makes up for one. Each hint costs about 4.'],
     Tips:['Find the longest word first: it crosses the most others.','Shuffle the wheel to see the letters afresh.']},
+  sour:{goal:'Pack the crate with strawberries and lemons in perfect balance.',
+    Instructions:['Pick a fruit, then tap squares to place it. Tap again to take it back.','Every row and column holds as many strawberries as lemons.','Never put three of the same fruit side by side, across or down.','A dashed punnet shows how many lemons go inside it.'],
+    Hints:['A hint fixes a wrong fruit, or fills in one square.'],
+    Points:['Two slips are free. A slip is a fruit that breaks a rule as you place it.','Each extra slip costs about 3 and each hint about 6.'],
+    Tips:['Two alike side by side? The squares at both ends are the other fruit.','A gap between two alike is the other fruit too.','You never need to guess.']},
+  bee:{goal:'Fly one route through the whole comb, calling at the flowers in order.',
+    Instructions:['Drag from cell to cell, or tap the next one. The bee starts on flower 1.','Visit every open cell exactly once and finish on the last flower.','Brown cells are sealed with wax: fly around them.','Go back along your trail, or tap a cell on it, to undo.'],
+    Hints:['A hint takes you back to the last good cell if needed, then flies the next few.'],
+    Points:['Fill the comb for all 70. Going back is free.','Each hint costs about 6.'],
+    Tips:['Clear out corners and edges before you move on.','A cell with only two open neighbours has to be flown straight through.']},
+  hue:{goal:'Give every row, column and patch one of each colour.',
+    Instructions:['Pick a colour, then tap squares to place it. Tap again to take it back.','No colour may repeat in a row or a column.','Thick lines mark the patches. Each patch holds every colour once too.'],
+    Hints:['A hint fixes a wrong colour, or fills in one square.'],
+    Points:['Two slips are free. A slip is a colour that clashes as you place it.','Each extra slip costs about 3 and each hint about 6.'],
+    Tips:['Follow one colour at a time and look for the patch where it has a single spot left.','The symbols match the colours, so you can go by shape.']},
   spill:{goal:'Turn the whole board one colour within the move limit.',
     Instructions:['The spill starts in the top-left corner.','Tap a colour: the spill changes to it and soaks up every touching square of that colour.','Cover the board before you run out of moves.'],
     Hints:['A hint suggests a good next colour.'],

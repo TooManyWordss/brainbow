@@ -10,7 +10,7 @@ const DAY_ICONS={
 const CAL_AR=['M15 5l-7 7 7 7','M9 5l7 7-7 7'].map(d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
 
 /* the board's game order */
-const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill'];
+const LOBBY=['ripple','link','anagram','forge','pairs','tumble','path','locks','catnap','rotate','odd','safari','catch','trail','slip','pipes','globe','loop','chain','stack','plots','spill','sour','bee','hue'];
 /* a played puzzle's band turns this slate grey (its wordmark cutouts follow, since they paint with --c) */
 const SOLVED_GREY='#3A3650';
 

@@ -30,6 +30,9 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   plots: [25, 45, 80, 110, 160],
   catnap: [20, 40, 70, 120, 180],
   loop: [25, 50, 80, 110, 150],
+  sour: [15, 45, 60, 110, 160],
+  bee: [10, 20, 35, 60, 90],
+  hue: [15, 35, 60, 90, 150],
 };
 
 /** The least time a real play can take: a fifth of the full-speed time. Anything quicker was not played. */

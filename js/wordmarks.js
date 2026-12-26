@@ -182,7 +182,23 @@ const WORDMARKS = {
     wmT(24,108,44,'L',{a:'start'})+
     '<circle cx="86" cy="92" r="17"'+WM_LINE+' stroke-width="7"/><circle cx="134" cy="92" r="17"'+WM_LINE+' stroke-width="7"/>'+
     '<path d="M86 92H134"'+WM_LINE+' stroke-width="6"/><circle cx="86" cy="92" r="5" fill="#fff"/><circle cx="134" cy="92" r="5" fill="#fff"/>'+
-    wmT(162,108,44,'P',{a:'start'})
+    wmT(162,108,44,'P',{a:'start'}),
+
+  /* SWEET & SOUR: SWEET over the ampersand in a round fruit, then SOUR in a punnet tag */
+  sour:
+    wmT(110,54,44,'SWEET',{w:184})+
+    '<circle cx="42" cy="90" r="22" fill="#fff"/><path d="M42 70q2-7 9-8" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'+wmT(42,101,30,'&amp;',{k:1})+
+    wmTag(74,68,128,44,'SOUR',32,106),
+
+  /* BEE LINE: B-E-E in three comb cells, LINE under them with the flight path running through */
+  bee:
+    [48,110,172].map((x,i)=>'<path d="M'+x+' 10l26 14v28l-26 14-26-14V24z" fill="#fff"/>'+wmT(x,51,36,'BEE'[i],{k:1})).join('')+
+    wmT(110,112,42,'LINE',{w:150})+'<path d="M22 58V88Q22 98 30 98" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
+
+  /* HUE CREW: H-U-E as three round pieces, CREW as a tag */
+  hue:
+    [46,110,174].map((x,i)=>'<circle cx="'+x+'" cy="38" r="27" fill="#fff"/>'+wmT(x,51,36,'HUE'[i],{k:1})).join('')+
+    wmTag(18,72,184,40,'CREW',34,140)
 };
 
 function wordmarkSVG(id, fallbackName){

@@ -69,6 +69,9 @@ export const GAMES: readonly GameDef[] = [
   { id: 'plots', name: 'Plot It', intel: 'logical', w: { spatial: 0.3 } },
   { id: 'catnap', name: 'Cat Naps', intel: 'logical', w: { spatial: 0.2 } },
   { id: 'loop', name: 'Letter Loop', intel: 'linguistic', w: { spatial: 0.1 } },
+  { id: 'sour', name: 'Sweet & Sour', intel: 'logical' },
+  { id: 'bee', name: 'Bee Line', intel: 'spatial', w: { logical: 0.3 } },
+  { id: 'hue', name: 'Hue Crew', intel: 'logical', w: { spatial: 0.2 } },
 ] as const;
 
 /* no longer offered, but plays from older app versions (or queued offline) still sync */

@@ -354,7 +354,7 @@ test('Launch readiness: testers, password reset, sign-in linking, verified ranks
     assert.ok(!JSON.stringify(mine).includes('home.com'));
     assert.equal(h.data.days.length, 14);
     assert.ok(h.data.days[0].opens >= 2);
-    assert.equal(h.data.games.length, 22);
+    assert.equal(h.data.games.length, 25);
     const ev = await pool.query(`SELECT 1 FROM usage_daily WHERE event = 'made_up'`);
     assert.equal(ev.rowCount, 0);
     await call(`/v1/admin/errors/${mine[0].fingerprint}/resolve`, { headers: admin, body: {} });

@@ -45,7 +45,10 @@ const GAMES = [
   {id:'slip',     c:'#7A4A33', name:'Slip Out',       tag:'Clear the way',     intel:'logical', w:{spatial:.4}},
   {id:'plots',    c:'#3F7A1C', name:'Plot It',        tag:'Divide the field',  intel:'logical', w:{spatial:.3}},
   {id:'catnap',   c:'#7B459F', name:'Cat Naps',       tag:'Seat every cat',    intel:'logical', w:{spatial:.2}},
-  {id:'loop',     c:'#2A4E9B', name:'Letter Loop',    tag:'Swipe the words',   intel:'linguistic', w:{spatial:.1}}
+  {id:'loop',     c:'#2A4E9B', name:'Letter Loop',    tag:'Swipe the words',   intel:'linguistic', w:{spatial:.1}},
+  {id:'sour',     c:'#B83A55', name:'Sweet & Sour',   tag:'Balance the crate', intel:'logical'},
+  {id:'bee',      c:'#8A6100', name:'Bee Line',       tag:'Fill the comb',     intel:'spatial', w:{logical:.3}},
+  {id:'hue',      c:'#8A3FB0', name:'Hue Crew',       tag:'One of each colour', intel:'logical', w:{spatial:.2}}
 ];
 /* the types that have a puzzle right now: the daily spectrum is complete once each of these is trained */
 const PLAYABLE=SPECTRUM.filter(k=>GAMES.some(g=>g.intel===k));

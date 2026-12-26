@@ -260,7 +260,7 @@ export function pickBalancedDailyLevels(dateStr: string): Map<string, number> {
     levels.set(g.id, lv);
     counts[lv] = (counts[lv] ?? 0) + 1;
   }
-  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 22 games)
+  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 25 games)
   const maxPerTier = 7;
   for (const g of GAMES) {
     const lv = levels.get(g.id)!;

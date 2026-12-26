@@ -519,6 +519,40 @@
 .oddb.dim{opacity:.42}
 .oddb.ok{border-color:var(--good)}
 
+/* Sweet & Sour, Hue Crew: a board filled from a tray of pieces */
+.bgb{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));width:min(100%,348px,calc(100dvh - 330px));min-width:min(100%,250px);aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;border:3px solid #2B2140;background:#2B2140;user-select:none;-webkit-user-select:none}
+.bgc{position:relative;padding:0;border:0;border-radius:0;display:grid;place-items:center;min-width:0;min-height:0;background:#FFF8EA;color:#2B2140;box-shadow:inset 0 0 0 .5px rgba(43,33,64,.3);cursor:pointer;touch-action:manipulation}
+.bgc.fix{cursor:default}
+.bgc .bgp{display:grid;place-items:center;width:78%;height:78%}.bgc .bgp svg{width:100%;height:100%}
+.bgb.sour .fix{background:#EFE3C8}
+.bgc.bad::after{content:"";position:absolute;inset:2px;border:3px solid #C4122F;border-radius:8px;pointer-events:none}
+.bgc:focus-visible{outline:3px solid #2B2140!important;outline-offset:-4px}
+.bgc.hintglow{outline-color:#2B2140!important;outline-offset:-4px;animation:none}
+.pun{--e:2.5px dashed #6E4A1E}
+.pun::before{content:"";position:absolute;inset:0;pointer-events:none}
+.pun.p0{background:#FBD9C0}.pun.p1{background:#D3EBC6}.pun.p2{background:#CFE3F7}.pun.p3{background:#E6D7F5}
+.bgb.sour .pun.fix::before{background:rgba(43,33,64,.1)}
+.pun.pt::before{border-top:var(--e)}.pun.pb::before{border-bottom:var(--e)}.pun.pl::before{border-left:var(--e)}.pun.pr::before{border-right:var(--e)}
+.punk{position:absolute;z-index:1;left:2px;top:2px;display:flex;align-items:center;padding:1px 3px;border-radius:6px;background:#2B2140;color:#fff;font:800 11px/1.1 var(--f-display);pointer-events:none}
+.punk svg{width:10px;height:10px;margin-left:1px}
+.pun:has(.punk) .bgp{width:66%;height:66%;place-self:end;margin:0 6% 4% 0}
+.bgb.hue .h1{background:#ECE6F5}
+.bgc.t{border-top:3px solid #2B2140}.bgc.l{border-left:3px solid #2B2140}
+.bgb.hue .fix .bgp{width:88%;height:88%}.bgb.hue .bgp{width:72%;height:72%}
+.bgpal{display:flex;justify-content:center;gap:6px}
+.bgpal button{flex:0 1 52px;min-width:0;height:52px;padding:5px;border:3px solid transparent;border-radius:14px;background:var(--g-chip);cursor:pointer;touch-action:manipulation}
+.bgpal button.on{background:#fff;border-color:var(--c)}
+.bgpal svg{display:block;width:100%;height:100%}
+/* Bee Line */
+.beb{display:block;width:min(100%,360px,calc((100dvh - 290px)*var(--ar)));min-width:min(100%,220px);height:auto;margin:0 auto;overflow:visible;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.beb:focus{outline:none}
+.beb:focus-visible{outline:3px solid var(--g-ink);outline-offset:6px;border-radius:12px}
+.bex{fill:#FFF1C9;stroke:#D9A21B;stroke-width:1.5}
+.bex.on{fill:#FFC83D}.bex.wax{fill:#7A5420;stroke:#5C3D12}.bex.next{stroke:#2B2140;stroke-width:2.5}
+.bex.hintglow{outline:none!important;animation:none!important;fill:#FFA51F}
+.bet{fill:none;stroke:#2B2140;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.75;pointer-events:none}
+.beb g{pointer-events:none}.beb text{font:800 10.5px var(--f-display);fill:#2B2140}
+
 /* the smallest phones (320 x 568): tighter rows, so a whole board fits without scrolling */
 @media (max-height:620px){
   #gbody>.gwrap{gap:8px;padding:0 0 6px}

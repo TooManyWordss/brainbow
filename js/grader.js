@@ -1,5 +1,5 @@
 'use strict';
-/* Unified isomorphic puzzle grader & fingerprinting utilities for all 22 active Brainbow games.
+/* Unified isomorphic puzzle grader & fingerprinting utilities for all 25 active Brainbow games.
    Zero dependencies — runs identically in browser <script> and Node vm.runInContext. */
 var GRADE_UTIL;
 (function(root){
@@ -124,6 +124,12 @@ var GRADE_UTIL;
       }
       case 'loop':
         return 'loop:'+(p.raw||stableStringify(p.words||[]));
+      case 'sour':
+        return 'sour:'+(p.n||0)+'|'+(p.given||[]).map(i=>i+':'+(p.sol||[])[i]).join(',')+'|'+(p.trays||[]).map(t=>t.cells.join('.')+'='+t.k).sort().join(',');
+      case 'bee':
+        return 'bee:'+(p.w||0)+'x'+(p.h||0)+'|'+(p.wax||[]).join(',')+'|'+(p.flowers||[]).join(',');
+      case 'hue':
+        return 'hue:'+(p.n||0)+'|'+(p.reg||[]).join(',')+'|'+(p.given||[]).map(i=>i+':'+(p.sol||[])[i]).join(',');
       default:
         return gameId+':'+stableStringify(p);
     }
@@ -1469,6 +1475,70 @@ var GRADE_UTIL;
     const inBand=wheelLen>=Math.max(4,EXP_L-1)&&wheelLen<=EXP_L+1;
     const diff=clamp(targetDiff(L)+(wheelLen-EXP_L)*12+(words.length-6),5,98);
     return makeResult('loop',p,L,{solvable,unique:null,par:words.length,difficulty:diff,inBand,qualityScore:solvable&&inBand?94:72,issues});
+  };
+
+  /* ================================================================
+     23. SOUR (Sweet & Sour): counts answers row by row
+     ================================================================ */
+  G.sour=function(p,lv){
+    const L=normLv(lv), n=p&&p.n, issues=[];
+    if(!n||n%2||n>8||!Array.isArray(p.sol)||p.sol.length!==n*n||!Array.isArray(p.given)||!Array.isArray(p.trays)) return makeResult('sour',p,L,{solvable:false,unique:false,issues:['missing crate']});
+    const g=Array(n*n).fill(-1), fix=new Map(p.given.map(i=>[i,p.sol[i]])), rows=[]; let count=0, match=false;
+    for(let m=0;m<1<<n;m++){ const r=Array.from({length:n},(_,k)=>m>>k&1); if(r.reduce((a,b)=>a+b,0)===n/2&&!r.some((v,k)=>k>1&&v===r[k-1]&&v===r[k-2])) rows.push(r); }
+    const go=r=>{
+      if(count>1) return;
+      if(r===n){ count++; if(g.every((v,i)=>v===p.sol[i])) match=true; return; }
+      for(const q of rows){
+        if(q.some((v,c)=>{ const i=r*n+c; if(fix.has(i)&&fix.get(i)!==v) return true; let k=v; for(let a=0;a<r;a++) k+=g[a*n+c]; return k>n/2||r+1-k>n/2||(r>1&&g[i-n]===v&&g[i-2*n]===v); })) continue;
+        q.forEach((v,c)=>{ g[r*n+c]=v; });
+        const end=(r+1)*n;
+        if(p.trays.every(t=>{ let y=0, left=0; for(const i of t.cells) i<end?y+=g[i]:left++; return y<=t.k&&y+left>=t.k; })) go(r+1);
+      }
+    };
+    go(0);
+    if(!count) issues.push('no answer'); else if(count>1) issues.push('more than one answer'); else if(!match) issues.push('stored answer is wrong');
+    const inBand=n===[4,6,6,8,8][L]&&count===1;
+    return makeResult('sour',p,L,{solvable:!issues.length,unique:count===1,par:n*n-p.given.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?95:58,issues});
+  };
+
+  /* ================================================================
+     24. BEE (Bee Line): checks the stored route; other routes may also work, and the game accepts them
+     ================================================================ */
+  G.bee=function(p,lv){
+    const L=normLv(lv), issues=[];
+    if(!p||!p.w||!p.h||!Array.isArray(p.sol)||!Array.isArray(p.flowers)||!Array.isArray(p.wax)) return makeResult('bee',p,L,{solvable:false,issues:['missing comb']});
+    const {w,h,sol,flowers:F}=p, seen=new Set(sol), wax=new Set(p.wax);
+    const touch=(a,b)=>{ const r=(a/w)|0, q=(b/w)|0, d=b%w-a%w; return r===q?Math.abs(d)===1:Math.abs(r-q)===1&&(r&1?d===0||d===1:d===0||d===-1); };
+    if(seen.size!==sol.length||sol.length+wax.size!==w*h||sol.some(i=>i<0||i>=w*h||wax.has(i))) issues.push('route does not fill the comb');
+    if(sol.some((c,i)=>i&&!touch(sol[i-1],c))) issues.push('route jumps');
+    const at=F.map(i=>sol.indexOf(i));
+    if(at[0]!==0||at[at.length-1]!==sol.length-1||at.some((v,i)=>i&&v<=at[i-1])) issues.push('flowers out of order');
+    const inBand=w*h===[16,25,35,48,63][L];
+    return makeResult('bee',p,L,{solvable:!issues.length,unique:null,par:sol.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?93:60,issues});
+  };
+
+  /* ================================================================
+     25. HUE (Hue Crew): counts answers, tightest square first
+     ================================================================ */
+  G.hue=function(p,lv){
+    const L=normLv(lv), n=p&&p.n, issues=[];
+    if(!n||n>7||!Array.isArray(p.reg)||p.reg.length!==n*n||!Array.isArray(p.sol)||p.sol.length!==n*n||!Array.isArray(p.given)) return makeResult('hue',p,L,{solvable:false,unique:false,issues:['missing board']});
+    const g=Array(n*n).fill(-1); p.given.forEach(i=>{ g[i]=p.sol[i]; });
+    const free=i=>{ let m=(1<<n)-1; for(let j=0;j<n*n;j++) if(j!==i&&g[j]>=0&&(((j/n)|0)===((i/n)|0)||j%n===i%n||p.reg[j]===p.reg[i])) m&=~(1<<g[j]); return m; };
+    for(let k=0;k<n;k++) if(p.reg.filter(x=>x===k).length!==n) issues.push('patch '+k+' has the wrong size');
+    if(p.given.some(i=>!(free(i)&1<<g[i]))) issues.push('shown colours clash');
+    let count=0, match=false, steps=0;
+    const go=()=>{
+      if(count>1||++steps>60000) return;
+      let b=-1, bm=0, bc=99;
+      for(let i=0;i<n*n;i++) if(g[i]<0){ const m=free(i); let c=0; for(let x=m;x;x&=x-1) c++; if(!c) return; if(c<bc){ b=i; bm=m; bc=c; } }
+      if(b<0){ count++; if(g.every((v,i)=>v===p.sol[i])) match=true; return; }
+      for(let v=0;v<n;v++) if(bm&1<<v){ g[b]=v; go(); g[b]=-1; }
+    };
+    if(!issues.length) go();
+    if(steps>60000) issues.push('too slow to check'); else if(!count) issues.push('no answer'); else if(count>1) issues.push('more than one answer'); else if(!match) issues.push('stored answer is wrong');
+    const inBand=n===[4,5,6,6,7][L]&&count===1;
+    return makeResult('hue',p,L,{solvable:!issues.length,unique:count===1,par:n*n-p.given.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?95:58,issues});
   };
 
   GRADE_UTIL={
