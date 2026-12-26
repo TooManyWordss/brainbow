@@ -2,36 +2,34 @@
 /* ---------- views ---------- */
 let cur='daily';
 const VIEWS=['daily','live','profile'];
-/* chunky game-style bottom nav icons: solid silhouettes with crisp negative-space cutouts (--nav-cut) */
+/* chunky game-style bottom nav icons: solid silhouettes whose cutouts are real holes (masks), so the glass bar shows through.
+   A mask sits on the part it cuts, so the hole moves with that part when the tab animates (TAB in js/motion.js). */
 function navIcon(v){
+  const cut=(id,shapes)=>'<mask id="'+id+'" maskUnits="userSpaceOnUse" x="-2" y="-2" width="32" height="32"><path d="M-2-2h32v32h-32z" fill="#fff"/>'+shapes+'</mask>';
   if(v==='daily'){
     return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
-      '<rect x="2.2" y="8" width="17.8" height="17.8" rx="3.8" fill="currentColor"/>'+
-      '<circle cx="11.1" cy="5.4" r="3.4" fill="currentColor"/>'+
-      '<rect x="9.1" y="5.8" width="4" height="3" fill="currentColor"/>'+
-      '<circle cx="22.6" cy="16.9" r="3.4" fill="currentColor"/>'+
-      '<rect x="19.2" y="14.9" width="3" height="4" fill="currentColor"/>'+
-      '<circle cx="3.1" cy="16.9" r="2.9" fill="var(--nav-cut)"/>'+
-      '<circle cx="11.1" cy="24.9" r="2.9" fill="var(--nav-cut)"/>'+
+      '<g mask="url(#ncp)" fill="currentColor"><rect x="2.2" y="8" width="17.8" height="17.8" rx="3.8"/>'+
+      '<circle cx="11.1" cy="5.4" r="3.4"/><rect x="9.1" y="5.8" width="4" height="3"/>'+
+      '<circle cx="22.6" cy="16.9" r="3.4"/><rect x="19.2" y="14.9" width="3" height="4"/></g>'+
+      cut('ncp','<circle cx="3.1" cy="16.9" r="2.9"/><circle cx="11.1" cy="24.9" r="2.9"/>')+
     '</svg>';
   }
   if(v==='live'){
     return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
       '<path d="M9.4 9.5L8.4 4.8l3.2 2.1L14 3.5l2.4 3.4 3.2-2.1-1 4.7z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>'+
       '<rect x="2.2" y="15.2" width="6.4" height="9.6" rx="2" fill="currentColor"/>'+
-      '<rect x="10.2" y="11.2" width="7.6" height="13.6" rx="2.2" fill="currentColor"/>'+
+      '<rect x="10.2" y="11.2" width="7.6" height="13.6" rx="2.2" fill="currentColor" mask="url(#ncr)"/>'+
       '<rect x="19.4" y="18" width="6.4" height="6.8" rx="2" fill="currentColor"/>'+
-      '<path d="M13.1 15.8l1.1-.8v6" fill="none" stroke="var(--nav-cut)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'+
+      cut('ncr','<path d="M13.1 15.8l1.1-.8v6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')+
     '</svg>';
   }
   return '<svg class="nav-ic" viewBox="0 0 28 28" aria-hidden="true">'+
-    '<path d="M10.2 5.4c.7-2.4 3.6-3.4 5.8-1.9-1.1.2-1.8.9-2 1.9z" fill="currentColor"/>'+
-    '<rect x="6.9" y="4.6" width="14.2" height="12.2" rx="5.7" fill="currentColor"/>'+
-    '<rect x="10.5" y="9" width="2" height="3" rx="1" fill="var(--nav-cut)"/>'+
-    '<rect x="15.5" y="9" width="2" height="3" rx="1" fill="var(--nav-cut)"/>'+
-    '<path d="M12 13.6q2 1.7 4 0" fill="none" stroke="var(--nav-cut)" stroke-width="1.6" stroke-linecap="round"/>'+
-    '<path d="M4.6 23.8c.4-3.8 3.9-6.2 9.4-6.2s9 2.4 9.4 6.2a1.4 1.4 0 0 1-1.4 1.5H6a1.4 1.4 0 0 1-1.4-1.5z" fill="currentColor"/>'+
-    '<path d="M11.4 18.2l2.6 2.5 2.6-2.5" fill="none" stroke="var(--nav-cut)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<g mask="url(#nch)" fill="currentColor"><path d="M10.2 5.4c.7-2.4 3.6-3.4 5.8-1.9-1.1.2-1.8.9-2 1.9z"/>'+
+      '<rect x="6.9" y="4.6" width="14.2" height="12.2" rx="5.7"/></g>'+
+    '<path d="M4.6 23.8c.4-3.8 3.9-6.2 9.4-6.2s9 2.4 9.4 6.2a1.4 1.4 0 0 1-1.4 1.5H6a1.4 1.4 0 0 1-1.4-1.5z" fill="currentColor" mask="url(#ncb)"/>'+
+    cut('nch','<rect x="10.5" y="9" width="2" height="3" rx="1"/><rect x="15.5" y="9" width="2" height="3" rx="1"/>'+
+      '<path d="M12 13.6q2 1.7 4 0" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>')+
+    cut('ncb','<path d="M11.4 18.2l2.6 2.5 2.6-2.5" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>')+
   '</svg>';
 }
 /* the coloured pill behind the active tab slides between tabs (MOTION.nav) */

@@ -224,7 +224,7 @@
 .avpre .pnm{font-family:var(--f-display);font-weight:800;font-size:14px;letter-spacing:-.015em;margin-top:var(--s1);line-height:1.15}
 .avpre .ptag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;color:var(--mut)}
 .avpre.on,.avopt.on{border-color:var(--ink)}
-.avbuy{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;
+.avbuy{position:sticky;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;
   margin-top:var(--s4);padding:var(--s3);border-radius:var(--r-md);background:color-mix(in srgb,var(--gold) 14%,var(--card));
   border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));font-size:13.5px;box-shadow:var(--shadow-lift)}
 .avbuy>span:first-child{min-width:0;overflow-wrap:anywhere}

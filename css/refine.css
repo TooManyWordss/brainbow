@@ -9,8 +9,8 @@
 /* bottom nav: one active colour for every tab (the brand accent), no coloured glow, chunky game-style icons */
 .navind{top:4px;height:37px}
 .navind i{width:64px;box-shadow:none}
-.navbtn{--nav-cut:var(--card);padding:8px 4px 8px;gap:4px}
-.navbtn.on{--nav-cut:var(--accent)}
+.navbtn{padding:8px 4px 8px;gap:4px}
+@media (max-width:1023px){.navbtn:not(.on){color:var(--glass-ink)}} /* darker than elsewhere: colours pass behind these words */
 .navbtn svg.nav-ic{width:29px;height:29px}
 .navbtn.on svg.nav-ic{transform:scale(1.04)}
 .navbtn:active svg.nav-ic{transform:scale(.86)}

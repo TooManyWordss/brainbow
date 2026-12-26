@@ -71,7 +71,7 @@ const MOTION=(()=>{
       gsap.from([p[3],p[1],p[2]],{scaleY:.15,transformOrigin:'50% 100%',duration:.42,ease:'back.out(1.8)',stagger:.07,clearProps:'transform'});
       gsap.from(p[0],{y:-7,opacity:0,duration:.4,ease:'back.out(2)',delay:.22,clearProps:'transform,opacity'});
     },
-    profile:(ic,p)=>gsap.from(p.slice(0,5),{y:4.5,duration:.5,ease:'back.out(3)',clearProps:'transform'})
+    profile:(ic,p)=>gsap.from(p[0],{y:4.5,duration:.5,ease:'back.out(3)',clearProps:'transform'})
   };
 
   const SCENES={

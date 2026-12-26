@@ -24,7 +24,7 @@ quiet so that the puzzles stand out and the player can concentrate.
 | No rainbow lines or dots | Not under the logo, in the header, on progress or on sheets |
 | No intelligence labels on a game's start screen | Wordmark, difficulty, goal, Play |
 | No Share or Next on results | Continue and Play again |
-| No gradients, glow, glass, heavy shadows or ornaments | Includes looping shine effects |
+| No gradients, glow, glass, heavy shadows or ornaments | Includes looping shine effects. One exception: the tab bar on phones is glass (see below), nothing else is |
 | Game screens are light or dark grey, not the game's colour | `#F1F1F4` and `#383843`. On dark grey the wordmark is white |
 
 ## 3. Tokens (`css/theme.css`)
@@ -60,6 +60,9 @@ the tab marker.
   Pressing moves it down onto its lip. A disabled button is flat grey with no lip.
 - **Main action inside a game.** Solid in the game's colour, same place on every board.
 - **Header.** Today: wordmark and date. Ranks and Profile: the screen's title in the same place and size.
+- **Tab bar.** On phones and tablets a floating capsule of glass: half-clear tint, 22px blur, a thin lit rim, a soft shadow.
+  Its words use `--ink`, not `--mut`, because the bands pass behind them (4.5:1 or better at every scroll position). Icon
+  cutouts are real holes. Solid when the device asks for less transparency. The desktop rail is plain, nothing is behind it.
 - **Card.** One card per subject, not one per fact. No card inside a card.
 - **Sheet.** Rises from the bottom on phones, centred dialog from 760px. Title left, close right.
 - **Message (toast).** One short sentence. Bottom on the main screens; top when a game, sheet or sign-in is open.
