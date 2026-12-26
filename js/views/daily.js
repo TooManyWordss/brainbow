@@ -16,6 +16,8 @@ const SOLVED_GREY='#3A3650';
 
 let calMonth=null;
 let calOpen=false;
+/* Today lists the day's 14, or every game with those 14 first; it goes back to the 14 when the app is reopened */
+let showAll=false;
 
 /* time left until the next day's puzzles (they change at local midnight), kept current while Today is open */
 function nextIn(){ const n=new Date(), m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/60000)), h=Math.floor(m/60);
@@ -23,6 +25,11 @@ function nextIn(){ const n=new Date(), m=Math.max(1,Math.ceil((new Date(n.getFul
 setInterval(()=>{ if(!document.hidden) $$('.nextin').forEach(e=>{ e.textContent=nextIn(); }); },20000);
 
 onAct({
+  dayview:d=>{
+    const all=d.k==='all'; if(all===showAll) return;
+    showAll=all; sfx('tap'); renderView(); MOTION.day();
+    const b=$('.dayview [data-k="'+d.k+'"]'); if(b) b.focus({preventScroll:true});
+  },
   /* opening the calendar or changing its month only touches the calendar: the games below are moved, never redrawn */
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); paintDateBtn(); MOTION.calendar(calOpen?calendarHTML():''); },
   calm:d=>{
@@ -81,9 +88,15 @@ const BOARD_SEATS=(()=>{
   return kinds;
 })();
 function boardShuffle(a,seed){ a=a.slice(); let s=seed|0; for(let i=a.length-1;i>0;i--){ s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; const j=((t^t>>>14)>>>0)%(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+/* Up to this date the only way to have played a game was to find it on the board, so one that the rotation no longer deals
+   still belongs there. Later days have the All view: a game played from it must not push one of the day's 14 off. */
+const SWAP_UNTIL='2026-12-26';
 /* the games on a date's board, in LOBBY order (a deleted game is skipped, a new one joins at the end) */
-function dayBoard(date){
-  const day=Math.round(Date.parse(date+'T00:00:00Z')/864e5), done=dayDone(date), on=new Set();
+function dayBoard(date){ return dealBoard(date,date<=SWAP_UNTIL?dayDone(date):{}); }
+/* Ranks only counts the games the rotation deals (the server checks the same list) */
+const isRanked=(date,id)=>dealBoard(date,{}).some(g=>g.id===id);
+function dealBoard(date,done){
+  const day=Math.round(Date.parse(date+'T00:00:00Z')/864e5), on=new Set();
   BOARD_SEATS.forEach(({ids,q},k)=>{
     /* deal q games a day from a shuffled deck; the round ends when every game has come up equally often, then reshuffle */
     const n=ids.length; let g=n, r=q; while(r) [g,r]=[r,g%r];
@@ -125,6 +138,20 @@ function rainbowHTML(list, done){
   return '<div class="rainbow" style="--rbs:'+(RB_S/RB_W*100).toFixed(3)+'%;--rbh:'+(RB_H/RB_W*100).toFixed(3)+'%;--rbt:'+(RB_T/RB_H*100).toFixed(3)+'%">'+bands+'</div>';
 }
 
+/* the All view: every game as a small tile, the day's own games first, so the whole list is a short scroll */
+function gridHTML(board, more, done){
+  const tiles=list=>'<div class="ggrid">'+list.map(g=>{
+    const sc=done[g.id], solved=sc!=null;
+    const label=(solved?'Solved ':'Play ')+g.name+(solved?', score '+sc+'. Tap to play again':'');
+    return '<button class="gt'+(solved?' solved':'')+'" style="--c:'+(solved?SOLVED_GREY:g.c)+'" data-act="open" data-g="'+g.id+'" aria-label="'+esc(label)+'">'+
+      '<span class="rb-mark" aria-hidden="true">'+wordmarkSVG(g.id,g.name)+'</span>'+
+      (solved?'<span class="ltok" aria-hidden="true"><b class="num">'+sc+'</b></span>':'')+
+    '</button>';
+  }).join('')+'</div>';
+  return '<section class="ggroup"><h2>'+(isToday()?'Today’s ':'That day’s ')+board.length+'</h2><p class="muted small">These count for Ranks.</p>'+tiles(board)+'</section>'+
+    '<section class="ggroup"><h2>More games</h2><p class="muted small">Play these for gold and practice. They don’t count for Ranks.</p>'+tiles(more)+'</section>';
+}
+
 /* the date sits in the header row, across from the wordmark (router.js puts it there); tapping it opens the calendar */
 function dateBarHTML(){
   const today=todayStr(), o={weekday:'short',month:'short',day:'numeric'};
@@ -146,15 +173,18 @@ function vDaily(){
   freshToday();
   const done=dayDone(playDate), all=typeof adminAll==='function'&&adminAll();
   const board=all?allGamesBoard():dayBoard(playDate);
-  paintBoard(board);
+  const more=showAll&&!all?allGamesBoard().filter(g=>!board.includes(g)):[];
+  paintBoard(board.concat(more));
   const n=board.filter(g=>done[g.id]!=null).length, full=n===board.length;
   /* today's solved count and streak live on Profile: this screen keeps only the games */
   return '<h1 class="sr">'+(isToday()?'Today':'Puzzles for '+esc(fmtDay(playDate)))+'</h1>'+
     (all?'<div class="daybar"><button class="btn sm" data-act="nav" data-v="profile" aria-label="Admin view: all '+board.length+' games. Change in Profile">Admin · all '+board.length+'</button></div>':'')+
     /* the calendar's place, and everything below it as one piece, so opening it moves a single layer (MOTION.calendar) */
+    (all?'':'<div class="seg dayview" role="group" aria-label="Games to show">'+[['day',(isToday()?'Today’s ':'That day’s ')+board.length],['all','All '+GAMES.length+' games']].map(([k,t])=>
+      '<button class="'+((k==='all')===showAll?'on':'')+'" data-act="dayview" data-k="'+k+'" aria-pressed="'+((k==='all')===showAll)+'">'+t+'</button>').join('')+'</div>')+
     '<div class="calslot">'+(calOpen?calendarHTML():'')+'</div><div class="dayboard">'+
     (full?dayDoneHTML(board,done):'')+
-    rainbowHTML(board,done)+
+    (more.length?gridHTML(board,more,done):rainbowHTML(board,done))+
     (n>0&&!full?'<div class="dayshare"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
     (full?'':'<p class="dayfoot muted small"><span class="num">'+n+'</span> of <span class="num">'+board.length+'</span> solved'+
       (isToday()?' · New puzzles in <span class="nextin num">'+nextIn()+'</span>':'')+'</p>')+'</div>';

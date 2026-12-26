@@ -79,7 +79,7 @@ the tab marker.
 |---|---|
 | Welcome | Say what Brainbow is and start the first puzzle |
 | Player set-up | Ask a new account for its name, shown as it will look on Ranks. Gender is optional, private, and only picks a first look |
-| Today | Show the next puzzle to play. When all are solved, the total and the way to Ranks |
+| Today | Show the next puzzle to play. When all are solved, the total and the way to Ranks. A switch at the top also lists every game, the day's 14 first |
 | Game start | Say the goal in one sentence |
 | Playing | Give the board all the room. Close, difficulty and clock, reset, hint |
 | Paused | Resume. The board is hidden so that pausing gives no extra thinking time |

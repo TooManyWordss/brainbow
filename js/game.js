@@ -453,7 +453,7 @@ function finishGame(score,secs){
     queueSyncEvent('run_completed',evPayload);
     /* what this solve should add to Ranks: shown there until the server has confirmed it (never sent) */
     const ev=S.syncQueue[S.syncQueue.length-1];
-    if(ticket&&ticket.ok&&ev&&ev.type==='run_completed'){ ev.rank=pointsDelta; storeLocal(); }
+    if(ticket&&ticket.ok&&ev&&ev.type==='run_completed'){ ev.rank=isRanked(playDate,g.id)?pointsDelta:0; storeLocal(); }
   } else {
     save();
   }

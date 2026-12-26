@@ -10,6 +10,21 @@
 .dtbtn[aria-expanded="true"],.dtbtn:active{background:var(--inset)}
 @media (hover:hover){.dtbtn:hover{background:var(--inset)}}
 .hdate{display:flex;align-items:center;gap:var(--s1)}
+/* the switch between the day's games and every game */
+.dayview{max-width:360px;margin:0 auto var(--s4)}
+.dayview button{min-height:44px}
+.ggroup{margin:0 0 var(--s6)}
+.ggroup h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
+.ggroup p{margin:2px 0 var(--s3)}
+.ggrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+@media (min-width:600px){.ggrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gt{position:relative;display:block;aspect-ratio:1.75;border-radius:var(--r-lg);background:var(--c);color:#fff;cursor:pointer;transition:transform var(--d-1) var(--press),filter var(--d-2)}
+.gt:active{transform:scale(.97)}
+@media (hover:hover){.gt:hover{filter:brightness(1.08)}}
+.gt .rb-mark{inset:0;width:auto;height:auto;transform:none;padding:10px 14px}
+.gt.solved .rb-mark{opacity:.62}
+.gt .ltok{top:6px;right:6px;background:#1D1A2C}
+@media (prefers-reduced-motion:reduce){.gt{transition:none}.gt:active{transform:none}}
 .daybar{display:flex;justify-content:center;margin:0 0 var(--s3)}
 
 /* the calendar slides out from under the header: while it moves, nothing shows above its place (js/motion.js calendar) */

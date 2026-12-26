@@ -45,7 +45,7 @@ const MOTION=(()=>{
   function ignite(root){
     const j=justLit; if(!j) return;
     if(j.date!==playDate||Date.now()-j.at>15*60e3){ justLit=null; return; }
-    const t=root.querySelector('.rb[data-g="'+j.id+'"]'), g=GAMES.find(x=>x.id===j.id); if(!t||!g) return;
+    const t=root.querySelector('.rb[data-g="'+j.id+'"],.gt[data-g="'+j.id+'"]'), g=GAMES.find(x=>x.id===j.id); if(!t||!g) return;
     justLit=null;
     const last=isToday()&&!!root.querySelector('.daydone');
     const r=t.getBoundingClientRect();
@@ -58,7 +58,7 @@ const MOTION=(()=>{
     /* the last puzzle of the day: every band shows its own colour once more, one after the other, then rests */
     if(last){
       tl.add(()=>sfx('wave'),1);
-      $$('.rb',root).forEach((b,i)=>{
+      $$('.rb,.gt',root).forEach((b,i)=>{
         const x=GAMES.find(q=>q.id===b.dataset.g); if(!x) return;
         tl.to(b,{'--c':x.c,duration:.22,ease:'power1.out'},1+i*.07).to(b,{'--c':SOLVED_GREY,duration:.9,ease:'power1.inOut'},1.8+i*.07);
       });
