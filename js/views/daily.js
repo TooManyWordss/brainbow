@@ -27,9 +27,9 @@ onAct({
   caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); paintDateBtn(); MOTION.calendar(calOpen?calendarHTML():''); },
   calm:d=>{
     const k=Number(d.k); calMonth=addMonths(calMonth+'-01',k).slice(0,7); sfx('tap');
-    MOTION.month(calendarHTML(),k);
-    /* the arrow that was tapped keeps the focus, or its neighbour when there is no further month */
-    const b=$('#daycal .ar[data-k="'+k+'"]:not(:disabled)')||$('#daycal .ar:not(:disabled)'); if(b) b.focus({preventScroll:true});
+    const had=document.activeElement&&document.activeElement.closest('#daycal'); MOTION.month(calendarHTML(),k);
+    /* an arrow that had the focus keeps it, or passes it to its neighbour when there is no further month */
+    if(!had) return; const b=$('#daycal .ar[data-k="'+k+'"]:not(:disabled)')||$('#daycal .ar:not(:disabled)'); if(b) b.focus({preventScroll:true});
   },
 });
 
