@@ -211,8 +211,11 @@ const MOTION=(()=>{
       /* the picked icon rises into the circle while the last one settles back into the bar (the tabs were just redrawn) */
       if(was&&!calm()){
         const up=btn.querySelector('.ni'), a=getComputedStyle(up), z=getComputedStyle(was), t={duration:420,easing:'cubic-bezier(.16,1,.3,1)'};
-        const on={transform:a.transform,color:a.color}, off={transform:z.transform,color:z.color};
+        const on={transform:a.transform}, off={transform:z.transform}, far=Math.abs(i-navIdx)>1?.1:0;
         up.animate([off,on],t); was.animate([on,off],t);
+        /* each icon is white only while the circle is behind it: it reaches the new one about a third of the way in */
+        up.animate([{color:z.color},{color:z.color,offset:.22+far},{color:a.color,offset:.34+far},{color:a.color}],460);
+        was.animate([{color:a.color},{color:z.color}],50);
       }
       navIdx=i;
       /* the tab you picked answers with its own icon */

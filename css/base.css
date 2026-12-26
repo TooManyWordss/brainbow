@@ -134,7 +134,7 @@ nav.bottom{position:fixed;z-index:30;max-width:400px;margin:0 auto;
 .navbtn svg{display:block;width:23px;height:23px;flex:none;transition:transform var(--d-2) var(--ease)}
 .navbtn:active svg{transform:scale(.86)}
 .navbtn.on{color:var(--ink)}
-.navbtn.on svg{color:#fff;transition-delay:60ms}
+.navbtn.on .ni{color:#fff}
 @media (hover:hover){.navbtn:not(.on):hover{color:var(--ink)}}
 .navbtn:focus-visible{outline-offset:-4px;border-radius:var(--r-md)}
 /* the sliding coloured pill */
