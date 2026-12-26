@@ -91,6 +91,8 @@ the tab marker.
 
 - Move only `transform` and `opacity`. One family of easing: `--ease` in, `--ease-in` out, `--press` for pressing.
 - Press 90ms, state change 180ms, movement 320ms. Nothing the player waits for is longer than about half a second.
+- The calendar on Today is a drawer: it and the games slide as one piece, about 460ms open and 360ms closed, on a gentler
+  curve (`GLIDE`) because the distance is long. Opening it or changing month must never redraw the games; that was the lag.
 - Motion explains: the wordmark travels from its band to the start screen, a wrong answer shakes, a score counts up.
 - **Icons act once, when their thing happens, then rest.** The flame burns when the streak grows, the coin turns when gold
   is paid, your row climbs when you gain places, the picked tab's icon does what it stands for. The resting icon is always

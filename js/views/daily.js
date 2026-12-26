@@ -23,7 +23,14 @@ function nextIn(){ const n=new Date(), m=Math.max(1,Math.ceil((new Date(n.getFul
 setInterval(()=>{ if(!document.hidden) $$('.nextin').forEach(e=>{ e.textContent=nextIn(); }); },20000);
 
 onAct({
-  caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); renderView(); const b=$('.dtbtn'); if(b) b.focus({preventScroll:true}); },
+  /* opening the calendar or changing its month only touches the calendar: the games below are moved, never redrawn */
+  caltoggle:()=>{ calOpen=!calOpen; sfx('tap'); paintDateBtn(); MOTION.calendar(calOpen?calendarHTML():''); },
+  calm:d=>{
+    const k=Number(d.k); calMonth=addMonths(calMonth+'-01',k).slice(0,7); sfx('tap');
+    const had=document.activeElement&&document.activeElement.closest('#daycal'); MOTION.month(calendarHTML(),k);
+    /* an arrow that had the focus keeps it, or passes it to its neighbour when there is no further month */
+    if(!had) return; const b=$('#daycal .ar[data-k="'+k+'"]:not(:disabled)')||$('#daycal .ar:not(:disabled)'); if(b) b.focus({preventScroll:true});
+  },
 });
 
 function heatLv(d){ const m=dayMinutes(d); return m<=0?0:m<5?1:m<15?2:m<30?3:4; }
@@ -124,8 +131,15 @@ function dateBarHTML(){
   if(playDate.slice(0,4)!==today.slice(0,4)) o.year='numeric';
   const label=fmtDay(playDate,o);
   return (isToday()?'':'<button class="btn sm" data-act="godate" data-d="'+today+'">Today</button>')+
-    '<button class="dtbtn" data-act="caltoggle" aria-expanded="'+calOpen+'"'+(calOpen?' aria-controls="daycal"':'')+' aria-label="'+esc(label)+', '+(calOpen?'hide':'show')+' activity calendar">'+
+    '<button class="dtbtn" data-act="caltoggle" aria-expanded="'+calOpen+'"'+(calOpen?' aria-controls="daycal"':'')+' aria-label="'+esc(calBtnLabel(label))+'">'+
       '<span class="dtlbl">'+esc(label)+'</span><span class="dtchv">'+DAY_ICONS.chev+'</span></button>';
+}
+const calBtnLabel=label=>label+', '+(calOpen?'hide':'show')+' activity calendar';
+/* the date button's state follows the calendar without redrawing the header */
+function paintDateBtn(){
+  const b=$('.dtbtn'); if(!b) return;
+  b.setAttribute('aria-expanded',calOpen); b.setAttribute('aria-label',calBtnLabel(b.textContent));
+  if(calOpen) b.setAttribute('aria-controls','daycal'); else b.removeAttribute('aria-controls');
 }
 
 function vDaily(){
@@ -137,12 +151,13 @@ function vDaily(){
   /* today's solved count and streak live on Profile: this screen keeps only the games */
   return '<h1 class="sr">'+(isToday()?'Today':'Puzzles for '+esc(fmtDay(playDate)))+'</h1>'+
     (all?'<div class="daybar"><button class="btn sm" data-act="nav" data-v="profile" aria-label="Admin view: all '+board.length+' games. Change in Profile">Admin · all '+board.length+'</button></div>':'')+
-    (calOpen?calendarHTML():'')+
+    /* the calendar's place, and everything below it as one piece, so opening it moves a single layer (MOTION.calendar) */
+    '<div class="calslot">'+(calOpen?calendarHTML():'')+'</div><div class="dayboard">'+
     (full?dayDoneHTML(board,done):'')+
     rainbowHTML(board,done)+
     (n>0&&!full?'<div class="dayshare"><button class="btn sm" data-act="sharedaily" aria-label="Share your daily summary">'+DAY_ICONS.share+'Share '+(isToday()?'today’s':'this day’s')+' results</button></div>':'')+
     (full?'':'<p class="dayfoot muted small"><span class="num">'+n+'</span> of <span class="num">'+board.length+'</span> solved'+
-      (isToday()?' · New puzzles in <span class="nextin num">'+nextIn()+'</span>':'')+'</p>');
+      (isToday()?' · New puzzles in <span class="nextin num">'+nextIn()+'</span>':'')+'</p>')+'</div>';
 }
 
 function goDate(d){
@@ -154,5 +169,5 @@ function goDate(d){
   }
   playDate=d; calMonth=d.slice(0,7);
   if(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.ensureDay) DAILY_FEED.ensureDay(d);
-  if(cur!=='daily') setView('daily'); else renderView();
+  if(cur!=='daily') setView('daily'); else { renderView(); MOTION.day(); }
 }

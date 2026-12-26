@@ -4,13 +4,16 @@
 .dtbtn{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:6px 8px 6px 12px;margin-right:-8px;border-radius:var(--r-md);
   color:var(--ink);white-space:nowrap;transition:background-color var(--d-2) var(--ease)}
 .dtlbl{font-weight:700;font-size:15.5px;letter-spacing:-.01em}
-.dtchv{display:grid;place-items:center;color:var(--mut);transition:transform var(--d-2) var(--ease)}
+.dtchv{display:grid;place-items:center;color:var(--mut);transition:transform var(--d-3) var(--ease)}
 .dtchv svg{width:16px;height:16px}
 .dtbtn[aria-expanded="true"] .dtchv{transform:rotate(180deg);color:var(--ink)}
 .dtbtn[aria-expanded="true"],.dtbtn:active{background:var(--inset)}
 @media (hover:hover){.dtbtn:hover{background:var(--inset)}}
 .hdate{display:flex;align-items:center;gap:var(--s1)}
 .daybar{display:flex;justify-content:center;margin:0 0 var(--s3)}
+
+/* the calendar slides out from under the header: while it moves, nothing shows above its place (js/motion.js calendar) */
+.calslot.moving{clip-path:inset(0 -24px -24px)}
 
 /* --- activity calendar: a filled day is a day you played, darker for longer --- */
 .calcard{margin:0 0 var(--s5)}

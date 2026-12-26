@@ -2,7 +2,8 @@
 /* ---------- motion: GSAP scenes for the main views, tab transitions, the nav indicator and header counters ----------
    Each rendered view gets one gsap.matchMedia() scoped to #view (it is a gsap.context): leave() reverts it before
    renderView() swaps the HTML, enter() builds the next one. Entrances play only on navigation (tab change, first boot);
-   re-renders from calendar taps, sync updates or edits show the final state straight away.
+   re-renders from sync updates or edits show the final state straight away. The calendar on Today uses the browser's own
+   animations instead (calendar, month and day below), which stay smooth while scripts are busy.
    Content is visible by default in CSS. From-states are set in the same task as the new HTML, so nothing flashes,
    and under prefers-reduced-motion nothing is set at all. Only transform/opacity move. */
 /* ScrollTrigger keeps an empty requestAnimationFrame loop running forever (_rafBugFix, a Firefox repaint workaround).
@@ -19,7 +20,7 @@ const MOTION=(()=>{
   const calm=()=>!matchMedia(OK).matches;
   /* pressable tiles and buttons use CSS :active transforms, so every entrance hands transform back to CSS */
   const CLEAR='transform,opacity,visibility';
-  let mm=null, lastView=null, navAt=0, seen={}, refreshT=null, navX=null, navIdx=-1, calShown=false;
+  let mm=null, lastView=null, navAt=0, seen={}, refreshT=null, navX=null, navIdx=-1;
   const counting=new Map();
 
   /* ScrollTrigger positions go stale when fonts, images or views change: refresh once things settle, never per frame */
@@ -119,19 +120,9 @@ const MOTION=(()=>{
   }
 
   const SCENES={
-    /* Today: the last solve lands on its band, the calendar ripples out from today, the first bands rise in */
+    /* Today: the last solve lands on its band, the first bands rise in */
     daily(root,nav){
       ignite(root);
-      /* the calendar ripples out from today when it is opened (or arrives open), not on every re-render inside it */
-      const heat=root.querySelector('.heat'), opened=!!heat&&(nav||!calShown); calShown=!!heat;
-      if(opened){
-        /* weekday labels and leading blanks share the grid, so place each day by its slot, not by GSAP's auto grid */
-        const cells=Array.from(heat.children).slice(7), days=cells.filter(c=>c.classList.contains('hday'));
-        const pos=days.map(d=>{ const n=cells.indexOf(d); return [n%7,Math.floor(n/7)]; });
-        const o=days.findIndex(d=>d.classList.contains('today')), f=o>=0?o:Math.max(0,days.findIndex(d=>d.classList.contains('on')));
-        const dist=pos.map(p=>Math.hypot(p[0]-pos[f][0],p[1]-pos[f][1]));
-        from(days,{autoAlpha:0,scale:.55,duration:.4,ease:'power3.out',stagger:i=>dist[i]*.03,clearProps:CLEAR});
-      }
       if(!nav) return;
       /* the rainbow arrives band by band from the top (only the first screen's bands, so nothing below stays hidden) */
       from($$('.daydone>*',root),{y:12,autoAlpha:0,duration:.45,ease:'power3.out',stagger:.05,clearProps:CLEAR});
@@ -170,6 +161,41 @@ const MOTION=(()=>{
     }
   };
 
+  /* ---- Today's calendar: a drawer under the header ----
+     The layout changes once, then the calendar and the games slide together as two layers, so no frame has to lay out
+     or repaint the page. A tap in the middle turns the drawer around from where it is. */
+  const GLIDE='cubic-bezier(.36,.06,.12,1)'; /* long travel: gets going gently, where --ease would leap on its first frames */
+  const glide=(el,a,b,ms)=>el.animate([a,b],{duration:ms,easing:GLIDE,fill:'both'});
+  const shift=y=>'translateY('+y+'px)';
+  let drawer=null;
+  function calendar(html){
+    const slot=$('.calslot'), board=$('.dayboard'); if(!slot||!board) return;
+    const run=drawer&&drawer.board===board?drawer:null, cs=run&&getComputedStyle(slot.firstElementChild);
+    const at=run&&{y:new DOMMatrix(cs.transform).m42,o:Number(cs.opacity)};
+    if(run) run.stop(); drawer=null;
+    if(calm()){ slot.innerHTML=html; return; }
+    if(html) slot.innerHTML=html;
+    const card=slot.firstElementChild; if(!card) return;
+    const h=board.offsetTop-slot.offsetTop, y0=at?at.y:html?-h:0, y1=html?0:-h, ms=html?460:360;
+    slot.classList.add('moving'); card.inert=!html;
+    const a=[glide(board,{transform:shift(y0)},{transform:shift(y1)},ms),
+      glide(card,{transform:shift(y0),opacity:at?at.o:html?0:1},{transform:shift(y1),opacity:html?1:0},ms)];
+    const me=drawer={board,stop(){ a[0].onfinish=null; a.forEach(x=>x.cancel()); slot.classList.remove('moving'); }};
+    a[0].onfinish=()=>{ if(!html) slot.innerHTML=''; me.stop(); if(drawer===me) drawer=null; refresh(); };
+  }
+  /* another month: its days come in from the side of the arrow, and the games make room when it has more or fewer weeks */
+  function month(html,dir){
+    const slot=$('.calslot'), board=$('.dayboard'); if(!slot||!board) return;
+    if(drawer){ drawer.stop(); drawer=null; }
+    const was=board.offsetTop; slot.innerHTML=html;
+    if(calm()) return;
+    const d=was-board.offsetTop;
+    if(d) board.animate([{transform:shift(d)},{transform:'none'}],{duration:320,easing:GLIDE});
+    $$('.heat,.calnav b',slot).forEach(e=>e.animate([{transform:'translateX('+dir*24+'px)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:GLIDE}));
+  }
+  /* another day: its games fade in where the old ones were */
+  function day(){ const b=$('.dayboard'); if(b&&!calm()) b.animate([{opacity:.2},{opacity:1}],{duration:260,easing:'ease-out'}); }
+
   /* tapping the wordmark goes back to Today */
   if(typeof onAct==='function') onAct({
     brandwave:()=>{
@@ -188,7 +214,7 @@ const MOTION=(()=>{
   });
 
   return {
-    refresh,
+    refresh, calendar, month, day,
     /* opening a puzzle: its wordmark travels from the band that was tapped to the start screen, so the two screens read
        as one move. markAt() notes where the drawing is now; markFrom() starts the new one from there. The start screen
        can be used straight away: nothing waits for the movement */
