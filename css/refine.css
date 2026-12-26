@@ -10,10 +10,16 @@
 .navind{top:4px;height:37px}
 .navind i{width:64px;box-shadow:none}
 .navbtn{padding:8px 4px 8px;gap:4px}
-@media (max-width:1023px){.navbtn:not(.on){color:var(--glass-ink)}} /* darker than elsewhere: colours pass behind these words */
+@media (max-width:1023px){
+  .navbtn:not(.on){color:var(--glass-ink)} /* darker than elsewhere: colours pass behind these words */
+  .navbtn.on{font-weight:800}
+  .navbtn.on .ni{transform:translateY(-19.5px)}
+  .navind{z-index:2}.navbtn.on{z-index:3} /* on its way the circle passes in front of the other icons */
+}
 .navbtn svg.nav-ic{width:29px;height:29px}
 .navbtn.on svg.nav-ic{transform:scale(1.04)}
 .navbtn:active svg.nav-ic{transform:scale(.86)}
+@media (max-width:1023px){.navind{top:-25px;height:56px}.navind i{width:56px}}
 @media (min-width:1024px){.navind{top:0}.navbtn{padding:10px 4px}}
 
 /* in a game, Hint is a quiet control like Exit and Reset, so the puzzle stays the brightest thing on screen */

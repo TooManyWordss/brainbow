@@ -32,12 +32,18 @@ function navIcon(v){
     cut('ncb','<path d="M11.4 18.2l2.6 2.5 2.6-2.5" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>')+
   '</svg>';
 }
-/* the coloured pill behind the active tab slides between tabs (MOTION.nav) */
+/* the active tab's icon sits in a raised circle and the glass bar curves around it; circle and curve slide together between
+   tabs (MOTION.nav). On the desktop rail the circle is a plain pill. */
 let navInd=null;
 function renderNav(){
   const nb=$('#navbar');
-  nb.innerHTML = VIEWS.map(v=>'<button class="navbtn'+(v===cur?' on':'')+'" data-act="nav" data-v="'+v+'">'+navIcon(v)+'<span>'+(v==='daily'?'Today':v==='live'?'Ranks':'Profile')+'</span></button>').join('');
-  if(!navInd){ navInd=document.createElement('span'); navInd.className='navind'; navInd.setAttribute('aria-hidden','true'); navInd.innerHTML='<i></i>'; navInd.style.setProperty('--n',VIEWS.length); }
+  nb.innerHTML = VIEWS.map(v=>'<button class="navbtn'+(v===cur?' on':'')+'" data-act="nav" data-v="'+v+'"><i class="ni">'+navIcon(v)+'</i><span>'+(v==='daily'?'Today':v==='live'?'Ranks':'Profile')+'</span></button>').join('');
+  if(!navInd){ navInd=document.createElement('span'); navInd.className='navind'; navInd.setAttribute('aria-hidden','true'); navInd.innerHTML='<i></i>'; navInd.style.setProperty('--n',VIEWS.length);
+    /* the bar's own shape: the glass, and a drawing of its edge and shadow (MOTION.nav sets both outlines) */
+    nb.insertAdjacentHTML('beforebegin','<div class="navglass" aria-hidden="true"></div><svg class="navedge" aria-hidden="true"><defs>'+
+      '<linearGradient id="nvr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rim)"/><stop offset=".6" style="stop-color:var(--rim-2)"/></linearGradient>'+
+      '<filter id="nvs" x="-10%" y="-40%" width="120%" height="220%"><feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="7"/><feComposite in2="SourceAlpha" operator="out" result="s"/><feFlood style="flood-color:var(--glass-sh)"/><feComposite in2="s" operator="in"/></filter>'+
+      '</defs><path filter="url(#nvs)"/><path fill="none" stroke="url(#nvr)"/></svg>'); }
   navInd.style.setProperty('--tc','var(--accent)'); /* one active colour for every tab */
   nb.appendChild(navInd); MOTION.nav(navInd,VIEWS.indexOf(cur));
 }

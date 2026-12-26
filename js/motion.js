@@ -74,6 +74,16 @@ const MOTION=(()=>{
     profile:(ic,p)=>gsap.from(p[0],{y:4.5,duration:.5,ease:'back.out(3)',clearProps:'transform'})
   };
 
+  /* the bar's outline: a rounded bar with a smooth dip that leaves an even gap around the raised circle at cx */
+  const NOTCH={r:26,R:34,f:11,cy:3}; /* corner radius, dip radius, its rounded shoulders, the circle's centre below the top edge */
+  function notch(nav,cx){
+    const g=nav.querySelector('.navglass'), W=nav.offsetWidth, H=nav.offsetHeight, {r,R,f,cy}=NOTCH; if(!g||!W) return;
+    const dx=Math.sqrt((R+f)**2-(f-cy)**2), k=R/(R+f), tx=dx*k, ty=cy+(f-cy)*k, n=v=>v.toFixed(2);
+    const d='M'+r+' 0H'+n(cx-dx)+'A'+f+' '+f+' 0 0 1 '+n(cx-tx)+' '+n(ty)+'A'+R+' '+R+' 0 0 0 '+n(cx+tx)+' '+n(ty)+'A'+f+' '+f+' 0 0 1 '+n(cx+dx)+' 0H'+(W-r)+
+      'A'+r+' '+r+' 0 0 1 '+W+' '+r+'V'+(H-r)+'A'+r+' '+r+' 0 0 1 '+(W-r)+' '+H+'H'+r+'A'+r+' '+r+' 0 0 1 0 '+(H-r)+'V'+r+'A'+r+' '+r+' 0 0 1 '+r+' 0Z';
+    g.style.clipPath='path("'+d+'")'; nav.querySelectorAll('.navedge>path').forEach(p=>p.setAttribute('d',d));
+  }
+
   const SCENES={
     /* Today: the last solve lands on its band, the calendar ripples out from today, the first bands rise in */
     daily(root,nav){
@@ -185,17 +195,25 @@ const MOTION=(()=>{
       });
       refresh();
     },
-    /* the tab pad slides to the active tab (instantly the first time and under reduced motion). It measures the tab,
+    /* the tab circle, and the curve in the bar around it, slide to the active tab (instantly the first time and under reduced motion). It measures the tab,
        so the same code serves the bottom bar and the desktop left rail; a resize re-places it */
     nav(el,i){
       const bar=el.parentNode, btn=bar&&bar.querySelectorAll('.navbtn')[i]; if(!btn) return;
       const place=animate=>{
         const rail=matchMedia('(min-width:1024px)').matches;
         const to={x:btn.offsetLeft,y:rail?btn.offsetTop+6:0,width:btn.offsetWidth};
-        if(!animate||calm()) gsap.set(el,to); else gsap.to(el,Object.assign({duration:.42,ease:'power3.out',overwrite:true},to));
+        /* the curve follows the circle's own position, so the two can never drift apart */
+        const cut=()=>{ if(!rail) notch(bar.parentNode,bar.offsetLeft+gsap.getProperty(el,'x')+btn.offsetWidth/2); };
+        if(!animate||calm()){ gsap.killTweensOf(el); gsap.set(el,to); cut(); } else gsap.to(el,Object.assign({duration:.46,ease:'power3.out',overwrite:true,onUpdate:cut},to));
       };
-      const moved=navIdx>=0&&navIdx!==i, ic=btn.querySelector('svg');
+      const moved=navIdx>=0&&navIdx!==i, ic=btn.querySelector('svg'), was=moved&&bar.querySelectorAll('.navbtn .ni')[navIdx];
       place(moved);
+      /* the picked icon rises into the circle while the last one settles back into the bar (the tabs were just redrawn) */
+      if(was&&!calm()){
+        const up=btn.querySelector('.ni'), a=getComputedStyle(up), z=getComputedStyle(was), t={duration:420,easing:'cubic-bezier(.16,1,.3,1)'};
+        const on={transform:a.transform,color:a.color}, off={transform:z.transform,color:z.color};
+        up.animate([off,on],t); was.animate([on,off],t);
+      }
       navIdx=i;
       /* the tab you picked answers with its own icon */
       if(moved&&ic&&!calm()&&TAB[btn.dataset.v]) TAB[btn.dataset.v](ic,Array.from(ic.children));
