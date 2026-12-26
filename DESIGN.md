@@ -63,6 +63,9 @@ the tab marker.
 - **Tab bar.** On phones and tablets a floating capsule of glass: half-clear tint, 22px blur, a thin lit rim, a soft shadow.
   Its words use `--ink`, not `--mut`, because the bands pass behind them (4.5:1 or better at every scroll position). Icon
   cutouts are real holes. Solid when the device asks for less transparency. The desktop rail is plain, nothing is behind it.
+  The open page's icon sits in a raised circle and the glass curves around it. On a tab change the circle sinks into a flat
+  pill, the pill glides along the bar, and it becomes a circle again only at the picked icon (about 0.6s). One shape all the
+  way; icons are white only while it is behind them.
 - **Card.** One card per subject, not one per fact. No card inside a card.
 - **Sheet.** Rises from the bottom on phones, centred dialog from 760px. Title left, close right.
 - **Message (toast).** One short sentence. Bottom on the main screens; top when a game, sheet or sign-in is open.
