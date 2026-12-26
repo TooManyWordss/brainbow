@@ -72,6 +72,8 @@ function vLive(){
   const mine=Array.isArray(rows)&&UID?rows.find(r=>r.id===UID):null;
   const placed=isRest&&!S.rankHidden&&scope!=='weekly'&&Array.isArray(rows)&&!!UID&&meRow().points>((mine&&mine.points)||0);
   if(placed) rows=rows.filter(r=>r.id!==UID).concat(meRow()).sort((a,b)=>(b.points||0)-(a.points||0)||(b.iq||0)-(a.iq||0)).slice(0,100);
+  /* a new name or look shows here at once; the board itself catches up a few seconds later */
+  if(Array.isArray(rows)&&UID) rows=rows.map(r=>r.id===UID?Object.assign({},r,{name:S.name,flag:S.flag,avatar:S.avatar}):r);
   let body='';
   if(!dbTried){ body=lbSkeleton('Connecting to the leaderboard'); }
   else if(!DBNS||!UID){
@@ -116,7 +118,8 @@ function vLive(){
   const note = S.prefs.needSignIn?'<p class="lbnote">Sign in again in Profile to count for Ranks.</p>':
     syncBlocked?'<p class="lbnote">You are viewing as a guest. Your scores stay on this device.</p>':
     (lbLive?'<p class="lbnote">'+liveNote+'</p>':'');
-  return scopeSeg+(lbErr&&!lbRows?'':lbChase(rows,scope))+body+note;
+  const ask=isRest&&UID&&rows&&unnamed()&&!S.rankHidden?'<div class="lbask"><span>You show up here as “Player”</span><button class="btn sm primary" data-act="setplayer">Choose a name</button></div>':'';
+  return scopeSeg+ask+(lbErr&&!lbRows?'':lbChase(rows,scope))+body+note;
 }
 /* ask for the board again after a failed load */
 function lbRetry(){

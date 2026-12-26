@@ -109,6 +109,7 @@ const profileUpdatedSchema = z.object({
   type: z.literal('profile_updated'),
   displayName: z.string().max(64).optional(),
   countryFlag: z.string().max(16).optional(),
+  gender: z.enum(['female', 'male', 'unsaid']).optional(),
   avatar: z.record(z.unknown()).optional(),
 });
 
@@ -657,6 +658,9 @@ async function handleProfileUpdated(
      WHERE user_id = $4`,
     [displayName, countryFlag, JSON.stringify(avatar), userId],
   );
+  if (ev.gender !== undefined) {
+    await client.query(`UPDATE profiles SET gender = $1 WHERE user_id = $2`, [ev.gender, userId]);
+  }
 
   return { result: { displayName, countryFlag, avatar } };
 }

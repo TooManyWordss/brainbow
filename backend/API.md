@@ -39,7 +39,7 @@ Optional telemetry headers accepted on all `/v1/*` routes:
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `GET` | `/v1/me/bootstrap` | Bearer JWT | Full authoritative state hydration (profile, coins, owned, xp, intelPerf, selfEval, days, time, hist, best, streaks, freezes) |
+| `GET` | `/v1/me/bootstrap` | Bearer JWT | Full authoritative state hydration (profile incl. the player's own `gender`, coins, owned, xp, intelPerf, selfEval, days, time, hist, best, streaks, freezes) |
 | `GET` | `/v1/me/archive?month=YYYY-MM` | Bearer JWT | Loads solved days for a calendar month + `plusLocked` flag for >7-day free window |
 | `GET` | `/v1/me/entitlements` | Bearer JWT | Fast authoritative refresh of `{ coins, isPlus, plusPlan, plusExpiresAt, streakFreezes, owned }` after IAP checkout |
 | `POST` | `/v1/sync/events` | Bearer JWT | Processes up to 50 offline-queued idempotent events (`run_completed`, `hint_spent`, `self_eval`, `profile_updated`, `cosmetic_buy`, `time_logged`) inside per-event `SAVEPOINT`s and returns `{ processed, rejected, state }` |

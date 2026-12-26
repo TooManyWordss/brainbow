@@ -227,18 +227,23 @@ function vProfile(){
     accountAskHTML()+
     '<div class="secthead">About you</div><div class="card">'+
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
-      '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div></div>'+
+      '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div>'+
+      '<div class="fld"><span class="flbl" id="genlbl">Gender (only you see this)</span>'+genderSeg(S.gender,'gender','genlbl')+'</div></div>'+
     '<div class="secthead">'+(plusRow?'Gold and Plus':'Gold')+(shop==='demo'?' · tester':'')+'</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
     adminSectionHTML()+
     settingsHTML();
 }
-function wireProfile(){
+function wireProfile(typing){
   const ni=$('#nameInput');
   const st=$('#avstage'); if(st) AV3D.viewer.mount(st,avDraft,activeCam(),{mode:stageModelMode()});
   if(avEdit) revealTab(0);
-  if(ni) ni.addEventListener('change',()=>{ const v=ni.value.trim().slice(0,16)||'Player'; S.name=v; S.updated=Date.now(); save(); syncUp();
-    if(typeof queueSyncEvent==='function') queueSyncEvent('profile_updated',{displayName:v});
-    renderView(); toast('Name updated'); });
+  if(!ni) return;
+  if(typing){ ni.value=typing.v; ni.focus({preventScroll:true}); ni.setSelectionRange(typing.at,typing.at); }
+  ni.onkeydown=e=>{ if(e.key==='Enter') ni.blur(); };
+  ni.onblur=async()=>{ const v=ni.value.replace(/\s+/g,' ').trim();
+    if(!v||v===S.name){ ni.value=S.name; return; }
+    try{ await saveProfile({displayName:v}); toast('Name updated'); }catch(e){ toast(e.message); }
+    if(cur==='profile'&&!avEdit) renderView(); };
 }
 
 /* four lifetime numbers, with today's progress as the quiet line under them */

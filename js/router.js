@@ -78,11 +78,13 @@ window.addEventListener('hashchange',()=>{ const h=location.hash.replace('#','')
 function renderView(isNav){
   MOTION.leave();
   const el=$('#view');
+  /* a save finishing in the background redraws the view: a name being typed in Profile carries on in the new box */
+  const ni=$('#nameInput'), typing=ni&&document.activeElement===ni?{v:ni.value,at:ni.selectionStart}:null; if(ni) ni.onblur=null;
   document.body.dataset.view=cur; /* header stats show on Profile only (css/base.css) */
   if(cur==='daily') el.innerHTML=vDaily();
   else if(cur==='live') el.innerHTML=vLive();
   else el.innerHTML=vProfile();
-  if(cur==='profile') wireProfile();
+  if(cur==='profile') wireProfile(typing);
   /* one header row per screen: the wordmark and the date on Today, the screen's name and its status elsewhere */
   $('#vhead').hidden=cur==='daily'; $('#vhead').textContent=cur==='live'?'Ranks':'Profile';
   $('#hdate').innerHTML=cur==='daily'?dateBarHTML():cur==='live'?lbChip():'';

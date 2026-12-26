@@ -428,6 +428,26 @@ function queueSyncEvent(type,payload){
   return idempotencyKey;
 }
 
+/* save who the player is ({displayName, countryFlag, gender, avatar}, any of them) and wait for the server's answer, so a
+   name it refuses can be fixed on the spot (throws {message}). Without a connection it is kept here and sent later. */
+const NAME_NO='That name can’t be used. Try another one.';
+async function saveProfile(p){
+  let sent=false;
+  if(CLOUD.mode==='rest'&&UID&&navigator.onLine!==false){
+    let res=null;
+    try{ res=await inTime(REST_CLOUD.flush([{idempotencyKey:newUuid(),type:'profile_updated',payload:p,occurredAt:Date.now()}]),10000); }catch(e){}
+    const no=res&&(res.rejected||[])[0];
+    if(no) throw {message:no.reason==='invalid_display_name'?NAME_NO:'That didn’t save. Please try again.'};
+    sent=!!res;
+  }
+  if(p.displayName) S.name=p.displayName;
+  if(p.countryFlag) S.flag=p.countryFlag;
+  if(p.gender) S.gender=p.gender;
+  if(p.avatar) S.avatar=cleanAvatar(p.avatar);
+  S.updated=Date.now(); save();
+  if(!sent) queueSyncEvent('profile_updated',p);
+}
+
 /* apply server-authoritative REST bootstrap or sync response into S */
 function applyServerState(res){
   if(!res||typeof res!=='object') return;
@@ -449,6 +469,8 @@ function applyServerState(res){
 
   const flag=firstDef(p.country_flag,p.countryFlag,res.country_flag,res.countryFlag,res.flag);
   if(typeof flag==='string'&&flag) S.flag=flag;
+
+  if(p.gender!==undefined) S.gender=['female','male','unsaid'].includes(p.gender)?p.gender:null;
 
   const av=firstDef(p.avatar_json,p.avatar,res.avatar_json,res.avatar);
   if(av&&typeof av==='object') S.avatar=migrateAvatar(av);
@@ -691,6 +713,7 @@ async function flushRestQueue(opts){
     const dupes=extractKeys(res&&res.duplicateKeys);
     const rejected=extractKeys(res&&res.rejected);
     const doneSet=new Set((keys.length||rejected.length)?keys.concat(dupes,rejected):batch.map(ev=>ev.idempotencyKey));
+    if(res&&Array.isArray(res.rejected)&&res.rejected.some(r=>r&&r.reason==='invalid_display_name')) toast(NAME_NO);
     const beforeLen=S.syncQueue.length;
     S.syncQueue=S.syncQueue.filter(ev=>!doneSet.has(ev.idempotencyKey));
     const serverState=res&&(res.state||res.bootstrap||((res.coins!=null||res.points!=null||res.xp||res.days||res.profile)?res:null));

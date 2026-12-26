@@ -316,6 +316,29 @@ test('Launch readiness: testers, password reset, sign-in linking, verified ranks
     assert.equal(s.status, 400);
   });
 
+  await t.test('player set-up: the chosen name reaches Ranks, gender stays private', async () => {
+    const u = await emailUser(`p-${randomUUID()}@brainbow.test`, 'password-1');
+    const save = (ev: object) =>
+      call('/v1/sync/events', { token: u.token, body: { events: [{ id: randomUUID(), type: 'profile_updated', ...ev }] } });
+    assert.equal((await call('/v1/me/bootstrap', { token: u.token })).data.profile.gender, null);
+
+    const name = `Ana ${randomUUID().slice(0, 8)}`;
+    const ok = await save({ displayName: name, gender: 'female', countryFlag: '🇵🇭' });
+    assert.deepEqual([ok.data.rejected.length, ok.data.state.profile.displayName, ok.data.state.profile.gender], [0, name, 'female']);
+
+    // a refused name or an unknown gender changes nothing, and a later save without gender keeps it
+    assert.equal((await save({ displayName: 'sh1t', gender: 'male' })).data.rejected[0].reason, 'invalid_display_name');
+    assert.equal((await save({ gender: 'robot' })).data.rejected.length, 1);
+    const later = await save({ countryFlag: '🇯🇵' });
+    assert.deepEqual([later.data.state.profile.displayName, later.data.state.profile.gender], [name, 'female']);
+
+    await pool.query(`UPDATE profiles SET rank_points = 900000000, total_solved = 1 WHERE user_id = $1`, [u.userId]);
+    const board = await call('/v1/leaderboard?scope=country&country=🇯🇵&limit=100');
+    const row = board.data.rows.find((r: any) => r.userId === u.userId);
+    assert.equal(row.displayName, name);
+    assert.ok(!JSON.stringify(board.data).includes('gender'));
+  });
+
   await t.test('crash reports and counts: scrubbed, grouped, shown to the admin only', async () => {
     const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc';
     assert.equal(scrub(`a@b.co ${token} https://x.y/z?key=1#h postgres://u:p@h/db`, 200), '<email> <token> https://x.y/z <database>');
