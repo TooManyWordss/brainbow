@@ -1,6 +1,7 @@
 'use strict';
 /* ---------- Post-intro & Profile Account Auth overlay ----------
    One plain screen that fits a phone without scrolling: the wordmark, one line of why, then the form.
+   The player's name, country and gender come right after a new account, in js/views/player.js.
    Wires directly to REST_CLOUD.signup / login / oauth / continueAsGuest / signOut in js/sync.js. */
 
 const AU_XIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
@@ -10,15 +11,8 @@ const AU_EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const AU_GOOGLE_IC='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>';
 const AU_APPLE_IC='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/></svg>';
 
-let au=null; /* {el, mode, afterIntro, afterSignOut, flag, flagOpen, showPw, busy, busyKind, oauthPanel, closing, prev, bodyOv} */
+let au=null; /* {el, mode, afterIntro, afterSignOut, showPw, busy, busyKind, oauthPanel, closing, prev, bodyOv} */
 const auSdkCache={};
-
-function auFlagsList(){
-  const base=(typeof FLAGS!=='undefined'&&Array.isArray(FLAGS))?FLAGS.slice(0,8):['🌐','🇵🇭','🇺🇸','🇬🇧','🇯🇵','🇰🇷','🇨🇳','🇮🇳'];
-  const curFlag=(au&&au.flag)||(S&&S.flag)||'🌐';
-  if(curFlag&&!base.includes(curFlag)) return [curFlag].concat(base.slice(0,7));
-  return base;
-}
 
 function auDecodeJwt(token){
   try{
@@ -59,11 +53,6 @@ function auLoadScript(url,readyCheck){
 function auHTML(st){
   const isUp=st.mode==='signup';
   const showGuest=st.afterIntro||st.afterSignOut;
-  const initName=(S&&S.name&&S.name!=='Player')?S.name:'';
-  const flags=auFlagsList().map(f=>
-    '<button type="button" class="au-flag'+(st.flag===f?' on':'')+'" data-act="authflag" data-k="'+esc(f)+'" aria-pressed="'+(st.flag===f)+'" aria-label="Country flag '+esc(f)+'">'+f+'</button>'
-  ).join('');
-
   return '<div class="au-wrap">'+
       '<div class="au-top">'+
         (showGuest
@@ -90,14 +79,6 @@ function auHTML(st){
           '<div class="au-div" id="auDiv" aria-hidden="true" hidden>or with email</div>'+
           '<form id="auForm" novalidate>'+
             '<div class="au-flds">'+
-              '<div class="au-fld" id="auNameWrap"'+(isUp?'':' hidden')+'>'+
-                '<label class="au-lbl" for="auName">Player name</label>'+
-                '<div class="au-name-row">'+
-                  '<button type="button" class="au-flag-btn" id="auFlagBtn" data-act="authflagtoggle" aria-expanded="false" aria-controls="auFlags" aria-label="Choose country flag">'+esc(st.flag)+'</button>'+
-                  '<input class="au-inp" id="auName" name="displayName" type="text" maxlength="16" autocomplete="nickname" placeholder="How should we call you?" value="'+esc(initName)+'">'+
-                '</div>'+
-                '<div class="au-flags" id="auFlags" role="group" aria-label="Country flag" hidden>'+flags+'</div>'+
-              '</div>'+
               '<div class="au-fld">'+
                 '<label class="au-lbl" for="auEmail">Email</label>'+
                 '<input class="au-inp" id="auEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com">'+
@@ -122,10 +103,6 @@ function auHTML(st){
               '<button type="button" class="au-oauth-back" data-act="authoauthback">← Back</button>'+
             '</div>'+
             '<div class="au-flds">'+
-              '<div class="au-fld" id="auOAuthNameWrap"'+(isUp?'':' hidden')+'>'+
-                '<label class="au-lbl" for="auOAuthName">Player name <span class="au-opt">(optional)</span></label>'+
-                '<input class="au-inp" id="auOAuthName" type="text" maxlength="16" autocomplete="nickname" placeholder="How should we call you?" value="'+esc(initName)+'">'+
-              '</div>'+
               '<div class="au-fld">'+
                 '<label class="au-lbl" for="auOAuthEmail" id="auOAuthEmailLbl">Account email</label>'+
                 '<input class="au-inp" id="auOAuthEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@gmail.com">'+
@@ -277,13 +254,9 @@ function setAuthMode(next){
   if(sub) sub.textContent=isUp
     ?'Keep your streak, scores and gold on every device.'
     :'Pick up where you left off.';
-  const nw=el.querySelector('#auNameWrap'), ph=el.querySelector('#auPwHint');
-  if(nw) nw.hidden=!isUp;
+  const ph=el.querySelector('#auPwHint');
   if(ph) ph.hidden=!isUp;
   drawForgot();
-  if(!isUp&&au.flagOpen) toggleAuthFlagPicker(false);
-  const onw=el.querySelector('#auOAuthNameWrap');
-  if(onw) onw.hidden=!isUp;
   const pw=el.querySelector('#auPass');
   if(pw){
     pw.setAttribute('autocomplete',isUp?'new-password':'current-password');
@@ -297,34 +270,6 @@ function setAuthMode(next){
     const em=el.querySelector('#auEmail');
     if(!isUp&&em&&em.value.trim()&&pw) pw.focus();
   }
-}
-
-function toggleAuthFlagPicker(force){
-  if(!au||!au.el) return;
-  const next=(typeof force==='boolean')?force:!au.flagOpen;
-  au.flagOpen=next;
-  const list=au.el.querySelector('#auFlags');
-  const btn=au.el.querySelector('#auFlagBtn');
-  if(list) list.hidden=!next;
-  if(btn){
-    btn.classList.toggle('open',next);
-    btn.setAttribute('aria-expanded',String(next));
-  }
-  if(typeof force!=='boolean'&&typeof sfx==='function') sfx('tap');
-}
-
-function setAuthFlag(flag){
-  if(!au||!au.el||!flag) return;
-  au.flag=flag;
-  const btn=au.el.querySelector('#auFlagBtn');
-  if(btn) btn.textContent=flag;
-  $$('.au-flag',au.el).forEach(b=>{
-    const on=b.dataset.k===flag;
-    b.classList.toggle('on',on);
-    b.setAttribute('aria-pressed',String(on));
-  });
-  toggleAuthFlagPicker(false);
-  if(typeof sfx==='function') sfx('tap');
 }
 
 function toggleAuthPw(){
@@ -349,22 +294,15 @@ function openOAuthPanel(provider){
   const box=el.querySelector('#auOAuthBox');
   const provHdr=el.querySelector('#auOAuthProv');
   const emailInp=el.querySelector('#auOAuthEmail');
-  const nameInp=el.querySelector('#auOAuthName');
-  const nameWrap=el.querySelector('#auOAuthNameWrap');
   const mainEmail=el.querySelector('#auEmail');
-  const mainName=el.querySelector('#auName');
   const goBtn=el.querySelector('#auOAuthSubmit');
 
   showMainForm(false);
   if(box) box.hidden=false;
-  if(nameWrap) nameWrap.hidden=au.mode!=='signup';
   if(provHdr) provHdr.innerHTML=(prov==='apple'?AU_APPLE_IC:AU_GOOGLE_IC)+'<span>'+label+' · test sign-in</span>';
   if(emailInp){
     emailInp.placeholder=prov==='apple'?'you@icloud.com':'you@gmail.com';
     if(!emailInp.value&&mainEmail&&mainEmail.value.trim()) emailInp.value=mainEmail.value.trim();
-  }
-  if(nameInp&&!nameInp.value&&mainName&&mainName.value.trim()){
-    nameInp.value=mainName.value.trim();
   }
   if(goBtn){
     goBtn.textContent='Continue with '+label;
@@ -426,12 +364,10 @@ async function handleResetSubmit(e){
   if(code.length!==6){ showAuthErr('Enter the 6-digit code from the email.'); el.querySelector('#auResetCode').focus(); return; }
   if(password.length<8){ showAuthErr('Password must be at least 8 characters.'); el.querySelector('#auResetPass').focus(); return; }
   showAuthErr(''); setAuthBusy(true,'reset');
-  const goDaily=Boolean(au.afterIntro||au.afterSignOut);
   try{
     await REST_CLOUD.resetPassword({email:au.resetEmail,code,password});
     if(typeof sfx==='function') sfx('win');
-    closeAuth({goDaily,refresh:!goDaily});
-    toast('New password saved. You’re signed in.');
+    leaveAuth('New password saved. You’re signed in');
   }catch(err){ handleAuthError(err); }
 }
 
@@ -459,23 +395,27 @@ function handleAuthError(err,opts){
   }
 }
 
+/* signed in. A new account (or one still called "Player") picks its name first, then hears msg; the rest hear it now */
+function leaveAuth(msg,isNew){
+  const goDaily=Boolean(au.afterIntro||au.afterSignOut), ask=unnamed()||(isNew&&!S.gender);
+  closeAuth({goDaily,refresh:!goDaily,then:ask?()=>openPlayer({first:true,msg}):null});
+  if(!ask) toast(msg+', '+S.name+'!');
+}
 async function completeOAuth(payload){
-  const goDaily=Boolean(au.afterIntro||au.afterSignOut);
-  const typed=au.el.querySelector('#auName').value.trim();
-  const own=typed||(S.name&&S.name!=='Player'?S.name:'');
+  const own=unnamed()?'':S.name;
   const res=await REST_CLOUD.oauth({
     provider:payload.provider,
     identityToken:payload.identityToken,
     providerSub:payload.providerSub,
     email:payload.email,
     displayName:(own||payload.displayName||'').slice(0,16)||undefined,
-    countryFlag:au.flag||S.flag||'🌐'
+    countryFlag:S.flag||'🌐'
   });
   if(typeof sfx==='function') sfx('win');
   if(typeof haptic==='function') haptic('win');
-  const name=S.name&&S.name!=='Player'?', '+S.name:'';
-  closeAuth({goDaily,refresh:!goDaily});
-  toast(res.switched||(!res.isNewUser&&res.switched===undefined)?'Welcome back'+name+'!':'You’re signed in'+name+'!');
+  /* switched: the guest is now in a player they already had. Without a guest, the server says whether it is a new one */
+  const isNew=res.isNewUser||res.switched===false;
+  leaveAuth(isNew?'Welcome to Brainbow':'Welcome back',isNew);
 }
 
 /* ---- Google and Apple on the website ----
@@ -564,9 +504,7 @@ async function handleOAuthPanelSubmit(e){
   if(!au||!au.el||au.busy||!au.oauthPanel) return;
   const prov=au.oauthPanel;
   const emailEl=au.el.querySelector('#auOAuthEmail');
-  const nameEl=au.el.querySelector('#auOAuthName');
   const email=String((emailEl&&emailEl.value)||'').trim().toLowerCase();
-  const displayName=String((nameEl&&nameEl.value)||'').trim().slice(0,16);
 
   if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
     showAuthErr('Please enter a valid email address.');
@@ -580,8 +518,7 @@ async function handleOAuthPanelSubmit(e){
     await completeOAuth({
       provider:prov,
       providerSub:'dev-'+prov+':'+email,
-      email,
-      displayName:displayName||undefined
+      email
     });
   }catch(err){
     handleAuthError(err);
@@ -594,10 +531,8 @@ async function handleAuthSubmit(e){
   const el=au.el;
   const emailEl=el.querySelector('#auEmail');
   const passEl=el.querySelector('#auPass');
-  const nameEl=el.querySelector('#auName');
   const email=String((emailEl&&emailEl.value)||'').trim().toLowerCase();
   const password=String((passEl&&passEl.value)||'');
-  const displayName=String((nameEl&&nameEl.value)||'').trim().slice(0,16);
 
   if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
     showAuthErr('Please enter a valid email address.');
@@ -618,25 +553,15 @@ async function handleAuthSubmit(e){
   showAuthErr('');
   setAuthBusy(true,'email');
   const wasSignup=au.mode==='signup';
-  const shouldGoDaily=Boolean(au.afterIntro||au.afterSignOut);
   try{
     if(wasSignup){
-      await REST_CLOUD.signup({
-        email,
-        password,
-        displayName:displayName||(S&&S.name)||'Player',
-        countryFlag:au.flag||(S&&S.flag)||'🌐'
-      });
+      await REST_CLOUD.signup({email,password});
     } else {
       await REST_CLOUD.login({email,password});
     }
     if(typeof sfx==='function') sfx('win');
     if(typeof haptic==='function') haptic('win');
-    const welcomeName=(S&&S.name&&S.name!=='Player')?(', '+S.name):'';
-    closeAuth({goDaily:shouldGoDaily,refresh:!shouldGoDaily});
-    if(typeof toast==='function'){
-      toast(wasSignup?'Welcome to Brainbow'+welcomeName+'!':'Welcome back'+welcomeName+'!');
-    }
+    leaveAuth(wasSignup?'Welcome to Brainbow':'Welcome back',wasSignup);
   }catch(err){
     handleAuthError(err,{focusPass:true});
   }
@@ -693,8 +618,6 @@ function openAuth(opts){
     mode:o.mode==='login'?'login':'signup',
     afterIntro:!!o.afterIntro,
     afterSignOut:!!o.afterSignOut,
-    flag:(S&&S.flag)||'🌐',
-    flagOpen:false,
     showPw:false,
     busy:false,
     busyKind:null,
@@ -751,6 +674,7 @@ function auFinish(st,opts){
     }
     if(st.prev&&st.prev.isConnected&&st.prev.focus) st.prev.focus({preventScroll:true});
   }
+  if(o.then) o.then();
 }
 
 function closeAuth(opts){
@@ -758,7 +682,8 @@ function closeAuth(opts){
   const st=au; st.closing=true;
   document.removeEventListener('keydown',auKey,true);
   const reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!reduced&&typeof gsap!=='undefined'){
+  /* straight to the next screen, without showing the app in between */
+  if(!reduced&&typeof gsap!=='undefined'&&!(opts&&opts.then)){
     gsap.to(st.el,{autoAlpha:0,duration:.22,ease:'power2.in',onComplete:()=>auFinish(st,opts)});
   } else {
     auFinish(st,opts);
@@ -770,8 +695,6 @@ onAct({
   authmode:d=>setAuthMode(d&&d.k),
   authguest:()=>handleAuthGuest(),
   authclose:()=>handleAuthClose(),
-  authflag:d=>setAuthFlag(d&&d.k),
-  authflagtoggle:()=>toggleAuthFlagPicker(),
   authtogglepw:()=>toggleAuthPw(),
   authoauth:d=>handleOAuth(d&&d.k),
   authoauthback:()=>closeOAuthPanel(),

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getSupportEmail } from '../shared/env.js';
 
-const UPDATED_DATE = 'December 24, 2026';
+const UPDATED_DATE = 'December 26, 2026';
 
 /** The contact address, or nothing at all: a made-up address would leave people writing to nobody. */
 function contact(before: string, after = ''): string {
@@ -54,7 +54,7 @@ const PRIVACY = () => `
   <p>Brainbow is a daily puzzle game. This page says what we store, why, and how to remove it. We don't show ads, we don't sell your information, and we don't follow you across other apps or websites.</p>
   <h2>1. What we store</h2>
   <ul>
-    <li><strong>Playing as a guest:</strong> a random player ID, your player name, country flag and avatar, your puzzle scores and times, streak, Mind score, self-evaluation answers and gold. We also keep your time zone, app version and whether you use the web, iOS or Android.</li>
+    <li><strong>Playing as a guest:</strong> a random player ID, your player name, country flag and avatar, your gender if you choose to tell us, your puzzle scores and times, streak, Mind score, self-evaluation answers and gold. We also keep your time zone, app version and whether you use the web, iOS or Android.</li>
     <li><strong>If you make an account with email:</strong> your email address and a scrambled (hashed) form of your password. We can't read your password.</li>
     <li><strong>If you sign in with Google or Apple:</strong> the ID and email address they give us, and your first name if you haven't picked a player name yet. We never see your Google or Apple password.</li>
     <li><strong>If you buy something:</strong> the transaction ID and subscription status from the App Store or Google Play (through RevenueCat). We never receive your card details.</li>
@@ -63,7 +63,8 @@ const PRIVACY = () => `
   <h2>2. What we use it for</h2>
   <ul>
     <li>Saving your progress and keeping it in step across your devices.</li>
-    <li>Ranks. Other players see your player name, flag, avatar, points, Mind score and Plus ring. They never see your email.</li>
+    <li>Ranks. Other players see your player name, flag, avatar, points, Mind score and Plus ring. They never see your email or gender.</li>
+    <li>Suggesting a first look for your avatar. That is all we use gender for, and you can change it or choose not to say.</li>
     <li>Keeping Ranks fair, stopping abuse, fixing problems and tuning puzzle difficulty.</li>
     <li>Sending you a password reset code when you ask for one. We don't send marketing email.</li>
   </ul>

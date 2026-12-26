@@ -72,6 +72,7 @@ the tab marker.
 | Screen | The one thing it must do |
 |---|---|
 | Welcome | Say what Brainbow is and start the first puzzle |
+| Player set-up | Ask a new account for its name, shown as it will look on Ranks. Gender is optional, private, and only picks a first look |
 | Today | Show the next puzzle to play. When all are solved, the total and the way to Ranks |
 | Game start | Say the goal in one sentence |
 | Playing | Give the board all the room. Close, difficulty and clock, reset, hint |

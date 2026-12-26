@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- state ---------- */
-const DEF = ()=>({v:1,name:'Player',flag:'🌐',avatar:AV_DEFAULT(),coins:20,points:0,iq:70,
+const DEF = ()=>({v:1,name:'Player',flag:'🌐',gender:null,avatar:AV_DEFAULT(),coins:20,points:0,iq:70,
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
   streakFreezes:1,streakFreezeMonth:'',frozenDates:[],
   today:{d:'',ids:[]},days:{},time:{},xp:{},intelPerf:{},replays:{},selfEval:null,updated:0,diff:1,hist:{},

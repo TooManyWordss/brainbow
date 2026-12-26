@@ -18,6 +18,8 @@ export interface IntelPerfEntry {
 export interface BootstrapProfile {
   displayName: string;
   countryFlag: string;
+  /** private to the player: never part of a Ranks row */
+  gender: 'female' | 'male' | 'unsaid' | null;
   avatar: AvatarData;
   mindScore: number;
   totalPoints: number;
@@ -121,6 +123,7 @@ export async function buildBootstrapState(
     streak_freeze_refill_month: string | null;
     display_name: string;
     country_flag: string;
+    gender: 'female' | 'male' | 'unsaid' | null;
     avatar_json: unknown;
     mind_score: number;
     total_points: string;
@@ -135,9 +138,10 @@ export async function buildBootstrapState(
     rank_points: string;
     rank_hidden: boolean;
   }>(
+    // gender is read through to_jsonb so that everyone still loads if migration 007 has not run yet
     `SELECT u.id, u.auth_provider, u.email, u.timezone, u.coin_balance, u.is_tester,
             u.streak_freezes, u.streak_freeze_refill_month,
-            p.display_name, p.country_flag, p.avatar_json,
+            p.display_name, p.country_flag, to_jsonb(p) ->> 'gender' AS gender, p.avatar_json,
             p.mind_score, p.total_points::text, p.total_solved,
             p.streak_current, p.streak_best, p.streak_last_date,
             p.is_plus, p.plus_plan, p.plus_expires_at, p.rank_points::text, p.rank_hidden
@@ -314,6 +318,7 @@ export async function buildBootstrapState(
     profile: {
       displayName: row.display_name,
       countryFlag: row.country_flag,
+      gender: row.gender,
       avatar: cleanAvatar(row.avatar_json),
       mindScore: row.mind_score,
       totalPoints: Number(row.total_points),
