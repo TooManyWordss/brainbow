@@ -65,7 +65,7 @@
     function draw(msg,kind){
       const R=rounds[ri]; pips(ri,rounds.length);
       el.innerHTML='<div class="gwrap"><div class="ghud"><span class="gcue">Find 3 that share a word</span><span class="gpill num" data-cnt></span></div>'+
-        '<div class="lkgrid'+(N>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+c.e+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
+        '<div class="lkgrid'+(N>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+pic(c.e)+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
         '<div class="lkmsg">'+gMsg(msg,kind)+'</div><button class="btn primary" data-r="ok">Check these 3</button></div>';
       paint();
     }

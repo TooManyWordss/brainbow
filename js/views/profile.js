@@ -203,7 +203,7 @@ function vProfile(){
           '<div class="avstage mini" id="avstage" style="--abg:'+bg+'" title="Drag to turn"></div>'
           :avatarHTML(S.avatar,'big',S.premium))+
         '<div class="avmeta">'+
-          '<div class="avname">'+esc(S.name)+' <span style="font-weight:400">'+esc(S.flag)+'</span></div>'+
+          '<div class="avname">'+esc(S.name)+' <span class="flag">'+flagIcon(S.flag)+'</span></div>'+
           '<div class="avsub"><span class="chip">'+tier(S.iq)+'</span>'+(S.premium?'<span class="chip line">Plus</span>':'')+'</div>'+
           '<button class="btn sm avgo" data-act="avedit">'+EDIT_IC+'Customize</button>'+
         '</div>'+
@@ -227,7 +227,7 @@ function vProfile(){
     accountAskHTML()+
     '<div class="secthead">About you</div><div class="card">'+
       '<label class="fld"><span class="flbl">Display name</span><input class="inp" id="nameInput" maxlength="16" value="'+esc(S.name)+'" autocomplete="nickname"></label>'+
-      '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'">'+f+'</button>').join('')+'</div></div>'+
+      '<div class="fld"><span class="flbl" id="cntlbl">Country</span><div class="flagrow" role="group" aria-labelledby="cntlbl">'+FLAGS.map(f=>'<button class="'+(S.flag===f?'on':'')+'" data-act="flag" data-k="'+f+'" aria-pressed="'+(S.flag===f)+'" aria-label="'+countryName(f)+'" title="'+countryName(f)+'">'+flagIcon(f)+'</button>').join('')+'</div></div>'+
       '<div class="fld"><span class="flbl" id="genlbl">Gender (only you see this)</span>'+genderSeg(S.gender,'gender','genlbl')+'</div></div>'+
     '<div class="secthead">'+(plusRow?'Gold and Plus':'Gold')+(shop==='demo'?' · tester':'')+'</div><div class="card setcard">'+goldRow+plusRow+'</div>'+
     adminSectionHTML()+

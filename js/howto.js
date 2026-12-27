@@ -3,6 +3,8 @@
    Demo pieces with class "w" fade in one after another (their --d sets when) and stay up for most of the loop;
    pieces with class "fl" just flash. With reduced motion the demo shows its end state, still. */
 const dt=(ch,cls,d)=>'<span class="dt'+(cls?' '+cls:'')+'"'+(d!=null?' style="--d:'+d+'s"':'')+'>'+ch+'</span>';
+/* an L of three blocks, turned each way */
+const dl=d=>'<svg viewBox="0 0 21 21" width="25" height="25" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>';
 const DEMOS={
   ripple:()=>{ const L=[['COLD',-1],['CORD',2],['WORD',0],['WARD',1],['WARM',3]];
     return '<div class="dm col">'+L.map(([w,k],i)=>'<div class="row'+(i?' w':'')+'" style="--d:'+(i*.7)+'s">'+w.split('').map((c,j)=>dt(c,'s'+(j===k?' on':''))).join('')+'</div>').join('')+'</div>'; },
@@ -26,12 +28,12 @@ const DEMOS={
       '<div class="dgrid" style="grid-template-columns:repeat(3,30px)">'+[8,2,10,'3',6,4].map((n,i)=>'<span class="dg num">'+n+(n!=='3'?'<i class="w" style="--d:'+(1.4+([2,4,6,8,10].indexOf(n))*.25)+'s">'+n+'</i>':'')+'</span>').join('')+'</div></div>'; },
   anagram:()=>'<div class="dm col"><div class="row">'+'LPTANE'.split('').map(c=>dt(c,'s')).join('')+'</div><div class="row">'+'PLANET'.split('').map((c,i)=>dt(c,'s on w',.4+i*.3)).join('')+'</div><span class="dok w" style="--d:2.3s">✓ Real word</span></div>',
   pairs:()=>'<div class="dm col">'+[['BIG','LARGE',.4],['FAST','QUICK',1],['SHUT','CLOSE',1.6]].map(([a,b,d])=>'<div class="row"><span class="dchip">'+a+'</span><span class="dchip w" style="--d:'+d+'s">'+b+'</span></div>').join('')+'</div>',
-  rotate:()=>'<div class="dm col"><span class="dtarget">⬛⬛<br>⬛</span><div class="row"><span class="dc">⬛<br>⬛⬛<i class="ring w" style="--d:.9s"></i></span><span class="dc">⬛⬛<br>&nbsp;&nbsp;⬛<i class="dim w" style="--d:1.5s"></i></span></div></div>',
-  odd:()=>'<div class="dm col"><div class="row">'+[['🐕',0],['🐄',0],['🦈',1],['🐘',0]].map(([e,ok])=>'<span class="dc">'+e+(ok?'<i class="ring w" style="--d:.9s"></i>':'')+'</span>').join('')+'</div><span class="dok w" style="--d:1.5s">A shark is a fish</span></div>',
-  catch:()=>'<div class="dgrid" style="grid-template-columns:repeat(3,30px)">'+['','⭐','','💣','','🎈','','','🍎'].map((e,i)=>'<span class="dg">'+(e?'<i class="w" style="--d:'+(i*.2)+'s;background:none">'+e+'</i>':'')+'</span>').join('')+'</div>',
+  rotate:()=>'<div class="dm col"><span class="dtarget">'+dl('M0 0h10v10H0zM11 0h10v10H11zM0 11h10v10H0z')+'</span><div class="row"><span class="dc">'+dl('M0 0h10v10H0zM0 11h10v10H0zM11 11h10v10H11z')+'<i class="ring w" style="--d:.9s"></i></span><span class="dc">'+dl('M0 0h10v10H0zM11 0h10v10H11zM11 11h10v10H11z')+'<i class="dim w" style="--d:1.5s"></i></span></div></div>',
+  odd:()=>'<div class="dm col"><div class="row">'+[['🐕',0],['🐄',0],['🦈',1],['🐘',0]].map(([e,ok])=>'<span class="dc">'+pic(e)+(ok?'<i class="ring w" style="--d:.9s"></i>':'')+'</span>').join('')+'</div><span class="dok w" style="--d:1.5s">A shark is a fish</span></div>',
+  catch:()=>'<div class="dgrid" style="grid-template-columns:repeat(3,30px)">'+['','⭐','','💣','','🎈','','','🍎'].map((e,i)=>'<span class="dg">'+(e?'<i class="w" style="--d:'+(i*.2)+'s;background:none">'+pic(e)+'</i>':'')+'</span>').join('')+'</div>',
   chain:()=>'<div class="dm col">'+['FIRE','ALARM','CLOCK'].map((w,i)=>'<div class="row'+(i?' w':'')+'" style="--d:'+(i*.8)+'s">'+w.split('').map(c=>dt(c,'s'+(i?' on':''))).join('')+'</div>').join('')+'<span class="dchip w" style="--d:2.2s">fire alarm · alarm clock</span></div>',
   pipes:()=>'<div class="dm col"><svg viewBox="0 0 132 92" width="132" height="92" fill="none" stroke="var(--c)" stroke-width="12" stroke-linecap="round" aria-hidden="true"><path d="M66 46H34Q18 46 18 30V18"/><path d="M66 46v22Q66 78 78 78H114"/><path class="w" style="--d:.8s" d="M66 46H98Q114 46 114 30V18"/><circle cx="66" cy="46" r="13" fill="#FFD43B" stroke-width="5"/></svg><span class="dok w" style="--d:1.5s">✓ All pipes flowing</span></div>',
-  globe:()=>'<div class="dm col"><span class="dscene">Where is Lima?</span><span class="dc">🌎<i class="ring w" style="--d:.8s"></i></span><span class="dok w" style="--d:1.5s">90 km away · +20</span></div>',
+  globe:()=>'<div class="dm col"><span class="dscene">Where is Lima?</span><span class="dc">'+pic('🌎')+'<i class="ring w" style="--d:.8s"></i></span><span class="dok w" style="--d:1.5s">90 km away · +20</span></div>',
   stack:()=>'<div class="dm col"><div class="row">'+dt('12','s')+'</div><div class="row">'+dt('5','s')+dt('7','s on w',.9)+'</div><div class="row">'+dt('2','s')+dt('3','s')+dt('4','s')+'</div><span class="dchip w" style="--d:1.6s">3 + 4 = 7</span></div>',
   safari:()=>'<div class="dm col"><div class="row">'+dt('1','s')+dt('2','s')+dt('3','s')+'</div><div class="row">'+dt('4','s')+dt('5','s')+dt('6','s')+'</div><div class="row">'+dt('7','s')+dt('8','s on w',.9)+'<span class="dt s" style="opacity:.25"></span></div><span class="dchip w" style="--d:1.4s">Slide 8 into place</span></div>',
   slip:()=>'<div class="dm col"><svg viewBox="0 0 150 90" width="170" aria-hidden="true"><rect x="3" y="3" width="126" height="84" rx="10" fill="none" stroke="currentColor" stroke-width="3" opacity=".35"/><rect x="14" y="36" width="50" height="20" rx="7" fill="#E5484D"/><rect x="78" y="32" width="20" height="50" rx="7" fill="#2F7CF6"/><path d="M106 46h34M130 37l10 9-10 9" fill="none" stroke="#E5484D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="dchip w" style="--d:1s">Blue down → red is free</span></div>',
@@ -106,7 +108,7 @@ const HOWTO={
     Points:['The odd one earns all 70, or less with a hint.','A wrong pick gets one more try, worth 40% of that.'],
     Tips:['Think about what each thing is, not what it looks like or where it lives.']},
   catch:{goal:'Tap the targets before they vanish, and leave the bombs alone.',
-    Instructions:['Tap Start. Targets keep popping up until the clock runs out.','They come faster and vanish sooner as the round goes on, and on every harder level.','From Medium up, 💣 bombs appear too. Don’t tap them.'],
+    Instructions:['Tap Start. Targets keep popping up until the clock runs out.','They come faster and vanish sooner as the round goes on, and on every harder level.','From Medium up, bombs appear too. Don’t tap them.'],
     Hints:['A hint gives you a tip. It’s free.'],
     Points:['The share of targets you caught, out of 70. Each bomb you tap costs 7.'],
     Tips:['Keep your eyes on the middle of the field so you notice every side.']},

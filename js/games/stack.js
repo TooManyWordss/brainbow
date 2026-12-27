@@ -30,6 +30,8 @@
     }
     return {n,v,shown:[...shown].sort((a,b)=>a-b)};
   };
+  /* the two keypad keys that aren't numbers */
+  const KEYS={'⌫':'<svg class="keyic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H9l-6.5-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>','→':'<svg class="keyic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13.5 5.5L20 12l-6.5 6.5"/></svg>'};
   IMPL.stack=function(el,preset){
     const raw=preset||GEN.stack(diffLv());
     const pyr=[{n:raw.n,v:raw.v.slice(),shown:new Set(raw.shown),T:triples(raw.n)}];
@@ -80,7 +82,7 @@
       }
       el.innerHTML='<div class="gwrap skwrap"><div class="skpyr" style="--n:'+P.n+';touch-action:manipulation">'+rows+'</div>'+
         gMsg('Tap a blank block, then type its number.')+
-        '<div class="skpad" style="touch-action:manipulation">'+['1','2','3','4','5','6','7','8','9','⌫','0','→'].map(k=>'<button class="tac skk num" data-k="'+k+'" style="touch-action:manipulation" aria-label="'+(k==='⌫'?'Delete':k==='→'?'Next blank':k)+'">'+k+'</button>').join('')+'</div></div>';
+        '<div class="skpad" style="touch-action:manipulation">'+['1','2','3','4','5','6','7','8','9','⌫','0','→'].map(k=>'<button class="tac skk num" data-k="'+k+'" style="touch-action:manipulation" aria-label="'+(k==='⌫'?'Delete':k==='→'?'Next blank':k)+'">'+(KEYS[k]||k)+'</button>').join('')+'</div></div>';
       cellBtns=Array(P.v.length);
       el.querySelectorAll('.skb').forEach(b=>{ cellBtns[+b.dataset.i]=b; });
       padBtns=[...el.querySelectorAll('.skk')];

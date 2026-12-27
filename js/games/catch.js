@@ -17,7 +17,7 @@
       ? {sec:preset.sec,gap:preset.gap,life:preset.life,bomb:preset.bomb||0,sz:preset.sz||54,waveSeed:preset.waveSeed||1}
       : GEN.catch(diffLv());
     const SZ=CFG.sz;
-    const GOOD=['⭐','🍎','🎈','💎','🦋','🍩'];
+    const GOOD=['⭐','🍎','🎈','💎','🦋','🍩'], TINT={'⭐':'#F5A524','🍎':'#E5484D','🎈':'#A163DB','💎':'#2F7CF6','🦋':'#0FB5AE','🍩':'#E8590C'};
     let ws=(CFG.waveSeed>>>0)||1;
     const wrand=()=>{
       ws=(ws+0x6D2B79F5)|0;
@@ -69,7 +69,8 @@
       }
       const b=document.createElement('button'); b.className='ctgt a-pop'+(bomb?' bomb':''); b.dataset.k=k; b.dataset.bomb=bomb?1:0;
       b.style.cssText='left:'+bx+'px;top:'+by+'px;width:'+SZ+'px;height:'+SZ+'px;font-size:'+Math.round(SZ*.55)+'px';
-      b.textContent=bomb?'💣':wpick(GOOD); A.appendChild(b);
+      const what=bomb?'💣':wpick(GOOD); b.innerHTML=pic(what); b.setAttribute('aria-label',bomb?'Bomb':'Target'); if(!bomb) b.style.setProperty('--t',TINT[what]);
+      A.appendChild(b);
       liveTargets.set(b,{x:bx,y:by,bomb});
       if(!bomb) spawned++;
       const life=CFG.life*pace(); b.dataset.at=gNow(); b.dataset.life=life;

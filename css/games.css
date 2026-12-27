@@ -107,6 +107,11 @@
 .lkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .lkgrid.many{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .lkc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;padding:8px 3px;text-align:center}
+/* picture icons (js/pics.js): one colour, sized by the text around them */
+.pic{display:block;width:1.15em;height:1.15em}
+.keyic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em}
+.abtn .keyic{margin-right:5px}
+.cbig .pic{display:inline-block;margin-right:8px;vertical-align:-.18em}
 .lkc .em{font-size:30px;line-height:1.1}
 .lkc .lw{font-family:var(--f-display);font-weight:800;font-size:clamp(11px,3.5vw,14px);letter-spacing:.01em}
 .lkgrid.many .lkc{min-height:66px;padding:8px 1px}
@@ -331,7 +336,7 @@
 .catcharea{position:relative;height:min(52vh,380px);border-radius:22px;background:rgba(0,0,0,.16);overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:manipulation;cursor:pointer}
 .catchgo{min-width:150px}
 .ctgt{position:absolute;border:0;border-radius:50%;background:var(--card);box-shadow:0 4px 0 rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s,opacity .2s}
-.ctgt.bomb{background:#343a40}
+.ctgt{color:var(--t,var(--ink))}.ctgt.bomb{background:#343a40;color:#fff}
 .ctgt.hit{transform:scale(1.35);opacity:0}
 .ctgt.boom{background:var(--bad);transform:scale(1.2)}
 .ctgt.gone{transform:scale(.4);opacity:0}

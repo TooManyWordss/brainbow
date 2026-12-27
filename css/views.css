@@ -52,6 +52,11 @@
 .up svg{width:8px;height:8px}
 .step .up{display:inline-flex;margin-left:5px;color:inherit}
 .flag{font-weight:400}
+/* flags are drawn, not emoji: Windows has no flag emoji and showed letters. A hairline keeps white flags visible on white */
+.flagic{display:inline-block;width:1.1em;height:1.1em;border-radius:50%;vertical-align:-.18em;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+.flagic.none{color:var(--mut);box-shadow:none}
+.lbname .flagic,.avname .flagic{margin-left:2px}
+.seg .flagic{margin-right:6px}
 
 .lbcard{padding:0;overflow:hidden}
 .lbrow{display:flex;align-items:center;gap:var(--s3);min-height:56px;padding:var(--s2) var(--s4);border-bottom:1px solid var(--line)}
