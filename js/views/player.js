@@ -26,10 +26,10 @@ function playerHTML(){
       '<div class="au-card"><div class="au-err" id="plErr" role="alert" hidden></div>'+
         '<div class="au-flds">'+
           '<div class="au-fld"><label class="au-lbl" for="plName">Player name</label>'+
-            '<div class="au-name-row"><button type="button" class="au-flag-btn" id="plFlagBtn" data-act="plflags" aria-expanded="false" aria-controls="plFlags" aria-label="Choose your country">'+esc(pl.flag)+'</button>'+
+            '<div class="au-name-row"><button type="button" class="au-flag-btn" id="plFlagBtn" data-act="plflags" aria-expanded="false" aria-controls="plFlags" aria-label="Choose your country">'+flagIcon(pl.flag)+'</button>'+
             '<input class="au-inp" id="plName" type="text" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Up to 16 letters" value="'+(unnamed()?'':esc(S.name))+'"></div>'+
             '<div class="au-flags" id="plFlags" role="group" aria-label="Country" hidden>'+FLAGS.map(x=>
-              '<button type="button" class="au-flag'+(pl.flag===x?' on':'')+'" data-act="plflag" data-k="'+x+'" aria-pressed="'+(pl.flag===x)+'">'+x+'</button>').join('')+'</div></div>'+
+              '<button type="button" class="au-flag'+(pl.flag===x?' on':'')+'" data-act="plflag" data-k="'+x+'" aria-pressed="'+(pl.flag===x)+'" aria-label="'+countryName(x)+'">'+flagIcon(x)+'</button>').join('')+'</div></div>'+
           '<div class="au-fld"><span class="au-lbl" id="plGen">Gender <span class="au-opt">(only you see this)</span></span>'+genderSeg(pl.gender,'plgender','plGen')+'</div>'+
         '</div>'+
         '<button type="submit" class="btn primary block au-submit" id="plSave">'+(pl.first?'Start playing':'Save')+'</button>'+
@@ -38,7 +38,7 @@ function playerHTML(){
 
 function drawTag(){
   const v=$('#plName').value.trim();
-  $('#plTag').innerHTML='<span class="'+(v?'':'muted')+'">'+(v?esc(v):'Your name')+'</span> <span class="flag">'+esc(pl.flag)+'</span>';
+  $('#plTag').innerHTML='<span class="'+(v?'':'muted')+'">'+(v?esc(v):'Your name')+'</span> <span class="flag">'+flagIcon(pl.flag)+'</span>';
 }
 function drawLook(pop){
   const h=$('#plAv'); h.innerHTML=avatarHTML(lookAvatar(),'big',S.premium); AV3D.hydrate();
@@ -108,7 +108,7 @@ onAct({
   plclose:()=>{ sfx('tap'); closePlayer(); },
   pllook:()=>{ nextLook(); drawLook(true); sfx('tap'); },
   plflags:()=>{ plFlags($('#plFlags').hidden); sfx('tap'); },
-  plflag:d=>{ pl.flag=d.k; $('#plFlagBtn').textContent=d.k; $$('.au-flag',pl.el).forEach(x=>{ const on=x.dataset.k===d.k; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on); });
+  plflag:d=>{ pl.flag=d.k; $('#plFlagBtn').innerHTML=flagIcon(d.k); $$('.au-flag',pl.el).forEach(x=>{ const on=x.dataset.k===d.k; x.classList.toggle('on',on); x.setAttribute('aria-pressed',on); });
     plFlags(false); drawTag(); sfx('tap'); },
   plgender:d=>{ pl.gender=d.k; $$('.gseg button',pl.el).forEach(x=>{ const on=x.dataset.k===d.k; x.classList.toggle('on',on); x.setAttribute('aria-checked',on); });
     if(pl.look&&!lookPool().includes(pl.look)){ nextLook(); drawLook(true); } sfx('tap'); },

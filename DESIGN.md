@@ -72,6 +72,8 @@ the tab marker.
 - **State card** (empty, offline, error). Avatar, what happened, one next step. Say what is safe ("Your scores are safe on
   this device").
 - **Icons.** 24px grid, round ends, `currentColor`. No emoji as interface icons.
+- **Pictures and flags.** No emoji on screen anywhere. Puzzles still store one as the picture's name; `pic()` draws it as a
+  one-colour icon and `flagIcon()` draws a round flag (js/pics.js). A new emoji in a game needs `scripts/gen-pics.mjs` run again.
 
 ## 5. Screens at a glance
 

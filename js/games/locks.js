@@ -212,7 +212,7 @@
       if(L.clues.every(cl=>cl[1](v))){
         const pts=Math.max(30,100-hints*20); busy=true; stopHold();
         patch('Unlocked!','ok',roll);
-        gLater(()=>stageClear('🔓 Lock opened',gPts(pts),()=>{
+        gLater(()=>stageClear(pic('🔓')+'Lock opened',gPts(pts),()=>{
           total+=pts; li++; if(li<levels.length) start(); else showResult(Math.round(total));
         },380),60);
         return;

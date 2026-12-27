@@ -20,7 +20,7 @@ const CROWN='<svg class="crown" viewBox="0 0 32 26" aria-hidden="true"><path cla
 function lbRowHTML(r,i,up){
   const me = UID && r.id===UID;
   return '<div class="lbrow'+(me?' me':'')+'"'+(me?' data-me':'')+'><span class="rk num">'+(i<0?'–':i+1)+(up?upHTML(up):'')+'</span>'+avatarHTML(r.avatar,'',r.premium)+
-    '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></span>'+
+    '<span class="lbwho"><span class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+flagIcon(r.flag)+'</span></span>'+
     '<span class="lbsub num">'+(me?'<b>You</b> · ':'')+'Mind '+(r.iq||100)+'</span></span>'+
     '<span class="lbpts num"><b>'+(r.points||0).toLocaleString()+'</b> <span class="muted small">pts</span></span></div>';
 }
@@ -60,7 +60,7 @@ function lbChase(rows,scope){
 function vLive(){
   const scope=(typeof lbScope!=='undefined'&&lbScope)?lbScope:'global';
   const isRest=typeof CLOUD!=='undefined'&&CLOUD&&CLOUD.mode==='rest';
-  const countryLbl=(S.flag&&S.flag!=='🌐')?esc(S.flag)+' Country':'Country';
+  const countryLbl=(S.flag&&S.flag!=='🌐')?flagIcon(S.flag)+'Country':'Country';
   const scopeSeg='<div class="seg seg3" role="radiogroup" aria-label="Leaderboard scope" style="margin-bottom:var(--s3)">'+
     [['global','Worldwide'],['country',countryLbl],['weekly','This week']].map(([k,n])=>
       '<button role="radio" aria-checked="'+(scope===k)+'" class="'+(scope===k?'on':'')+'" data-act="lbscope" data-k="'+k+'">'+n+'</button>'
@@ -85,7 +85,7 @@ function vLive(){
   } else if(!rows){
     body=lbSkeleton('Loading the leaderboard');
   } else if(rows.length===0){
-    const emptyTitle=scope==='country'?'No players from '+esc(S.flag||'🌐')+' yet':
+    const emptyTitle=scope==='country'?'No players from your country yet':
       scope==='weekly'?'No scores this week yet':'No one is on the board yet';
     const emptySent=scope==='weekly'?'Solve a puzzle today to take first place.':
       'Solve a puzzle today and yours will be the first name here.';
@@ -97,7 +97,7 @@ function vLive(){
     /* a podium: the three stand on steps, and the steps stand on the list */
     body = '<div class="podium">'+podOrder.map(i=>{
       const r=top[i], me=UID&&r.id===UID; return '<div class="pod '+cls[i]+'"'+(me?' data-me':'')+'><div class="podwho">'+(i===0?CROWN:'')+avatarHTML(r.avatar,'',r.premium)+
-        '<div class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+esc(r.flag||'')+'</span></div><div class="pts num"><b>'+(r.points||0).toLocaleString()+'</b> pts</div></div>'+
+        '<div class="lbname">'+esc(r.name||'Player')+' <span class="flag">'+flagIcon(r.flag)+'</span></div><div class="pts num"><b>'+(r.points||0).toLocaleString()+'</b> pts</div></div>'+
         '<div class="step num">'+(i+1)+(me?'<small>You'+(up?upHTML(up):'')+'</small>':'')+'</div></div>';
     }).join('')+'</div>'+
     '<div class="card lbcard">'+rest.map((r,i)=>lbRowHTML(r,i+3,i+3===mine?up:0)).join('')+(rest.length? '':'<div class="lbmore">More players will appear here as they join.</div>')+'</div>';
@@ -106,13 +106,13 @@ function vLive(){
       const exactRank=(typeof lbMe!=='undefined'&&lbMe&&lbMe.rank>0)?Number(lbMe.rank):null;
       const myIdx=exactRank?exactRank-1:-1;
       const myMsg=S.rankHidden?'This account is hidden from Ranks.':exactRank
-        ?(scope==='country'?'Your rank among players from '+esc(S.flag||'🌐')+'.':scope==='weekly'?'Your rank over the last 7 days.':'Your global rank across all players.')
+        ?(scope==='country'?'Your rank among players from your country.':scope==='weekly'?'Your rank over the last 7 days.':'Your global rank across all players.')
         :pending?'Your latest scores are uploading.'
         :(scope==='weekly'?'Solve a puzzle this week to claim your spot.':'Solve a puzzle to claim your spot.');
       body = '<div class="card lbcard" style="margin-bottom:var(--s3)">'+lbRowHTML(meRow(), myIdx)+'<div class="lbmore" style="padding-top:var(--s1)">'+myMsg+'</div></div>'+body;
     }
   }
-  const liveNote=pending?'Your latest scores are uploading.':scope==='country'?'Showing top players from '+esc(S.flag||'🌐')+'.':
+  const liveNote=pending?'Your latest scores are uploading.':scope==='country'?(S.flag&&S.flag!=='🌐'?'Showing the top players from your country.':'Pick your country in Profile to see its players.'):
     scope==='weekly'?(isRest?'Points earned over the last 7 days.':'Weekly rankings require cloud sync; showing worldwide scores.'):
     'Counts puzzles opened while online.';
   const note = S.prefs.needSignIn?'<p class="lbnote">Sign in again in Profile to count for Ranks.</p>':

@@ -85,7 +85,7 @@
     el.innerHTML='<div class="gwrap">'+
       '<div class="gcue">Tap the odd one out</div>'+
       '<div class="oddgrid c'+cols+'" style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+Q.items.map((it,i)=>
-        '<button class="tac oddb" data-i="'+i+'"><span class="em">'+it[0]+'</span><span>'+it[1]+'</span></button>'
+        '<button class="tac oddb" data-i="'+i+'"><span class="em">'+pic(it[0])+'</span><span>'+it[1]+'</span></button>'
       ).join('')+'</div>'+
       gMsg('')+'</div>';
     wrapEl=el.querySelector('.gwrap');

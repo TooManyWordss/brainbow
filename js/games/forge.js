@@ -99,7 +99,7 @@
           if(f!=null){ const k=placed[f].findIndex(x=>x[0]===r&&x[1]===c);
             return '<button class="gcell fill drg'+(f===freshP?' a-pop':'')+'" data-rc="'+r+','+c+'" style="--pc:'+PCOL[f]+';animation-delay:'+(k*45)+'ms" aria-label="Placed piece, tap to lift"></button>'; }
           return '<button class="gcell'+(g?' guide':'')+'" data-rc="'+r+','+c+'" aria-label="'+(g?'Target cell':'Empty cell')+'"></button>'; }).join('')+'</div>'+
-        gMsg(msg,kind)+gBar([['undo','Undo',!hist.length||busy],['clear','Clear',!anyPlaced||busy]],[['rot','↻ Rotate',!canRot||busy]])+'</div>';
+        gMsg(msg,kind)+gBar([['undo','Undo',!hist.length||busy],['clear','Clear',!anyPlaced||busy]],[['rot','<svg class="keyic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4v5.4h-5.4"/></svg>Rotate',!canRot||busy]])+'</div>';
       freshP=-1; shakeG=false;
     }
     function checkWin(){ const o=occ(); return levels[li].guides.every(g=>o[g[0]+','+g[1]]!=null); }
