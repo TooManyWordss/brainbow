@@ -32,7 +32,7 @@ def has_colour_bg(decls):
     for p, v in decls:
         if p in ('background', 'background-color'):
             vv = v.strip()
-            if re.search(r'var\(--(c|good|bad|accent|star|coin)|#(?!fff\b|ffffff\b)[0-9a-fA-F]{3,8}|color-mix', vv) and 'rgba(0,0,0' not in vv.replace(' ', ''):
+            if re.search(r'var\(--(c|good|bad|accent|star|coin)|#(?!fff\b|ffffff\b)[0-9a-fA-F]{3,8}|color-mix|rgba\(24,18,44', vv) and 'rgba(0,0,0' not in vv.replace(' ', ''):
                 return True
     return False
 
@@ -111,6 +111,7 @@ TAIL = """
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
 #gameovl .btn.ibig,#gameovl .btn.primary:not(:disabled){background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+@media (hover:hover){#gameovl .btn.ibig:not(:disabled):hover,#gameovl .btn.primary:not(:disabled):hover{background:color-mix(in srgb,var(--c) 90%,#000)}}
 /* states keep their own colours. The base rules above are scoped with #gameovl, so without these lines they would
    win over a filled slot, a matched letter, a wrong answer or a chosen tab (white words on white in dark mode) */
 #gameovl .tts.full,#gameovl .lslot.full{background:var(--card);border-color:var(--line)}

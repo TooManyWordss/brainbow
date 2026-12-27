@@ -4,8 +4,8 @@ const DEF = ()=>({v:1,name:'Player',flag:'🌐',gender:null,avatar:AV_DEFAULT(),
   owned:{f:[],a:[],b:[0],i:[]},premium:false,best:{},solved:0,streakN:0,streakLast:'',
   streakFreezes:1,streakFreezeMonth:'',frozenDates:[],
   today:{d:'',ids:[]},days:{},time:{},xp:{},intelPerf:{},replays:{},selfEval:null,updated:0,diff:1,hist:{},
-  /* device-only settings (never synced): theme, sound/haptics, intro/auth seen, avatarMode ('bust'|'head'|'full') */
-  prefs:{theme:'system',sound:true,haptics:true,seenIntro:false,seenAuth:false,avatarMode:'bust'},
+  /* device-only settings (never synced): theme, look (game theme), sound/haptics, intro/auth seen, avatarMode ('bust'|'head'|'full') */
+  prefs:{theme:'system',look:'grey',sound:true,haptics:true,seenIntro:false,seenAuth:false,avatarMode:'bust'},
   /* account info (local + updated from /v1/me/bootstrap or auth responses) */
   account:{provider:'guest',email:null},
   /* from the server: points that count for Ranks (plays it saw start), hidden from Ranks, may use the demo shop */

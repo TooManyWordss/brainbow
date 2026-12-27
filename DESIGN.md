@@ -25,7 +25,7 @@ quiet so that the puzzles stand out and the player can concentrate.
 | No intelligence labels on a game's start screen | Wordmark, difficulty, goal, Play |
 | No Share or Next on results | Continue and Play again |
 | No gradients, glow, glass, heavy shadows or ornaments | Includes looping shine effects. One exception: the tab bar on phones is glass (see below), nothing else is |
-| Game screens are light or dark grey, not the game's colour | `#F1F1F4` and `#383843`. On dark grey the wordmark is white |
+| Game screens are light or dark grey by default | `#F1F1F4` and `#383843`. On dark grey the wordmark is white. Players can pick another game theme (section 3) |
 
 ## 3. Tokens (`css/theme.css`)
 
@@ -41,7 +41,18 @@ quiet so that the puzzles stand out and the player can concentrate.
 | `--gold` `--coin` | gold as text, the coin itself |
 | `--c` | the current game's colour, on its own screens only |
 
-Inside a game, use `--g-bg --g-ink --g-mut --g-chip` so that both greys work.
+Inside a game, use `--g-bg --g-ink --g-mut --g-chip` for what is on the table and `--card --ink --line --lipn` for the pieces, so
+that every game theme works.
+
+**Game themes (`css/looks.css`).** Picked in Profile, saved on the device, each with a light and a dark version. A theme only
+swaps the variables above, never the layout. The app around the games stays the same.
+
+| Theme | Table | Pieces |
+|---|---|---|
+| Grey (default) | neutral grey | white, or dark in dark mode |
+| Colour | a pale or deep shade of the game's own colour | white, or ivory in dark mode |
+| Midnight | lilac or indigo, the same for every game | white, or lifted indigo in dark mode |
+| Ivory | warm paper or near-black | ivory |
 
 **Type.** Bricolage Grotesque (`--f-display`) for the wordmark, headings, big numbers and buttons in games. Figtree
 (`--f-body`) for everything else. Large display text is tightened (about -.04em at 34px and up, -.02em around 20px).
@@ -121,5 +132,6 @@ dashes. Never blame the player.
 - `css/gray.css` is generated. Change `scripts/gen_gray.py`, `css/games.css`, `css/play.css` or `css/refine.css`, then run
   `python scripts/gen_gray.py .`. Never edit the output, and regenerate it after a merge conflict.
 - A new game needs an entry in `js/data.js` with a colour that fits its place in the rainbow and gives white text at least
-  4.5:1 where it carries small text, a wordmark, a goal of one sentence, and every state checked on both greys.
+  4.5:1 where it carries small text, a wordmark, a goal of one sentence, and every state checked in all four game
+  themes, light and dark.
 - Check 320, 390 and 1280px, light and dark, reduced motion, and keyboard focus before calling a screen done.

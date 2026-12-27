@@ -302,7 +302,7 @@ function resetLocalPlayer(){
   lbRows=null; lbMe=null; lbLoaded=false; lbLive=false; lbErr=null;
   const prev=S.prefs||{};
   S=DEF();
-  ['theme','sound','haptics','avatarMode'].forEach(k=>{ if(prev[k]!==undefined) S.prefs[k]=prev[k]; });
+  ['theme','look','sound','haptics','avatarMode'].forEach(k=>{ if(prev[k]!==undefined) S.prefs[k]=prev[k]; });
   S.prefs.seenIntro=true; S.prefs.seenAuth=true;
   if(typeof freshToday==='function') freshToday();
   if(typeof avLeave==='function') avLeave();

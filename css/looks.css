@@ -1,0 +1,69 @@
+/* ---------- game themes: what the puzzles are played on ----------
+   Grey is the default and lives in gray.css. The three here only swap its colours, so every game keeps its layout.
+   Picked in Profile (js/settings.js): <html data-look="colour|midnight|ivory">, and data-dark while the app is dark.
+   The same variables paint the little previews (.lkpv), so a preview can't drift from its theme.
+   --c is the game's own colour. */
+.lkpv{--c:#2F6FD6}
+.lkpv.grey{--g-bg:#F1F1F4;--card:#fff;--line:#E6E1D6;--lipn:#D8D1C3;--g-ink:#1D1A2C}
+:root[data-dark] .lkpv.grey{--g-bg:#383843;--card:#1C192B;--line:#2F2B44;--lipn:#0B0914;--g-ink:#F2F1F6}
+
+/* colour: a deep (or pale) shade of the game's own colour under ivory pieces */
+:root[data-look="colour"] #gameovl,.lkpv.colour{
+  --g-bg:color-mix(in srgb,var(--c) 17%,#FBFAF8);--g-chip:color-mix(in srgb,var(--c) 27%,#F6F4F0);--g-mut:color-mix(in srgb,var(--c) 30%,#2E2A3A);
+  --card:#fff;--line:color-mix(in srgb,var(--c) 26%,#F2F0EC);--line-2:color-mix(in srgb,var(--c) 38%,#EAE7E0);--lipn:color-mix(in srgb,var(--c) 40%,#E0DDD6);--g-ink:#1A1628}
+/* midnight: one indigo for every game, pieces lifted above it */
+:root[data-look="midnight"] #gameovl,.lkpv.midnight{
+  --g-bg:#DDD6F5;--g-chip:#CBC1EC;--g-mut:#4F4670;--card:#fff;--line:#C6BCE8;--line-2:#AFA3DA;--lipn:#A99CD6;--g-ink:#1A1338}
+:root[data-dark][data-look="midnight"] #gameovl,:root[data-dark] .lkpv.midnight{
+  --g-bg:#14112A;--g-chip:#2A2450;--g-mut:#B2ABD6;--card:#383063;--inset:#1F1B3A;--line:#544A8A;--line-2:#6A5FA6;--lipn:#090716;--g-ink:#F8F6FF}
+/* ivory: near-black, or warm paper, under ivory pieces */
+:root[data-look="ivory"] #gameovl,.lkpv.ivory{
+  --g-bg:#E6DFD0;--g-chip:#D6CCB8;--g-mut:#5A5447;--card:#FFFDF8;--line:#D2C8B4;--line-2:#BFB49C;--lipn:#B9AD93;--g-ink:#1B1830}
+
+/* ivory pieces on a dark table: what is printed on a piece uses the light theme's ink and colours,
+   what is printed on the table stays pale (--g-ink) */
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl,:root[data-dark] :is(.lkpv.colour,.lkpv.ivory){
+  --card:#F7F4EE;--ink:#1B1830;--mut:#5B5772;--inset:#E9E4DA;--line:#DDD6CA;--line-2:#CFC7B8;--g-ink:#FBF9F5}
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl{
+  --good:#187D4B;--bad:#C6332D;
+  --w1:#D93B30;--w3:#BD5A00;--w7:#268634;--w6:#0A826D;--w8:#0A79A8;--w2:#2563D8;--w4:#6F45DC;--w5:#C82E72}
+:root[data-dark][data-look="ivory"] #gameovl,:root[data-dark] .lkpv.ivory{
+  --g-bg:#17161C;--g-chip:#2E2C36;--g-mut:#ABA69C;--lipn:#ADA38F}
+:root[data-dark][data-look="colour"] #gameovl,:root[data-dark] .lkpv.colour{
+  --g-bg:color-mix(in srgb,var(--c) 22%,#0F0E14);--g-chip:color-mix(in srgb,var(--c) 30%,#26242E);--g-mut:color-mix(in srgb,var(--c) 18%,#D3CFDB);
+  --lipn:color-mix(in srgb,var(--c) 30%,#B9B4AB)}
+
+/* the same shades at one even depth for every colour, where the browser can work them out */
+@supports (color:oklch(from red .5 .1 h)){
+  :root[data-look="colour"] #gameovl,.lkpv.colour{
+    --g-bg:oklch(from var(--c) .915 .034 h);--g-chip:oklch(from var(--c) .855 .046 h);--g-mut:oklch(from var(--c) .42 .05 h);
+    --line:oklch(from var(--c) .85 .045 h);--line-2:oklch(from var(--c) .78 .05 h);--lipn:oklch(from var(--c) .74 .065 h)}
+  :root[data-dark][data-look="colour"] #gameovl,:root[data-dark] .lkpv.colour{
+    --g-bg:oklch(from var(--c) .235 .042 h);--g-chip:oklch(from var(--c) .335 .05 h);--g-mut:oklch(from var(--c) .77 .03 h);
+    --line:#DDD6CA;--line-2:#CFC7B8;--lipn:oklch(from var(--c) .70 .045 h)}
+}
+
+/* ivory on dark: right and wrong said on the table itself need the pale versions */
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl :is(.gpill.good b,.pmatch){color:#46C886}
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl .gpill.bad b{color:#F2746C}
+/* and a piece that is switched off sinks into the table instead of turning grey */
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl :is(.tac:disabled:not(.good,.bad,.ok,.sel,.done,.tts),.trailgrid .preview-decoy){
+  opacity:1;background:var(--g-chip);border-color:transparent;color:var(--g-mut);box-shadow:none}
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl .trailgrid .preview-decoy{border-color:color-mix(in srgb,var(--g-ink) 28%,transparent)}
+:root[data-dark]:is([data-look="colour"],[data-look="ivory"]) #gameovl .trailgrid .preview-decoy .ttag{color:#F2746C}
+/* midnight: shapes and marks in the game's colour are lit up, or they'd sink into the indigo */
+:root[data-dark][data-look="midnight"] #gameovl{--c-lit:color-mix(in srgb,var(--c) 54%,#fff);--bad:#FF928B}
+:root[data-dark][data-look="midnight"] #gameovl :is(.gcell.guide,.shp){--c:var(--c-lit)}
+:root[data-dark][data-look="midnight"] #gameovl .chrow.given .cht{color:color-mix(in srgb,var(--ct) 82%,#fff)}
+
+/* ---- the picker in Settings ---- */
+.setrow.lkrow{flex-direction:column;align-items:stretch;gap:var(--s2);padding:var(--s3) 0}
+.lkset{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s2)}
+.lkset button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0 0 2px;font-size:12.5px;font-weight:650;color:var(--mut);border-radius:var(--r-md)}
+.lkset button.on{color:var(--ink)}
+.lkpv{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:56px;border-radius:var(--r-md);background:var(--g-bg);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--g-ink) 12%,transparent);transition:transform var(--d-1) var(--press)}
+.lkpv i{display:grid;place-items:center;width:22px;height:24px;border-radius:6px;background:var(--card);border:1px solid var(--line);box-shadow:0 2px 0 var(--lipn);
+  color:var(--ink);font:800 12px/1 var(--f-display)}
+.lkset button.on .lkpv{outline:2px solid var(--accent);outline-offset:2px}
+.lkset button:active .lkpv{transform:scale(.97)}
