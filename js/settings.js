@@ -3,6 +3,9 @@
    Loaded right after ui.js (S is ready), so the saved theme applies before the first view is drawn. */
 
 /* theme: 'light' / 'dark' pin the look; 'system' follows the phone. The browser bar colour follows too. */
+/* game themes: the ground and the pieces inside a puzzle (css/looks.css). Free for everyone; grey is the default */
+const GAME_THEMES=[['grey','Grey'],['colour','Colour'],['midnight','Midnight'],['ivory','Ivory']];
+const gameTheme=()=>GAME_THEMES.some(x=>x[0]===S.prefs.look)?S.prefs.look:'grey';
 const THEME_BAR={light:'#F5F3EE',dark:'#100F17'};
 function applyTheme(){
   const t=S.prefs.theme, root=document.documentElement;
@@ -12,6 +15,7 @@ function applyTheme(){
     const dark=/dark/.test(m.media||'');
     m.content=(t==='system'||!bg)?THEME_BAR[dark?'dark':'light']:bg; });
   const isDark=t==='dark'||(t!=='light'&&!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));
+  root.toggleAttribute('data-dark',isDark); root.dataset.look=gameTheme();
   if(typeof NATIVE!=='undefined'&&NATIVE&&typeof NATIVE.setStatusBarTheme==='function') NATIVE.setStatusBarTheme(isDark);
 }
 applyTheme();
@@ -64,6 +68,9 @@ function settingsHTML(){
       '<div class="setrow"><span class="lbl" id="themelbl">Appearance</span>'+
         '<div class="seg seg3" role="radiogroup" aria-labelledby="themelbl">'+[['system','System'],['light','Light'],['dark','Dark']].map(([k,n])=>
           '<button role="radio" aria-checked="'+(th===k)+'" class="'+(th===k?'on':'')+'" data-act="theme" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>'+
+      '<div class="setrow lkrow"><span class="lbl" id="looklbl">Game theme</span>'+
+        '<div class="lkset" role="radiogroup" aria-labelledby="looklbl">'+GAME_THEMES.map(([k,n])=>{ const on=k===gameTheme();
+          return '<button role="radio" aria-checked="'+on+'" class="'+(on?'on':'')+'" data-act="look" data-k="'+k+'"><span class="lkpv '+k+'" aria-hidden="true"><i>A</i><i>7</i></span>'+n+'</button>'; }).join('')+'</div></div>'+
       (AV3D.ok?'<div class="setrow"><span class="lbl" id="avmlbl">Avatar view</span>'+
         '<div class="seg seg3" role="radiogroup" aria-labelledby="avmlbl">'+[['head','Head'],['bust','Half'],['full','Full']].map(([k,n])=>
           '<button role="radio" aria-checked="'+(am===k)+'" class="'+(am===k?'on':'')+'" data-act="avmode" data-k="'+k+'">'+n+'</button>').join('')+'</div></div>':'')+
@@ -108,6 +115,8 @@ async function deleteAccount(btn){
 onAct({
   theme:d=>{ if(!['system','light','dark'].includes(d.k)) return; S.prefs.theme=d.k; storeLocal(); applyTheme();
     $$('#setcard [data-act="theme"]').forEach(b=>{ const on=b.dataset.k===d.k; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }); },
+  look:d=>{ if(!GAME_THEMES.some(x=>x[0]===d.k)) return; S.prefs.look=d.k; storeLocal(); applyTheme(); sfx('tap');
+    $$('#setcard [data-act="look"]').forEach(b=>{ const on=b.dataset.k===d.k; b.classList.toggle('on',on); b.setAttribute('aria-checked',on); }); },
   pref:(d,el)=>{ const k=d.k;
     if(k==='adminAll'){ if(!isAdmin()) return; S.prefs.adminAll=!S.prefs.adminAll; storeLocal(); el.setAttribute('aria-checked',S.prefs.adminAll); sfx('tap');
       toast(S.prefs.adminAll?'Today shows all '+GAMES.length+' games':'Today shows the daily '+BOARD_MAX); return; }

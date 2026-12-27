@@ -64,7 +64,6 @@
 #gameovl .spk{border:3px solid var(--g-ink);color:color-mix(in srgb,var(--g-ink) 92%,transparent)}
 #gameovl .sfb{background:color-mix(in srgb,var(--g-sh) 28%,transparent);box-shadow:none}
 #gameovl .sft{box-shadow:none}
-#gameovl .sft b{color:var(--g-ink)}
 #gameovl .slb{background:color-mix(in srgb,var(--g-sh) 26%,transparent);box-shadow:none}
 #gameovl .slc::after{background:color-mix(in srgb,var(--g-ink) 9%,transparent)}
 #gameovl .slk span{box-shadow:none}
@@ -141,6 +140,7 @@
 #gameovl .pbtn.phint .hcost{color:var(--g-mut)}
 /* main button in the game's colour, secondary as an ink outline */
 #gameovl .btn.ibig,#gameovl .btn.primary:not(:disabled){background:var(--c);color:#fff;--lip:color-mix(in srgb,var(--c) 60%,#000)}
+@media (hover:hover){#gameovl .btn.ibig:not(:disabled):hover,#gameovl .btn.primary:not(:disabled):hover{background:color-mix(in srgb,var(--c) 90%,#000)}}
 /* states keep their own colours. The base rules above are scoped with #gameovl, so without these lines they would
    win over a filled slot, a matched letter, a wrong answer or a chosen tab (white words on white in dark mode) */
 #gameovl .tts.full,#gameovl .lslot.full{background:var(--card);border-color:var(--line)}
