@@ -76,8 +76,6 @@
 #gameovl .cnb{box-shadow:none}
 #gameovl .cnc:focus-visible{outline:3px solid var(--g-ink)}
 #gameovl .cnlives .on svg{stroke:var(--g-ink)}
-#gameovl .cnsw{background:color-mix(in srgb,var(--g-sh) 28%,transparent)}
-#gameovl .cnsw button{color:var(--g-ink)}
 #gameovl .llq{background:color-mix(in srgb,var(--g-ink) 13%,transparent);box-shadow:none}
 #gameovl .llword{color:var(--g-ink)}
 #gameovl .llwheel{background:color-mix(in srgb,var(--g-sh) 26%,transparent);box-shadow:none}
@@ -155,7 +153,6 @@
 #gameovl .dropzone.dropover{border-color:var(--c)}
 #gameovl .pips i.done,#gameovl .seqdots i.done{background:var(--g-ink)}
 #gameovl .pdots i.now{background:#FFD43B}
-#gameovl .cnsw button.on{color:#2B2140}
 #gameovl .llword.on,#gameovl .lll.on{color:#23305C}
 #gameovl .llq.on{background:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
 #gameovl .ppc.on .ppshine{stroke:transparent}

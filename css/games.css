@@ -485,10 +485,6 @@
 .cncount{display:inline-flex;align-items:center;gap:5px}.cncount .cnf{width:30px;height:30px;margin-right:2px}
 .cnlives{display:inline-flex;gap:4px}.cnlives i{width:22px;height:22px;display:block}.cnlives svg{display:block;fill:rgba(0,0,0,.28)}.cnlives .on svg{fill:#FF8095;stroke:#fff;stroke-width:1.6}
 .cntool{display:flex;justify-content:center;align-items:center;gap:14px}
-.cnsw{display:flex;padding:4px;gap:4px;border-radius:99px;background:rgba(0,0,0,.28)}
-.cnsw button{display:flex;align-items:center;gap:6px;min-height:46px;padding:0 16px 0 12px;border:0;border-radius:99px;background:none;color:#fff;font:800 16px/1 var(--f-display);cursor:pointer}
-.cnsw button.on{background:#fff;color:#2B2140}
-.cnsw svg{width:28px;height:28px}
 /* Letter Loop */
 #gbody>.llwrap{gap:8px}
 .llg{--g:4px;--q:clamp(20px,min(calc((100vw - 36px - (var(--w) - 1)*var(--g))/var(--w)),calc((100dvh - 478px - (var(--h) - 1)*var(--g))/var(--h))),44px);display:grid;grid-template-columns:repeat(var(--w),var(--q));grid-auto-rows:var(--q);gap:var(--g);justify-content:center;margin:0 auto}
