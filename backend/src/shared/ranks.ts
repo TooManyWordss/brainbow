@@ -23,7 +23,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   pipes: [15, 30, 50, 70, 95],
   globe: [12, 14, 16, 18, 20],
   chain: [40, 50, 65, 80, 100],
-  stack: [20, 40, 60, 80, 100],
+  stack: [40, 60, 80, 100, 130],
   spill: [30, 40, 50, 60, 75],
   safari: [45, 90, 150, 220, 300],
   slip: [30, 60, 100, 160, 240],

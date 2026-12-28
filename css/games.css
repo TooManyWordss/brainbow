@@ -408,9 +408,11 @@
 .skb.blank{background:rgba(255,255,255,.22);color:#fff;box-shadow:none;border-color:rgba(255,255,255,.5);border-style:dashed}
 .skb.sel{border-color:#FFD43B;border-style:solid;box-shadow:0 0 0 3px rgba(255,212,59,.45)}
 .skb:disabled{cursor:default}
-.skpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(100%,300px);margin:0 auto}
-.skk{min-height:48px;font-size:20px;font-family:var(--f-display);font-weight:800}
-@media (max-height:680px){.skpad{grid-template-columns:repeat(6,1fr);gap:6px;width:100%}.skk{min-height:44px;padding:0}.skrow,.skpyr{gap:4px}.skb{height:38px}}
+.skbank{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:348px;margin:0 auto}
+.skbank .ntile{flex:0 0 50px;height:44px;font-size:18px}
+.skbank .held{border-color:#FFD43B;box-shadow:0 0 0 3px rgba(255,212,59,.45)}
+@media (max-height:680px){.skrow,.skpyr{gap:4px}.skb{height:38px}.skbank{gap:6px}.skbank .ntile{height:40px;flex-basis:44px;font-size:17px}}
+@media (max-height:600px){.skb{height:31px}.skwrap{gap:6px}.skbank{gap:5px}.skbank .ntile{height:34px;flex-basis:42px;font-size:16px}}
 /* Color Spill */
 .spgrid{display:grid;grid-template-columns:repeat(var(--n),1fr);width:min(100%,336px);aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 6px 0 rgba(0,0,0,.18)}
 .spc{display:block;transition:background-color .25s}
@@ -507,7 +509,7 @@
 /* results: how the score splits into solving and speed */
 
 /* Fast-response & QoL polish across puzzles */
-.digits,.steppers,.stepper,.stepper .pm .tac,.ppgrid,.ppc,.skpyr,.skpad,.skb,.skk,.sppal,.spk,.oddb{touch-action:manipulation}
+.digits,.steppers,.stepper,.stepper .pm .tac,.ppgrid,.ppc,.skpyr,.skb,.sppal,.spk,.oddb{touch-action:manipulation}
 .digits .tac.cur{border-color:#FFD43B;box-shadow:0 3px 0 color-mix(in srgb,#FFD43B 55%,#000),0 0 0 2px rgba(255,212,59,.45)}
 .digits .tac.pressed,.stepper .pm .tac.pressed{transform:translateY(2px);box-shadow:0 1px 0 var(--lipn)}
 .chrow.now.bad .chin.filled{border-color:var(--bad);color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}

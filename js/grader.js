@@ -1002,8 +1002,8 @@ var GRADE_UTIL;
      ================================================================ */
   G.stack=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_N=[4,5,5,6,6][L];
-    if(!p||!p.n||!Array.isArray(p.v)||!p.shown){
+    const EXP_N=[5,5,5,6,6][L], EXP_X=[4,5,6,5,6][L]; /* same as b and x in js/games/stack.js */
+    if(!p||!p.n||!Array.isArray(p.v)||!p.shown||!Array.isArray(p.bank)){
       return makeResult('stack',p,L,{solvable:false,unique:false,issues:['missing stack pyramid']});
     }
     const n=p.n, total=n*(n+1)/2;
@@ -1034,8 +1034,12 @@ var GRADE_UTIL;
     const unique=known.size===total;
     if(!unique) issues.push('not uniquely deducible step-by-step');
     const blanks=total-shownSet.size;
+    /* the tiles must hold every missing number, and the extra ones must fit nowhere */
+    const need=p.v.filter((_,i)=>!shownSet.has(i)), extra=p.bank.slice();
+    need.forEach(x=>{ const k=extra.indexOf(x); if(k<0) issues.push('no tile for '+x); else extra.splice(k,1); });
+    if(extra.some(x=>need.includes(x))) issues.push('an extra tile is a right answer');
     const solvable=issues.length===0&&unique;
-    const inBand=n===EXP_N&&blanks>=3;
+    const inBand=n===EXP_N&&blanks>=3&&extra.length===EXP_X;
     const diff=clamp(targetDiff(L)+(n-EXP_N)*14+(blanks-total*0.5)*1.5,5,98);
     return makeResult('stack',p,L,{solvable,unique,par:blanks,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:60,issues});
   };
