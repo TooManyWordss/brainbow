@@ -90,9 +90,7 @@ var GRADE_UTIL;
         return 'rotate:'+(p.k||0)+'|'+rs;
       }
       case 'odd': {
-        const oddN=Array.isArray(p.odd)?p.odd[1]:'';
-        const its=Array.isArray(p.items)?p.items.map(it=>Array.isArray(it)?it[1]:String(it)).sort().join(','):'';
-        return 'odd:'+(p.g||'')+'|'+oddN+'|'+its;
+        return 'odd:'+(Array.isArray(p.rounds)?p.rounds.map(q=>q.g+'|'+q.odd[0]+'|'+q.items.slice().sort().join(',')).sort().join('/'):'');
       }
       case 'catch':
         return 'catch:'+[p.sec,p.gap,p.life,p.bomb,p.sz,p.waveSeed].join('|');
@@ -161,8 +159,7 @@ var GRADE_UTIL;
         if(p.a) keys.push('link:ans:'+String(p.a).toLowerCase());
         break;
       case 'odd':
-        if(p.g) keys.push('odd:cat:'+String(p.g).toLowerCase());
-        if(Array.isArray(p.odd)&&p.odd[1]) keys.push('odd:item:'+String(p.odd[1]).toLowerCase());
+        if(Array.isArray(p.rounds)) p.rounds.forEach(q=>keys.push('odd:item:'+String(q.odd[0]).toLowerCase()));
         break;
       case 'pairs':
         if(Array.isArray(p.left)&&p.ans){
@@ -854,27 +851,21 @@ var GRADE_UTIL;
      ================================================================ */
   G.odd=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_N=[4,5,6,7,8][L];
-    if(!p||typeof p.g!=='string'||!Array.isArray(p.odd)||!Array.isArray(p.items)){
-      return makeResult('odd',p,L,{solvable:false,issues:['missing odd group/items']});
-    }
-    const oddName=String(p.odd[1]||'');
-    const seen=new Set();
-    let oddFound=0, dup=false;
-    for(let i=0;i<p.items.length;i++){
-      const it=p.items[i], nm=Array.isArray(it)?String(it[1]||''):'';
-      if(!nm){ issues.push('empty item name'); continue; }
-      if(seen.has(nm)) dup=true;
-      seen.add(nm);
-      if(nm===oddName) oddFound++;
-    }
-    if(oddFound!==1) issues.push('odd item must appear once in items, found '+oddFound);
-    if(dup) issues.push('duplicate items');
-    if(!p.odd[2]) issues.push('missing explanation text');
-    const solvable=oddFound===1&&!dup&&p.items.length>=3;
-    const inBand=p.items.length===EXP_N;
-    const diff=clamp(targetDiff(L)+(p.items.length-EXP_N)*8,5,98);
-    return makeResult('odd',p,L,{solvable,unique:oddFound===1,par:1,difficulty:diff,inBand,qualityScore:solvable&&inBand&&!issues.length?94:70,issues});
+    const EXP=[{r:8,n:6},{r:10,n:6},{r:10,n:8},{r:12,n:8},{r:12,n:10}][L]; /* same as CFGS in js/games/odd.js */
+    if(!p||!Array.isArray(p.rounds)||!p.rounds.length) return makeResult('odd',p,L,{solvable:false,issues:['missing rounds']});
+    const groups=new Set();
+    p.rounds.forEach((q,i)=>{
+      const at='round '+(i+1)+': ';
+      if(!q||!q.g||!Array.isArray(q.odd)||!Array.isArray(q.items)){ issues.push(at+'missing group, odd one or words'); return; }
+      if(groups.has(q.g)) issues.push(at+'group used twice');
+      groups.add(q.g);
+      if(q.items.filter(x=>x===q.odd[0]).length!==1) issues.push(at+'the odd one must appear once');
+      if(q.items.some(x=>!x)||new Set(q.items).size!==q.items.length) issues.push(at+'empty or repeated word');
+      if(!q.odd[1]) issues.push(at+'missing explanation');
+    });
+    const solvable=!issues.length;
+    const inBand=solvable&&p.rounds.length===EXP.r&&p.rounds.every(q=>q.items.length===EXP.n);
+    return makeResult('odd',p,L,{solvable,unique:solvable,par:p.rounds.length,difficulty:clamp(targetDiff(L),5,98),inBand,qualityScore:inBand?94:70,issues});
   };
 
   /* ================================================================
