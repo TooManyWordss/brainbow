@@ -90,7 +90,7 @@ IMPL.chain=function(el,preset){
       shakeT=null; busy=false;
       row.classList.remove('bad','shake');
       boxes().forEach(b=>put(b,''));
-      if(held||isFine()) focusBox(boxes()[0]);
+      if(!gPaused&&(held||isFine())) focusBox(boxes()[0]);
     },450);
   }
   function check(){
@@ -117,7 +117,7 @@ IMPL.chain=function(el,preset){
     total+=Math.max(per*.3,per-wrong*per*.2-hints*per*.25);
     words[cur]=w; cur++; wrong=0; hints=0; sfx('good');
     /* open the next row before this one loses its boxes: the focus moves straight across and the keyboard never drops */
-    if(cur<words.length){ shown=Math.min(show,words[cur].length-1); openRow(); if(held||isFine()) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
+    if(cur<words.length){ shown=Math.min(show,words[cur].length-1); openRow(); if(!gPaused&&(held||isFine())) focusBox(el.querySelector('.chrow[data-w="'+cur+'"] .chin')); }
     else { over=true; if(held) document.activeElement.blur(); }
     row.className='chrow done a-pop'; row.removeAttribute('aria-label'); row.innerHTML=tiles(w);
     say(esc(prev)+' + '+esc(w)+' ✓','ok');

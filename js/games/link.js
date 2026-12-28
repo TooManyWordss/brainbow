@@ -64,7 +64,7 @@ let linkRival;
     /* deal again if three of the cards happen to share some other word. Every tenth try leaves out one more lookalike:
        when they are all needed, dealing again only gives the same cards (HOUSE had SWITCH, TAIL and BULB, all LIGHT) */
     for(let t=0;t<30;t++){
-      const near=shuffle(nearAll).slice(0,CFG.near-Math.floor(t/10)), far=shuffle(farAll).slice(0,CFG.n-3-near.length);
+      const near=shuffle(nearAll).slice(0,Math.max(0,CFG.near-Math.floor(t/10))), far=shuffle(farAll).slice(0,CFG.n-3-near.length);
       cards=shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))));
       if(!linkRival(P.a,cards)) break;
     }
