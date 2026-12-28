@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
-import { GAMES, GAMES_BY_ID } from '../shared/catalog.js';
+import { SAME_LEVEL_FROM, GAMES, GAMES_BY_ID } from '../shared/catalog.js';
 import { requireAdminKey, verifyAdminKey } from './admin.js';
 import {
   GEN_VERSION,
@@ -174,7 +174,11 @@ export async function ensureDayPopulated(
   );
 
   const existingByGame = new Map<string, StoredDailyRow>();
-  for (const row of existingRes.rows) existingByGame.set(row.game_id, row);
+  for (const row of existingRes.rows) {
+    /* days stored ahead by an older generator are made again, so they follow today's rules */
+    const stale = dateStr >= SAME_LEVEL_FROM && row.gen_version !== GEN_VERSION && row.status !== 'locked';
+    if (!stale) existingByGame.set(row.game_id, row);
+  }
 
   const missingGames = GAMES.filter((g) => !existingByGame.has(g.id));
   if (missingGames.length === 0) {
@@ -206,7 +210,11 @@ export async function ensureDayPopulated(
          play_date, game_id, level, puzzle_id, seed, puzzle_json, gen_version,
          grade_json, fingerprint, item_keys, status, created_at, updated_at
        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9, $10, $11, now(), now())
-       ON CONFLICT (play_date, game_id) DO NOTHING
+       ON CONFLICT (play_date, game_id) DO UPDATE SET
+         level = EXCLUDED.level, puzzle_id = EXCLUDED.puzzle_id, seed = EXCLUDED.seed,
+         puzzle_json = EXCLUDED.puzzle_json, gen_version = EXCLUDED.gen_version, grade_json = EXCLUDED.grade_json,
+         fingerprint = EXCLUDED.fingerprint, item_keys = EXCLUDED.item_keys, updated_at = now()
+       WHERE daily_puzzles.gen_version <> EXCLUDED.gen_version AND daily_puzzles.status <> 'locked'
        RETURNING play_date, game_id, level, puzzle_id, seed, puzzle_json, gen_version,
                  grade_json, fingerprint, item_keys, status, updated_at::text`,
       [

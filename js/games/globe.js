@@ -128,48 +128,35 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     return a[((d%a.length)+a.length)%a.length];
   }
 
+  const ROUNDS=10;
   GEN.globe=function(lv,opts){
     const lvl=Math.max(0,Math.min(4,lv==null?diffLv():lv));
     const CFG=CFGS[lvl];
     const pool=GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier));
-    const c=(opts&&opts.pickRandom)?pool[rnd(pool.length)]:dailyPick(pool,'globe');
-    const view={lon:rnd(360)-180,lat:rnd(40)-20};
-    return {
-      city:c.name,
-      country:c.country,
-      cont:c.cont,
-      lat:c.lat,
-      lon:c.lon,
-      tier:c.tier,
-      cty:CFG.cty,
-      full:CFG.full,
-      zero:CFG.zero,
-      view
-    };
+    const picks=(opts&&opts.pickRandom)?shuffle(pool).slice(0,ROUNDS):daily(pool,ROUNDS,'globe');
+    const cities=picks.map(c=>({city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,view:{lon:rnd(360)-180,lat:rnd(40)-20}}));
+    /* the first city is also given on its own, for app versions that play just one */
+    return Object.assign({},cities[0],{cities,cty:CFG.cty,full:CFG.full,zero:CFG.zero});
   };
 
   IMPL.globe=function(el,preset){
-    const data=preset&&preset.city&&typeof preset.lat==='number'&&typeof preset.lon==='number'
-      ? preset
-      : GEN.globe(diffLv());
-    const found=GLOBE_CITIES.find(c=>c.name===data.city&&c.country===data.country)||GLOBE_CITIES.find(c=>c.name===data.city);
-    const Q0={
-      name:data.city,
-      country:data.country||(found?found.country:''),
-      lat:data.lat,
-      lon:data.lon,
-      tier:data.tier!=null?data.tier:(found?found.tier:0),
-      cont:data.cont||(found?found.cont:'the world')
-    };
+    /* a puzzle saved with one city only is from before Globe Drop had ten */
+    const data=preset&&Array.isArray(preset.cities)&&preset.cities.length?preset:GEN.globe(diffLv());
+    const rounds=data.cities.map(c=>{
+      const found=GLOBE_CITIES.find(x=>x.name===c.city&&x.country===c.country)||GLOBE_CITIES.find(x=>x.name===c.city);
+      return {name:c.city,country:c.country||(found?found.country:''),lat:c.lat,lon:c.lon,
+        tier:c.tier!=null?c.tier:(found?found.tier:0),cont:c.cont||(found?found.cont:'the world'),view:c.view};
+    });
     const CFG={
       cty:data.cty!=null?data.cty:1,
       full:data.full!=null?data.full:400,
       zero:data.zero!=null?data.zero:3500
     };
-    const R5=1, rounds=[Q0];
+    const R5=rounds.length;
+    const startView=v=>v?{lon:+v.lon||0,lat:+v.lat||0}:{lon:rnd(360)-180,lat:rnd(40)-20};
     const per=100/R5, D=Math.PI/180;
     let ri=0, total=0, guess=null, shown=false, hinted=false,
-      view=data.view?{lon:+data.view.lon||0,lat:+data.view.lat||0}:{lon:rnd(360)-180,lat:rnd(40)-20},
+      view=startView(rounds[0].view),
       raf=0, zoom=1, GL=null;
     const ZMAX=8; let cv, ctx, img, css=330, S=0, R=0, map=null;
     const ses=gSession;
@@ -256,7 +243,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     function draw(msg,kind){
       pips(ri,R5); const Q=rounds[ri];
       el.innerHTML='<div class="gwrap glwrap">'+
-        '<div class="glq">Where is <b>'+esc(Q.name)+'</b>?'+((CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+        '<div class="glq"><small>City '+(ri+1)+' of '+R5+'</small>Where is <b>'+esc(Q.name)+'</b>?'+((CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
         '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
           '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
         gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
@@ -313,7 +300,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
       const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
       gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
         ri++; guess=null; shown=false; hinted=false;
-        if(ri<R5) draw(); else showResult(Math.round(total)); }),1700);
+        if(ri<R5){ view=startView(rounds[ri].view); draw(); } else showResult(Math.round(total)); }),1700);
     }
     function unprojMid(a,b){
       const va=[Math.cos(a.lat*D)*Math.cos(a.lon*D),Math.cos(a.lat*D)*Math.sin(a.lon*D),Math.sin(a.lat*D)];

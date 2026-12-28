@@ -69,13 +69,13 @@ export const GAMES: readonly GameDef[] = [
   { id: 'plots', name: 'Plot It', intel: 'logical', w: { spatial: 0.3 } },
   { id: 'catnap', name: 'Cat Naps', intel: 'logical', w: { spatial: 0.2 } },
   { id: 'loop', name: 'Letter Loop', intel: 'linguistic', w: { spatial: 0.1 } },
-  { id: 'sour', name: 'Sweet & Sour', intel: 'logical' },
   { id: 'bee', name: 'Bee Line', intel: 'spatial', w: { logical: 0.3 } },
-  { id: 'hue', name: 'Hue Crew', intel: 'logical', w: { spatial: 0.2 } },
 ] as const;
 
 /* no longer offered, but plays from older app versions (or queued offline) still sync */
 export const RETIRED_GAMES: readonly GameDef[] = [
+  { id: 'sour', name: 'Sweet & Sour', intel: 'logical' },
+  { id: 'hue', name: 'Hue Crew', intel: 'logical', w: { spatial: 0.2 } },
   { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },
   { id: 'beat', name: 'Beat Keeper', intel: 'musical', w: { kinaesthetic: 0.3 } },
   { id: 'echo', name: 'Echo Beat', intel: 'musical', w: { kinaesthetic: 0.2 } },
@@ -531,8 +531,11 @@ export function hashStr(str: string): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/* from this date every game shares the day's level (same rule as js/state.js) */
+export const SAME_LEVEL_FROM = '2026-12-29';
+
 export function dayDiff(dateStr: string, gameId: string): number {
-  return hashStr(`${dateStr}#${gameId}`) % 5;
+  return hashStr(dateStr < SAME_LEVEL_FROM ? `${dateStr}#${gameId}` : dateStr) % 5;
 }
 
 /* ---------- Authoritative Scoring, Anti-Farming & Mind Score ---------- */

@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { GAMES, dayDiff } from '../shared/catalog.js';
+import { GAMES, SAME_LEVEL_FROM, dayDiff } from '../shared/catalog.js';
 import { LEXICON_FILES, resolveRepoRoot } from '../shared/lexicon.js';
 
-export const GEN_VERSION = 'v3-lexicon';
+export const GEN_VERSION = 'v4-one-level';
 
 export interface GradeResult {
   solvable: boolean;
@@ -241,7 +241,9 @@ export function pickBalancedDailyLevels(dateStr: string): Map<string, number> {
     levels.set(g.id, lv);
     counts[lv] = (counts[lv] ?? 0) + 1;
   }
-  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 25 games)
+  // one level for the whole day: nothing to balance
+  if (dateStr >= SAME_LEVEL_FROM) return levels;
+  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 23 games)
   const maxPerTier = 7;
   for (const g of GAMES) {
     const lv = levels.get(g.id)!;

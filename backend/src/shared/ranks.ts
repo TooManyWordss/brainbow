@@ -21,7 +21,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   rotate: [35, 45, 60, 66, 70],
   odd: [45, 60, 70, 85, 95],
   pipes: [15, 30, 50, 70, 95],
-  globe: [12, 14, 16, 18, 20],
+  globe: [120, 140, 160, 180, 200],
   chain: [40, 50, 65, 80, 100],
   stack: [40, 60, 80, 100, 130],
   spill: [30, 40, 50, 60, 75],
@@ -30,9 +30,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   plots: [70, 95, 120, 150, 210],
   catnap: [20, 40, 70, 120, 180],
   loop: [25, 50, 80, 110, 150],
-  sour: [15, 45, 60, 110, 160],
   bee: [10, 20, 35, 60, 90],
-  hue: [15, 35, 60, 90, 150],
 };
 
 /** The least time a real play can take: a fifth of the full-speed time. Anything quicker was not played. */

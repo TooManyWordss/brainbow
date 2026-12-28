@@ -1,5 +1,5 @@
 'use strict';
-/* Unified isomorphic puzzle grader & fingerprinting utilities for all 25 active Brainbow games.
+/* Unified isomorphic puzzle grader & fingerprinting utilities for all 23 active Brainbow games.
    Zero dependencies — runs identically in browser <script> and Node vm.runInContext. */
 var GRADE_UTIL;
 (function(root){
@@ -98,7 +98,7 @@ var GRADE_UTIL;
         return 'pipes:'+(p.n||0)+'|'+(p.src||0)+'|'+(Array.isArray(p.sol)?p.sol.join(','):'')+'|'+(Array.isArray(st)?st.join(','):'');
       }
       case 'globe':
-        return 'globe:'+(p.city||'')+'|'+(p.country||'')+'|'+(p.tier!=null?p.tier:'');
+        return 'globe:'+(Array.isArray(p.cities)?p.cities:[p]).map(c=>(c.city||'')+'|'+(c.country||'')+'|'+(c.tier!=null?c.tier:'')).join(';');
       case 'stack': {
         const sh=p.shown?Array.from(p.shown).sort((a,b)=>a-b).join(','):'';
         return 'stack:'+(p.n||0)+'|'+(Array.isArray(p.v)?p.v.join(','):'')+'|'+sh;
@@ -119,12 +119,8 @@ var GRADE_UTIL;
       }
       case 'loop':
         return 'loop:'+(p.raw||stableStringify(p.words||[]));
-      case 'sour':
-        return 'sour:'+(p.n||0)+'|'+(p.given||[]).map(i=>i+':'+(p.sol||[])[i]).join(',')+'|'+(p.trays||[]).map(t=>t.cells.join('.')+'='+t.k).sort().join(',');
       case 'bee':
         return 'bee:'+(p.w||0)+'x'+(p.h||0)+'|'+(p.wax||[]).join(',')+'|'+(p.flowers||[]).join(',');
-      case 'hue':
-        return 'hue:'+(p.n||0)+'|'+(p.reg||[]).join(',')+'|'+(p.given||[]).map(i=>i+':'+(p.sol||[])[i]).join(',');
       default:
         return gameId+':'+stableStringify(p);
     }
@@ -149,8 +145,10 @@ var GRADE_UTIL;
     const keys=[];
     switch(gameId){
       case 'globe':
-        if(p.city) keys.push('globe:city:'+String(p.city).toLowerCase());
-        if(p.country) keys.push('globe:country:'+String(p.country).toLowerCase());
+        for(const c of (Array.isArray(p.cities)?p.cities:[p])){
+          if(c.city) keys.push('globe:city:'+String(c.city).toLowerCase());
+          if(c.country) keys.push('globe:country:'+String(c.country).toLowerCase());
+        }
         break;
       case 'link':
         if(p.a) keys.push('link:ans:'+String(p.a).toLowerCase());
@@ -987,6 +985,10 @@ var GRADE_UTIL;
     if(!Number.isFinite(p.lon)||p.lon<-180||p.lon>180) issues.push('longitude out of range');
     if(!(p.full>0)||!(p.zero>p.full)) issues.push('invalid scoring distance thresholds');
     if(p.tier!=null&&!EXP_TIERS.includes(p.tier)) issues.push('city tier '+p.tier+' outside level '+L);
+    const list=Array.isArray(p.cities)?p.cities:[p];
+    if(list.some(c=>!c||!c.city||!Number.isFinite(c.lat)||!Number.isFinite(c.lon))) issues.push('a city is missing its name or place');
+    if(list.some(c=>c&&c.tier!=null&&!EXP_TIERS.includes(c.tier))) issues.push('a city does not fit level '+L);
+    if(new Set(list.map(c=>c&&c.city)).size!==list.length) issues.push('a city comes up twice');
     const solvable=issues.length===0;
     const inBand=p.tier==null||EXP_TIERS.includes(p.tier);
     const diff=clamp(targetDiff(L)+(p.tier!=null?(p.tier-L*0.5)*10:0),5,98);
@@ -1476,31 +1478,7 @@ var GRADE_UTIL;
   };
 
   /* ================================================================
-     23. SOUR (Sweet & Sour): counts answers row by row
-     ================================================================ */
-  G.sour=function(p,lv){
-    const L=normLv(lv), n=p&&p.n, issues=[];
-    if(!n||n%2||n>8||!Array.isArray(p.sol)||p.sol.length!==n*n||!Array.isArray(p.given)||!Array.isArray(p.trays)) return makeResult('sour',p,L,{solvable:false,unique:false,issues:['missing crate']});
-    const g=Array(n*n).fill(-1), fix=new Map(p.given.map(i=>[i,p.sol[i]])), rows=[]; let count=0, match=false;
-    for(let m=0;m<1<<n;m++){ const r=Array.from({length:n},(_,k)=>m>>k&1); if(r.reduce((a,b)=>a+b,0)===n/2&&!r.some((v,k)=>k>1&&v===r[k-1]&&v===r[k-2])) rows.push(r); }
-    const go=r=>{
-      if(count>1) return;
-      if(r===n){ count++; if(g.every((v,i)=>v===p.sol[i])) match=true; return; }
-      for(const q of rows){
-        if(q.some((v,c)=>{ const i=r*n+c; if(fix.has(i)&&fix.get(i)!==v) return true; let k=v; for(let a=0;a<r;a++) k+=g[a*n+c]; return k>n/2||r+1-k>n/2||(r>1&&g[i-n]===v&&g[i-2*n]===v); })) continue;
-        q.forEach((v,c)=>{ g[r*n+c]=v; });
-        const end=(r+1)*n;
-        if(p.trays.every(t=>{ let y=0, left=0; for(const i of t.cells) i<end?y+=g[i]:left++; return y<=t.k&&y+left>=t.k; })) go(r+1);
-      }
-    };
-    go(0);
-    if(!count) issues.push('no answer'); else if(count>1) issues.push('more than one answer'); else if(!match) issues.push('stored answer is wrong');
-    const inBand=n===[4,6,6,8,8][L]&&count===1;
-    return makeResult('sour',p,L,{solvable:!issues.length,unique:count===1,par:n*n-p.given.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?95:58,issues});
-  };
-
-  /* ================================================================
-     24. BEE (Bee Line): checks the stored route; other routes may also work, and the game accepts them
+     23. BEE (Bee Line): checks the stored route; other routes may also work, and the game accepts them
      ================================================================ */
   G.bee=function(p,lv){
     const L=normLv(lv), issues=[];
@@ -1513,30 +1491,6 @@ var GRADE_UTIL;
     if(at[0]!==0||at[at.length-1]!==sol.length-1||at.some((v,i)=>i&&v<=at[i-1])) issues.push('flowers out of order');
     const inBand=w*h===[16,25,35,48,63][L];
     return makeResult('bee',p,L,{solvable:!issues.length,unique:null,par:sol.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?93:60,issues});
-  };
-
-  /* ================================================================
-     25. HUE (Hue Crew): counts answers, tightest square first
-     ================================================================ */
-  G.hue=function(p,lv){
-    const L=normLv(lv), n=p&&p.n, issues=[];
-    if(!n||n>7||!Array.isArray(p.reg)||p.reg.length!==n*n||!Array.isArray(p.sol)||p.sol.length!==n*n||!Array.isArray(p.given)) return makeResult('hue',p,L,{solvable:false,unique:false,issues:['missing board']});
-    const g=Array(n*n).fill(-1); p.given.forEach(i=>{ g[i]=p.sol[i]; });
-    const free=i=>{ let m=(1<<n)-1; for(let j=0;j<n*n;j++) if(j!==i&&g[j]>=0&&(((j/n)|0)===((i/n)|0)||j%n===i%n||p.reg[j]===p.reg[i])) m&=~(1<<g[j]); return m; };
-    for(let k=0;k<n;k++) if(p.reg.filter(x=>x===k).length!==n) issues.push('patch '+k+' has the wrong size');
-    if(p.given.some(i=>!(free(i)&1<<g[i]))) issues.push('shown colours clash');
-    let count=0, match=false, steps=0;
-    const go=()=>{
-      if(count>1||++steps>60000) return;
-      let b=-1, bm=0, bc=99;
-      for(let i=0;i<n*n;i++) if(g[i]<0){ const m=free(i); let c=0; for(let x=m;x;x&=x-1) c++; if(!c) return; if(c<bc){ b=i; bm=m; bc=c; } }
-      if(b<0){ count++; if(g.every((v,i)=>v===p.sol[i])) match=true; return; }
-      for(let v=0;v<n;v++) if(bm&1<<v){ g[b]=v; go(); g[b]=-1; }
-    };
-    if(!issues.length) go();
-    if(steps>60000) issues.push('too slow to check'); else if(!count) issues.push('no answer'); else if(count>1) issues.push('more than one answer'); else if(!match) issues.push('stored answer is wrong');
-    const inBand=n===[4,5,6,6,7][L]&&count===1;
-    return makeResult('hue',p,L,{solvable:!issues.length,unique:count===1,par:n*n-p.given.length,difficulty:targetDiff(L),inBand,qualityScore:inBand?95:58,issues});
   };
 
   GRADE_UTIL={

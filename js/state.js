@@ -19,9 +19,11 @@ let S = DEF();
 let legacyAvatar=false;
 try{ const raw=localStorage.getItem('brainbow'); if(raw){ const p=JSON.parse(raw); legacyAvatar=!!(p.avatar&&p.avatar.v!==3); S=Object.assign(DEF(),p); S.avatar=migrateAvatar(p.avatar); S.owned=Object.assign({f:[],a:[],b:[0],i:[]},p.owned); S.today=Object.assign({d:'',ids:[]},p.today); S.days=Object.assign({},p.days); S.time=Object.assign({},p.time); S.xp=Object.assign({},p.xp); S.intelPerf=(p.intelPerf&&typeof p.intelPerf==='object'&&!Array.isArray(p.intelPerf))?Object.assign({},p.intelPerf):{}; S.replays=(p.replays&&typeof p.replays==='object'&&!Array.isArray(p.replays))?Object.assign({},p.replays):{}; S.syncQueue=Array.isArray(p.syncQueue)?p.syncQueue.slice(-500):[]; S.hist=Object.assign({},p.hist); S.prefs=Object.assign(DEF().prefs,p.prefs); S.account=(p.account&&typeof p.account==='object'&&!Array.isArray(p.account))?{provider:typeof p.account.provider==='string'&&p.account.provider?p.account.provider:'guest',email:typeof p.account.email==='string'&&p.account.email?p.account.email:null}:{provider:'guest',email:null}; S.streakFreezes=(typeof p.streakFreezes==='number'&&Number.isFinite(p.streakFreezes)&&p.streakFreezes>=0)?Math.floor(p.streakFreezes):1; S.streakFreezeMonth=typeof p.streakFreezeMonth==='string'?p.streakFreezeMonth:''; S.frozenDates=Array.isArray(p.frozenDates)?p.frozenDates.filter(x=>typeof x==='string').slice(-60):[]; if(!p.prefs||!p.prefs.avatarMode){ if(p.prefs&&p.prefs.headOnly) S.prefs.avatarMode='head'; } } }catch(e){}
 function isSignedInAccount(){ return Boolean(S.account && S.account.provider && S.account.provider!=='guest' && S.account.provider!=='anonymous'); }
-/* each game gets its own difficulty for each day, picked at random but fixed for that day */
+/* every game on a date has the same difficulty, picked at random but fixed for that date.
+   Dates before SAME_LEVEL_FROM keep the level each game had then. */
+const SAME_LEVEL_FROM='2026-12-29';
 function hashStr(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,2246822507); return (h^h>>>16)>>>0; }
-const dayDiff=(date,id)=>hashStr(date+'#'+id)%5;
+const dayDiff=(date,id)=>hashStr(date<SAME_LEVEL_FROM?date+'#'+id:date)%5;
 let curDiff=1;
 function diffLv(){ return curDiff; }
 /* save() keeps progress on this device and queues a cloud sync; storeLocal() only writes the device copy.
