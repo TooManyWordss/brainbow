@@ -1,0 +1,156 @@
+{
+ "labels": 3127,
+ "heldOut": 627,
+ "agreement": {
+  "exact": 0.789,
+  "kappa": 0.682,
+  "onShowing": 0.843
+ },
+ "common": {
+  "trainedOn": 2435,
+  "cutoff": 0.624,
+  "heldOut": {
+   "tp": 237,
+   "fp": 18,
+   "fn": 69,
+   "tn": 200
+  },
+  "precision": 0.929,
+  "recall": 0.775,
+  "wronglyShown": [
+   "ACTIVES",
+   "ANODES",
+   "BATES",
+   "COSTUMER",
+   "ENDEMICS",
+   "FLIED",
+   "GAUCHEST",
+   "GENIALLY",
+   "HARROWS",
+   "HOC",
+   "HOTTING",
+   "JAMMY",
+   "MANSES",
+   "MEG",
+   "NUCLEIC",
+   "ROUTEING",
+   "TRANCHE",
+   "UNDERLAY"
+  ]
+ },
+ "endpoint": {
+  "trainedOn": 2435,
+  "cutoff": 0.604,
+  "heldOut": {
+   "tp": 80,
+   "fp": 10,
+   "fn": 39,
+   "tn": 462
+  },
+  "precision": 0.889,
+  "recall": 0.672,
+  "wronglyShown": [
+   "ABIDING",
+   "ADVERSE",
+   "CYNIC",
+   "FATTY",
+   "IMPAIRED",
+   "PARSE",
+   "SECONDED",
+   "WHENCE",
+   "WRATH",
+   "YIELDS"
+  ]
+ },
+ "real": {
+  "trainedOn": 360,
+  "cutoff": 0.628,
+  "heldOut": {
+   "tp": 79,
+   "fp": 1,
+   "fn": 0,
+   "tn": 0
+  },
+  "precision": 0.988,
+  "recall": 1,
+  "wronglyShown": [
+   "COTH"
+  ]
+ },
+ "compounds": {
+  "accepted": 14739,
+  "playable": 2992,
+  "accidents": 2113
+ },
+ "ladders": [
+  {
+   "level": 0,
+   "possible": 5100,
+   "kept": 500,
+   "words": 292
+  },
+  {
+   "level": 1,
+   "possible": 114386,
+   "kept": 500,
+   "words": 992
+  },
+  {
+   "level": 2,
+   "possible": 15953,
+   "kept": 500,
+   "words": 557
+  },
+  {
+   "level": 3,
+   "possible": 67110,
+   "kept": 500,
+   "words": 1000
+  },
+  {
+   "level": 4,
+   "possible": 57013,
+   "kept": 500,
+   "words": 1000
+  }
+ ],
+ "words": {
+  "3": {
+   "endpoint": 319,
+   "common": 177,
+   "accepted": 492,
+   "rude": 12
+  },
+  "4": {
+   "endpoint": 1084,
+   "common": 900,
+   "accepted": 1953,
+   "rude": 60
+  },
+  "5": {
+   "endpoint": 1633,
+   "common": 2197,
+   "accepted": 4835,
+   "rude": 102
+  },
+  "6": {
+   "endpoint": 1775,
+   "common": 4025,
+   "accepted": 9484,
+   "rude": 124
+  },
+  "7": {
+   "endpoint": 1872,
+   "common": 5561,
+   "accepted": 15833,
+   "rude": 124
+  },
+  "8": {
+   "endpoint": 1663,
+   "common": 5893,
+   "accepted": 21162,
+   "rude": 73
+  }
+ },
+ "likely": 1003
+}

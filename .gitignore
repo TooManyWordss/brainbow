@@ -8,3 +8,5 @@ android/.gradle/
 backend/.env
 backend/dist/
 public/
+scripts/lexicon/.cache/
+scripts/lexicon/data/eval.json
