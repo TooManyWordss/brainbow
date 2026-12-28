@@ -38,7 +38,7 @@ const GAMES = [
   {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}},
   {id:'chain',    c:'#8E5A00', name:'Word Train',     tag:'Link the words',   intel:'linguistic', w:{logical:.2}},
   {id:'pipes',    c:'#2F6B8A', name:'Pipe Up',        tag:'Turn the pipes',   intel:'spatial', w:{logical:.2}},
-  {id:'globe',    c:'#1F6F4A', name:'Globe Drop',     tag:'Pin the city',     intel:'naturalistic', w:{spatial:.3}},
+  {id:'globe',    c:'#1F6F4A', name:'Globe Drop',     tag:'Pin the place',    intel:'naturalistic', w:{spatial:.3}},
   {id:'stack',    c:'#4A4FC4', name:'Sum Stack',      tag:'Number pyramid',   intel:'logical'},
   {id:'spill',    c:'#A43A9A', name:'Color Spill',    tag:'Flood the board',  intel:'spatial', w:{logical:.3}},
   {id:'safari',   c:'#0D7A5F', name:'Slide Safari',   tag:'Slide the picture', intel:'spatial', w:{naturalistic:.2}},

@@ -1,5 +1,5 @@
 'use strict';
-/* Color Spill — the paint starts in the top-left corner. Pick a colour and the spill takes it, soaking up every
+/* Color Spill — the paint starts in the top-left corner. Tap any square to pick its colour and the spill takes it, soaking up every
    touching square of that colour. Cover the whole board within the move limit. */
 (function(){
   const PAL=[['#E5484D','●'],['#F5A524','▲'],['#2FA84F','■'],['#2F7CF6','◆'],['#8E4EC6','★'],['#0FB5AE','✚']];
@@ -114,7 +114,7 @@
     const inRegion=new Uint8Array(N);
     const regList=new Int32Array(N);
     let regSize=0, moves=0, hints=0, busy=false, hintedMove=-1;
-    let cells=[], palBtns=[], gridEl=null, movesEl=null, pctEl=null, msgEl=null;
+    let cells=[], gridEl=null, movesEl=null, pctEl=null, msgEl=null;
 
     function initRegion(){
       inRegion.fill(0);
@@ -142,28 +142,20 @@
       const pct=Math.round(regSize*100/N);
       let cellsHTML='';
       for(let i=0;i<N;i++){
-        cellsHTML+='<i class="spc'+(inRegion[i]?' in':'')+'" style="background:'+PAL[grid[i]][0]+'"></i>';
+        cellsHTML+='<i class="spc'+(inRegion[i]?' in':'')+'" data-i="'+i+'" style="background:'+PAL[grid[i]][0]+'">'+PAL[grid[i]][1]+'</i>';
       }
       el.innerHTML='<div class="gwrap">'+
         '<div class="ppbar"><span>Moves <b class="num" id="spm">'+moves+'</b> / '+limit+'</span><span>Spill <b class="num" id="spp">'+pct+'%</b></span></div>'+
-        '<div class="spgrid" style="--n:'+n+'" role="img" aria-label="Board, '+pct+' percent covered">'+cellsHTML+'</div>'+
+        '<div class="spgrid" style="--n:'+n+'" tabindex="0" role="application" aria-label="Board, '+pct+' percent covered. Tap a square to spill its colour. With a keyboard, arrows move and Enter picks">'+cellsHTML+'</div>'+
         gMsg('Target: '+par+' moves. You have '+limit+'.')+
-        '<div class="sppal" style="touch-action:manipulation">'+PAL.slice(0,K).map(([c,s],k)=>'<button class="spk" data-c="'+k+'" style="--pc:'+c+';touch-action:manipulation"'+(k===grid[0]?' disabled':'')+' aria-label="Colour '+(k+1)+'"><span>'+s+'</span></button>').join('')+'</div></div>';
+        '</div>';
       gridEl=el.querySelector('.spgrid');
       movesEl=el.querySelector('#spm');
       pctEl=el.querySelector('#spp');
       msgEl=el.querySelector('.gmsg');
       cells=[...el.querySelectorAll('.spc')];
-      palBtns=[...el.querySelectorAll('.spk')];
     }
-    function syncPal(){
-      const cur=grid[0];
-      for(let k=0;k<K;k++){
-        const b=palBtns[k];
-        b.disabled=busy||k===cur;
-        b.classList.remove('hintglow');
-      }
-    }
+    function syncPal(){ cells.forEach(c=>c.classList.remove('hintglow','spcur')); }
     function play(col){
       if(busy||gPaused||col===grid[0]) return;
       const hex=PAL[col][0];
@@ -173,6 +165,7 @@
         const i=regList[idx];
         grid[i]=col;
         cells[i].style.backgroundColor=hex;
+        cells[i].textContent=PAL[col][1];
         stackA[top++]=i;
       }
       while(top>0){
@@ -207,19 +200,22 @@
         setMsg(left<=3?(left===1?'Last move':left+' moves left'):'',left<=3?'bad':'');
       }
     }
+    /* any square will do: the spill takes that square's colour */
+    const pickCell=e=>{ const c=e.target.closest('.spc'); if(c) play(grid[+c.dataset.i]); };
     el.onpointerdown=e=>{
-      if(e.button!==0||!e.isPrimary||gPaused||busy) return;
-      const b=e.target.closest('[data-c]'); if(!b||b.disabled) return;
+      if(e.button!==0||!e.isPrimary||gPaused||busy||!e.target.closest('.spc')) return;
       e.preventDefault();
-      play(+b.dataset.c);
+      pickCell(e);
     };
-    el.onclick=e=>{
-      if(e.detail!==0||gPaused||busy) return;
-      const b=e.target.closest('[data-c]'); if(b&&!b.disabled) play(+b.dataset.c);
-    };
+    el.onclick=null;
+    let cur=0;
     function onKey(e){
       if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
-      if(e.key>='1'&&e.key<=String(K)){ e.preventDefault(); play(+e.key-1); }
+      if(e.key>='1'&&e.key<=String(K)){ e.preventDefault(); play(+e.key-1); return; }
+      if(!e.target||e.target!==gridEl) return;
+      const r=(cur/n)|0, c=cur%n, j={ArrowUp:r?cur-n:cur,ArrowDown:r<n-1?cur+n:cur,ArrowLeft:c?cur-1:cur,ArrowRight:c<n-1?cur+1:cur}[e.key];
+      if(j!==undefined){ e.preventDefault(); cells[cur].classList.remove('spcur'); cur=j; cells[cur].classList.add('spcur'); }
+      else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); play(grid[cur]); }
     }
     gOn(document,'keydown',onKey);
     gHint(()=>{
@@ -230,7 +226,10 @@
       return ()=>{
         if(busy) return;
         hints++; hintedMove=moves;
-        hintShow(el,'Try this colour next.','.spk[data-c="'+c+'"]');
+        /* point at a square of that colour on the edge of the spill */
+        const near=j=>{ const r=(j/n)|0, q=j%n; return (r&&inRegion[j-n])||(r<n-1&&inRegion[j+n])||(q&&inRegion[j-1])||(q<n-1&&inRegion[j+1]); };
+        let at=grid.findIndex((v,j)=>v===c&&!inRegion[j]&&near(j)); if(at<0) at=grid.findIndex((v,j)=>v===c&&!inRegion[j]);
+        hintShow(el,'Tap this square next.','.spc[data-i="'+at+'"]');
       };
     });
     build();

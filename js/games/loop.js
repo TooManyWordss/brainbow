@@ -24,18 +24,20 @@ IMPL.loop=function(el,preset){
   let L=Array.isArray(src.letters)&&src.letters.length?src.letters.slice():shuffle(base.split(''));
   if(!Array.isArray(src.letters)||!src.letters.length) for(let t=0;t<9&&words.some(x=>x.w===L.join(''));t++) L=shuffle(L);
   const n=L.length, spot=k=>{ const a=-Math.PI/2+k*2*Math.PI/n; return [50+33*Math.cos(a),50+33*Math.sin(a)]; };
-  const tapR=n>=7?15.5:13.5, swipeR=n>=7?12.2:10.8;
+  const tapR=n>=8?12.5:n>=7?15.5:13.5, swipeR=n>=8?10.5:n>=7?12.2:10.8;
   let order=L.map((_,i)=>i), seatXY=new Array(n), shown=new Set(), extra=new Set(), misses=0, hints=0, sel=[], tip=null, tapping=false, busy=false;
   const asked=new Map(); let msgNo=0; /* words looked up: the message that says so while we wait, then 'no' */
   WORD_DICT.ready();
   pips(0,1);
   el.innerHTML='<div class="gwrap llwrap"><div class="ppbar"><span>Words <b class="num" id="llc">0</b> / '+words.length+'</span><span>Bonus <b class="num" id="llx">0</b></span></div>'+
     '<div class="llg" style="--w:'+W+';--h:'+H+'" role="img">'+[...grid].map(([k])=>{ const [r,c]=k.split(','); return '<i class="llq" data-k="'+k+'" style="grid-area:'+(+r+1)+'/'+(+c+1)+'"></i>'; }).join('')+'</div>'+
-    '<div id="llm"></div><button class="llword" id="llw" aria-live="polite" aria-label="Your word"></button>'+
-    '<div class="llrow"><div class="llwheel" tabindex="0" role="application" aria-label="Letters '+L.join(' ')+'. Type a word and press Enter"><svg viewBox="0 0 100 100" aria-hidden="true"><polyline/></svg>'+
+    '<div class="llown" id="llo" hidden></div><div id="llm"></div><button class="llword" id="llw" aria-live="polite" aria-label="Your word"></button>'+
+    '<div class="llrow"><div class="llwheel'+(n>=8?' big':'')+'" tabindex="0" role="application" aria-label="Letters '+L.join(' ')+'. Type a word and press Enter"><svg viewBox="0 0 100 100" aria-hidden="true"><polyline/></svg>'+
     L.map((ch,i)=>'<span class="lll" data-l="'+i+'">'+ch+'</span>').join('')+'<button class="llmix" data-r="mix" aria-label="Shuffle letters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.8 0 3-1.2 4-2.7M13 9.7C14 8.2 15.2 7 17 7h3M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/></svg></button></div></div></div>';
   const wheel=el.querySelector('.llwheel'), line=el.querySelector('polyline'), letters=[...el.querySelectorAll('.lll')];
-  const llgEl=el.querySelector('.llg'), llwEl=$('#llw'), llcEl=$('#llc'), llxEl=$('#llx'), llmEl=$('#llm');
+  const llgEl=el.querySelector('.llg'), llwEl=$('#llw'), llcEl=$('#llc'), llxEl=$('#llx'), llmEl=$('#llm'), lloEl=$('#llo');
+  /* words the player thought of that the crossword did not ask for, newest first */
+  function showOwn(){ llxEl.textContent=extra.size; lloEl.hidden=!extra.size; lloEl.innerHTML='<b>Your extra words</b>'+[...extra].reverse().map(w=>'<span>'+w+'</span>').join(''); }
   const cellMap=new Map([...el.querySelectorAll('.llq')].map(b=>[b.dataset.k,b]));
   function placeLetters(){
     for(let k=0;k<n;k++){
@@ -60,14 +62,15 @@ IMPL.loop=function(el,preset){
   function draw(msg,kind){
     msgNo++;
     cellMap.forEach((b,k)=>{ const on=shown.has(k); if(on&&!b.textContent){ b.textContent=grid.get(k); b.classList.add('on'); } });
-    llcEl.textContent=words.filter(x=>x.done).length; llxEl.textContent=extra.size; llmEl.innerHTML=gMsg(msg,kind);
+    llcEl.textContent=words.filter(x=>x.done).length; showOwn(); llmEl.innerHTML=gMsg(msg,kind);
     llgEl.setAttribute('aria-label','Crossword. '+words.map(x=>x.w.length+' letters: '+(x.cells.map((k,i)=>shown.has(k)?x.w[i]:'blank').join(' '))).join('. '));
   }
   /* words also count once crossing words or hints have filled them in */
   function tally(){ words.forEach(x=>{ if(!x.done&&x.cells.every(k=>shown.has(k))) x.done=true; });
     if(!words.every(x=>x.done)) return false;
     busy=true; draw('Crossword complete','ok'); sfx('good');
-    const score=100-Math.min(30,Math.max(0,misses-3-extra.size)*3)-hints*6;
+    /* each extra word wins back points lost to wrong tries and hints */
+    const score=Math.min(100,100-Math.min(30,Math.max(0,misses-3)*3)-hints*6+extra.size*3);
     gLater(()=>stageClear('✓ Every word found',words.length+' words'+(extra.size?' · '+extra.size+' bonus':''),()=>showResult(Math.max(30,Math.round(score)))),800); return true; }
   function glow(x,cls){
     const bs=x.cells.map(k=>cellMap.get(k)).filter(Boolean);
@@ -99,7 +102,7 @@ IMPL.loop=function(el,preset){
     WORD_DICT.verify(w,'loop').then(res=>{
       if(ses!==gSession||busy) return;
       const at=asked.get(w);
-      if(res.valid){ asked.delete(w); if(at===msgNo) addBonus(w); else { extra.add(w); llxEl.textContent=extra.size; } return; }
+      if(res.valid){ asked.delete(w); if(at===msgNo) addBonus(w); else { extra.add(w); showOwn(); } return; }
       if(res.status==='unknown') asked.delete(w); else { asked.set(w,'no'); misses++; }
       if(at===msgNo){ draw(res.status==='unknown'?'Can’t check '+w+' right now':w+' isn’t a word we know','bad'); sfx('bad'); }
     });

@@ -128,23 +128,33 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     return a[((d%a.length)+a.length)%a.length];
   }
 
-  const ROUNDS=10;
+  /* a puzzle is ten questions: this many of each kind (cities, sites, birthplaces, films, shows) */
+  const MIX={C:2,S:3,B:3,M:1,T:1};
+  const askText=Q=>Q.kind==='B'?'Where was <b>'+esc(Q.q)+'</b> born?':Q.kind==='M'?'Where is the film <b>'+esc(Q.q)+'</b> set?':
+    Q.kind==='T'?'Where is the show <b>'+esc(Q.q)+'</b> set?':'Where is <b>'+esc(Q.q)+'</b>?';
   GEN.globe=function(lv,opts){
     const lvl=Math.max(0,Math.min(4,lv==null?diffLv():lv));
     const CFG=CFGS[lvl];
-    const pool=GLOBE_CITIES.filter(c=>CFG.t.includes(c.tier));
-    const picks=(opts&&opts.pickRandom)?shuffle(pool).slice(0,ROUNDS):daily(pool,ROUNDS,'globe');
-    const cities=picks.map(c=>({city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,view:{lon:rnd(360)-180,lat:rnd(40)-20}}));
-    /* the first city is also given on its own, for app versions that play just one */
+    const all=GLOBE_CITIES.map(c=>({kind:'C',q:c.name,name:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier})).concat(GLOBE_PLACES)
+      .filter(c=>CFG.t.includes(c.tier));
+    const picks=[], used=new Set();
+    Object.keys(MIX).forEach(kind=>{
+      const pool=all.filter(c=>c.kind===kind);
+      /* today's share of each kind, then spares in case two answers are the same place */
+      const order=(opts&&opts.pickRandom)?shuffle(pool):daily(pool,pool.length,'globe'+kind);
+      let got=0; for(const c of order){ if(got>=MIX[kind]) break; if(used.has(c.name)) continue; used.add(c.name); picks.push(c); got++; }
+    });
+    const cities=shuffle(picks).map(c=>({kind:c.kind,q:c.q,city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,view:{lon:rnd(360)-180,lat:rnd(40)-20}}));
+    /* the first one is also given on its own, for app versions that play just one city */
     return Object.assign({},cities[0],{cities,cty:CFG.cty,full:CFG.full,zero:CFG.zero});
   };
 
   IMPL.globe=function(el,preset){
     /* a puzzle saved with one city only is from before Globe Drop had ten */
-    const data=preset&&Array.isArray(preset.cities)&&preset.cities.length?preset:GEN.globe(diffLv());
+    const data=preset&&Array.isArray(preset.cities)&&preset.cities.length&&preset.cities[0].kind?preset:GEN.globe(diffLv());
     const rounds=data.cities.map(c=>{
       const found=GLOBE_CITIES.find(x=>x.name===c.city&&x.country===c.country)||GLOBE_CITIES.find(x=>x.name===c.city);
-      return {name:c.city,country:c.country||(found?found.country:''),lat:c.lat,lon:c.lon,
+      return {kind:c.kind||'C',q:c.q||c.city,name:c.city,country:c.country||(found?found.country:''),lat:c.lat,lon:c.lon,
         tier:c.tier!=null?c.tier:(found?found.tier:0),cont:c.cont||(found?found.cont:'the world'),view:c.view};
     });
     const CFG={
@@ -243,7 +253,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     function draw(msg,kind){
       pips(ri,R5); const Q=rounds[ri];
       el.innerHTML='<div class="gwrap glwrap">'+
-        '<div class="glq"><small>City '+(ri+1)+' of '+R5+'</small>Where is <b>'+esc(Q.name)+'</b>?'+((CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+        '<div class="glq"><small>'+(ri+1)+' of '+R5+'</small>'+askText(Q)+(Q.kind==='C'&&(CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
         '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
           '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
         gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
@@ -295,7 +305,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
       const pts=per*f; total+=pts;
       sfx(f>.5?'good':f>0?'tap':'bad');
       const b=el.querySelector('.glgo'); if(b) b.disabled=true;
-      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+km.toLocaleString()+' km away</span>'; }
+      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+(Q.kind==='C'?'':esc(Q.name+', '+Q.country)+' · ')+km.toLocaleString()+' km away</span>'; }
       /* swing round and zoom so both pins fill the view */
       const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
       gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{
@@ -311,8 +321,8 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); const z=e.target.closest('.glz'); if(z&&!shown) spinTo(view.lat,view.lon,220,Math.max(1,Math.min(ZMAX,zoom*(z.dataset.z>0?1.7:1/1.7)))); };
     gHint(()=>{
       if(shown) return null; const Q=rounds[ri];
-      if(hinted) return esc(Q.name)+' is in '+Q.cont+'.';
-      return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800,1.3); hintShow(el,esc(Q.name)+' is in '+Q.cont+'. The globe is facing the right part of the world.'); };
+      if(hinted) return 'It is in '+Q.cont+'.';
+      return ()=>{ hinted=true; spinTo(Q.lat+(rnd(21)-10),Q.lon+(rnd(31)-15),800,1.3); hintShow(el,'It is in '+Q.cont+'. The globe is facing the right part of the world.'); };
     });
     draw();
   };

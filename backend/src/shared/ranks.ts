@@ -21,7 +21,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   rotate: [35, 45, 60, 66, 70],
   odd: [45, 60, 70, 85, 95],
   pipes: [15, 30, 50, 70, 95],
-  globe: [120, 140, 160, 180, 200],
+  globe: [150, 170, 190, 210, 240],
   chain: [40, 50, 65, 80, 100],
   stack: [40, 60, 80, 100, 130],
   spill: [30, 40, 50, 60, 75],
@@ -29,7 +29,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   slip: [30, 60, 100, 160, 240],
   plots: [70, 95, 120, 150, 210],
   catnap: [20, 40, 70, 120, 180],
-  loop: [25, 50, 80, 110, 150],
+  loop: [30, 60, 100, 150, 210],
   bee: [10, 20, 35, 60, 90],
 };
 

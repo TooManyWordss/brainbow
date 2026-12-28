@@ -44,7 +44,7 @@ const DEMOS={
   loop:()=>'<div class="dm col"><div class="row">'+dt('T','s on w',.3)+dt('E','s on w',.6)+dt('A','s on w',.9)+'</div><svg viewBox="0 0 120 22" width="130" aria-hidden="true"><path d="M8 8q52 22 104 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg><span class="dchip w" style="--d:1.4s">T → E → A fills TEA</span></div>',
   bee:()=>'<div class="dm col"><svg viewBox="0 0 150 82" width="180" aria-hidden="true">'+[[25,24],[59,24],[93,24],[42,54],[76,54],[110,54]].map(([x,y])=>'<path d="M'+x+' '+(y-19)+'l16 9.5v19l-16 9.5-16-9.5v-19z" fill="#FFC83D"/>').join('')+'<path class="w" style="--d:.5s" d="M25 24L42 54 59 24 76 54 93 24 110 54" fill="none" stroke="#2B2140" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'+[[25,24,1],[59,24,2],[110,54,3]].map(([x,y,n])=>'<circle cx="'+x+'" cy="'+y+'" r="9" fill="#fff"/><text x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="13" font-weight="800" fill="#2B2140">'+n+'</text>').join('')+'</svg><span class="dchip w" style="--d:1.4s">1 → 2 → 3, every cell once</span></div>',
   spill:()=>{ const C=['#E5484D','#2F7CF6','#2FA84F'], g=[0,0,1,2,0,1,1,2,2,1,0,0,1,2,2,0];
-    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,22px)">'+g.map((c,i)=>'<span class="dg" style="background:'+C[c]+'">'+([0,1,4].includes(i)?'<i class="w" style="--d:.9s;background:'+C[1]+'"></i>':'')+'</span>').join('')+'</div><span class="dchip w" style="--d:1.4s">Pick blue → the spill grows</span></div>'; }
+    return '<div class="dm col"><div class="dgrid" style="grid-template-columns:repeat(4,22px)">'+g.map((c,i)=>'<span class="dg" style="background:'+C[c]+'">'+([0,1,4].includes(i)?'<i class="w" style="--d:.9s;background:'+C[1]+'"></i>':'')+'</span>').join('')+'</div><span class="dchip w" style="--d:1.4s">Tap a blue square → the spill grows</span></div>'; }
 };
 /* goal: one line on the title screen. Sections open as little accordions. */
 const HOWTO={
@@ -118,11 +118,11 @@ const HOWTO={
     Hints:['A hint turns one wrong tile the right way. It doesn’t add to your moves.'],
     Points:['Match the best number of moves for all 70. Extra moves and hints cost a little.'],
     Tips:['Start at the edges: a pipe on the border can’t point off the board.','Corners can only be an end or a bend.']},
-  globe:{goal:'Spin the globe and drop your pin on the city.',
-    Instructions:['There are ten cities to find, one after another.','Drag the globe to spin it. Pinch, scroll or use + and − to zoom in.','The map shows real mountains, rivers and sea floor: use them as clues.','Tap where you think the city is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
+  globe:{goal:'Spin the globe and drop your pin on the answer.',
+    Instructions:['There are ten questions: famous historical sites, where films and shows are set, where well-known people were born, and cities.','Drag the globe to spin it. Pinch, scroll or use + and − to zoom in.','The map shows real mountains, rivers and sea floor: use them as clues.','Tap where you think the answer is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
     Hints:['A hint names the continent and turns the globe to face it.'],
-    Points:['Each of the ten cities is worth up to 7. The closer your pin, the more you get.'],
-    Tips:['Think about coasts, rivers and neighbours you know.','On harder days the country isn’t named.']},
+    Points:['Each of the ten questions is worth up to 7. The closer your pin, the more you get.'],
+    Tips:['Think about coasts, rivers and neighbours you know.','Harder days ask about less famous places and people.']},
   stack:{goal:'Every block is the two blocks under it added together. Fill in the blanks.',
     Instructions:['Drag a number tile onto a blank block, or tap the block and then its number. Some of the tiles fit nowhere.','A block = the block below-left + the block below-right.','You can also work down: if you know a block and one block under it, take away to get the other.'],
     Hints:['A hint fills in one block you can work out right now.'],
@@ -149,9 +149,9 @@ const HOWTO={
     Points:['No hearts lost earns all 70.','Each heart costs about 11 and each hint about 6. Lose all three and the puzzle ends.'],
     Tips:['Mark what you have ruled out before you tap: the square that is left is the cat.','Begin with the smallest colour. If a colour sits in one row, the rest of that row is empty.']},
   loop:{goal:'Use the letters on the wheel to fill the crossword.',
-    Instructions:['Swipe from letter to letter to spell a word, then let go.','You can also tap letters one at a time, or type.','Any real word that is not in the crossword counts as a bonus word.'],
+    Instructions:['Swipe from letter to letter to spell a word, then let go.','You can also tap letters one at a time, or type.','Any other real word you think of is kept in “Your extra words”.'],
     Hints:['A hint fills in one letter of the crossword.'],
-    Points:['Find every word for all 70.','Three wrong tries are free, then each costs about 2. A bonus word makes up for one. Each hint costs about 4.'],
+    Points:['Find every word for all 70.','Three wrong tries are free, then each costs about 2. Each hint costs about 4. Every extra word wins back about 2.'],
     Tips:['Find the longest word first: it crosses the most others.','Shuffle the wheel to see the letters afresh.']},
   bee:{goal:'Fly one route through the whole comb, calling at the flowers in order.',
     Instructions:['Drag from cell to cell, or tap the next one. The bee starts on flower 1.','Visit every open cell exactly once and finish on the last flower.','Brown cells are sealed with wax: fly around them.','Go back along your trail, or tap a cell on it, to undo.'],
@@ -159,7 +159,7 @@ const HOWTO={
     Points:['Fill the comb for all 70. Going back is free.','Each hint costs about 6.'],
     Tips:['Clear out corners and edges before you move on.','A cell with only two open neighbours has to be flown straight through.']},
   spill:{goal:'Turn the whole board one colour within the move limit.',
-    Instructions:['The spill starts in the top-left corner.','Tap a colour: the spill changes to it and soaks up every touching square of that colour.','Cover the board before you run out of moves.'],
+    Instructions:['The spill starts in the top-left corner.','Tap any square on the board: the spill turns that colour and soaks up every touching square of it.','Cover the board before you run out of moves.'],
     Hints:['A hint suggests a good next colour.'],
     Points:['Reach the target number of moves for all 70. Extra moves cost about 8 each.','Run out of moves and you score for how much you covered.'],
     Tips:['Pick the colour that touches the most of your spill’s edge.','Head for the far corner early; the middle fills on its own.']}
