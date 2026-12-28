@@ -77,8 +77,7 @@ var GRADE_UTIL;
         return 'trail:'+(p.c||0)+'|'+(p.rule||'')+'|'+ts+'|'+ds+'|'+ord;
       }
       case 'anagram': {
-        const ok=Array.isArray(p.ok)?p.ok.slice().sort().join('/'):(p.w||'');
-        return 'anagram:'+(p.w||'')+'|'+ok;
+        return 'anagram:'+(Array.isArray(p.words)?p.words.map(r=>r.w).sort().join(','):'')+'|'+(p.final&&p.final.w||'');
       }
       case 'pairs': {
         const ls=Array.isArray(p.left)?p.left.slice().sort().map(w=>w+'='+(p.ans&&p.ans[w]||'')).join(','):'';
@@ -172,7 +171,7 @@ var GRADE_UTIL;
         }
         break;
       case 'anagram':
-        if(p.w) keys.push('anagram:w:'+String(p.w).toLowerCase());
+        for(const r of [...(p.words||[]),p.final]) if(r&&r.w) keys.push('anagram:w:'+String(r.w).toLowerCase());
         break;
       case 'ripple':
         if(p.f&&p.t){
@@ -733,21 +732,30 @@ var GRADE_UTIL;
      ================================================================ */
   G.anagram=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_N=[4,5,6,7,8][L];
-    if(!p||typeof p.w!=='string'||!Array.isArray(p.tiles)){
-      return makeResult('anagram',p,L,{solvable:false,issues:['missing word or tiles']});
+    const EXP=[[5,5,6,6],[5,6,6,6,6],[6,6,7,7,7],[6,7,7,8,8],[7,7,8,8,8]][L];
+    if(!p||!Array.isArray(p.words)||!p.words.length||!p.final){
+      return makeResult('anagram',p,L,{solvable:false,issues:['missing words or final word']});
     }
-    const w=p.w.toUpperCase(), n=p.n||w.length;
-    const okList=Array.isArray(p.ok)&&p.ok.length?p.ok.map(x=>String(x).toUpperCase()):[w];
-    if(!okList.includes(w)) issues.push('answer word missing from ok list');
-    const tileWord=p.tiles.map(t=>typeof t==='string'?t:(t&&t.c||'')).join('').toUpperCase();
-    const sortStr=s=>s.split('').sort().join('');
-    if(tileWord.length!==w.length||sortStr(tileWord)!==sortStr(w)) issues.push('tiles do not match answer letters');
-    if(okList.includes(tileWord)) issues.push('tiles already spell a valid answer');
-    const solvable=issues.length===0&&w.length>=3;
-    const inBand=n===EXP_N;
-    const diff=clamp(targetDiff(L)+(n-EXP_N)*15-(okList.length>2?3:0),5,98);
-    return makeResult('anagram',p,L,{solvable,unique:null,par:n,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:70,issues});
+    const sortStr=s=>s.split('').sort().join(''), rounds=[...p.words,p.final], seen=new Set();
+    let gold='';
+    rounds.forEach((r,k)=>{
+      if(!r||typeof r.w!=='string'||!Array.isArray(r.ok)||!Array.isArray(r.tiles)){ issues.push('round '+k+' is missing its word or tiles'); return; }
+      const tileWord=r.tiles.map(t=>t.c).join('');
+      if(!r.ok.includes(r.w)) issues.push('answer word missing from ok list');
+      if(sortStr(tileWord)!==sortStr(r.w)) issues.push('tiles do not match answer letters');
+      if(r.ok.includes(tileWord)) issues.push('tiles already spell a valid answer');
+      if(seen.has(sortStr(r.w))) issues.push('the same letters come up twice');
+      seen.add(sortStr(r.w));
+      if(k<p.words.length){
+        if(!Array.isArray(r.gold)||!r.gold.length||new Set(r.gold).size!==r.gold.length) issues.push('word '+k+' has no gold letters');
+        else gold+=r.gold.map(id=>(r.tiles.find(t=>t.i===id)||{c:'?'}).c).join('');
+      }
+    });
+    if(!issues.length&&sortStr(gold)!==sortStr(p.final.w)) issues.push('gold letters do not make the final word');
+    const solvable=issues.length===0, len=rounds.map(r=>r&&r.w?r.w.length:0);
+    const inBand=len.join()===EXP.join(), sum=a=>a.reduce((x,y)=>x+y,0);
+    const diff=clamp(targetDiff(L)+(sum(len)-sum(EXP))*3,5,98);
+    return makeResult('anagram',p,L,{solvable,unique:null,par:rounds.length,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:70,issues});
   };
 
   /* ================================================================

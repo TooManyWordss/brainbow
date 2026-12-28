@@ -294,7 +294,13 @@
 .ovl .tac.good:disabled,.ovl .oddb.bad:disabled{opacity:1}
 /* Letter Swap */
 .lslots,.ltiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;transition:opacity .15s}
-.lslots.checking,.ltiles.checking{opacity:.65;pointer-events:none}
+/* Letter Swap: gold letters, and the row at the top they collect in */
+#gameovl .ltile.gold,#gameovl .lslot.full.gold{background:#FFD43B;border-color:#FFD43B;color:#1E1832}
+.lgold{display:flex;justify-content:center;gap:5px;margin-bottom:12px}
+/* even rows of tiles: six in one line, seven and eight in two */
+.n6 .ltiles{gap:6px}.n6 .ltile{width:clamp(40px,13vw,48px)}.n7 .ltiles,.n8 .ltiles{max-width:220px;margin-inline:auto}
+.lgold i{display:grid;place-items:center;width:28px;height:30px;box-sizing:border-box;border-radius:8px;border:1.5px dashed rgba(255,212,59,.7);font:800 16px/1 var(--f-display)}
+.lgold i.on{border-style:solid;border-color:#FFD43B;background:#FFD43B;color:#1E1832}
 .lslot{width:54px;height:60px;font-family:var(--f-display);font-weight:800;font-size:26px;text-transform:uppercase;border-style:dashed;background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.75);box-shadow:none}
 .lslot.full{border-style:solid;background:var(--card);border-color:var(--line);box-shadow:0 4px 0 var(--lipn)}
 .ltile{width:48px;height:52px;font-family:var(--f-display);font-weight:800;font-size:22px;text-transform:uppercase}

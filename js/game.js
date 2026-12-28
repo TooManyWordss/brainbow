@@ -483,7 +483,7 @@ function countUp(el,to,ms){
    Seconds for full speed points, Easy to Omega; they fade to none at three times that. */
 const SKILL_MAX=70, SPEED_MAX=30;
 const SPEED_SECS={
-  ripple:[25,50,100,130,170], link:[10,15,20,28,32], anagram:[10,15,25,35,50], tumble:[10,18,30,50,75], locks:[15,20,30,45,65],
+  ripple:[25,50,100,130,170], link:[10,15,20,28,32], anagram:[45,65,90,120,150], tumble:[10,18,30,50,75], locks:[15,20,30,45,65],
   forge:[20,35,55,75,100], path:[15,25,40,60,85], pairs:[15,20,25,30,35], rotate:[35,45,60,66,70], odd:[45,60,70,85,95],
   pipes:[15,30,50,70,95], globe:[12,14,16,18,20], chain:[40,50,65,80,100], stack:[40,60,80,100,130], spill:[30,40,50,60,75],
   safari:[45,90,150,220,300], slip:[30,60,100,160,240], plots:[70,95,120,150,210], catnap:[20,40,70,120,180], loop:[25,50,80,110,150],
