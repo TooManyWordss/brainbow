@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "user_agent": "Brainbow-Lexicon/1.0",
+  "notes": "Commercial-safe lexical sources only. Pinned to immutable commit hashes or release tarballs with SHA-256 verification. See scripts/lexicon/NOTICES.md for full verbatim license texts.",
+  "sources": [
+    {
+      "id": "enable1",
+      "name": "ENABLE1 (Enhanced North American Benchmark Lexicon)",
+      "version": "1997 (dolph/dictionary commit 694bf9529e986f9175dcbf5fe5875d111941b708)",
+      "licence": "Public Domain",
+      "url": "https://raw.githubusercontent.com/dolph/dictionary/694bf9529e986f9175dcbf5fe5875d111941b708/enable1.txt",
+      "cache_file": "enable1.txt",
+      "size_bytes": 1743363,
+      "sha256": "3f16130220645692ed49c7134e24a18504c2ca55b3c012f7290e3e77c63b1a89",
+      "attribution": "ENABLE1 word list (Public Domain), originally created by M\\Cooper and Alan Beale."
+    },
+    {
+      "id": "scowl",
+      "name": "SCOWL (Spell Checker Oriented Word Lists)",
+      "version": "2020.12.07 (sizes <= 70; american, british, canadian, english, variant_1; Australian and UKACD-derived >= 80 sublists excluded)",
+      "licence": "Permissive (SCOWL MIT-like + VarCon/Ispell BSD-3-Clause + Public Domain 12Dicts/MWords/UK-Freq + WordNet 1.6 inflection notice)",
+      "url": "https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz",
+      "cache_file": "scowl-2020.12.07.tar.gz",
+      "size_bytes": 2569810,
+      "sha256": "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc",
+      "attribution": "SCOWL Copyright 2000-2018 by Kevin Atkinson; VarCon Copyright 2000-2016 Kevin Atkinson and 2016 Benjamin Titze; Ispell Copyright 1993 Geoff Kuenning; WordNet 1.6 Copyright 1997 Princeton University; 12Dicts/ENABLE/MWords/UK-Freq Public Domain."
+    },
+    {
+      "id": "wordnet",
+      "name": "Princeton WordNet",
+      "version": "3.1",
+      "licence": "WordNet 3.1 License (Princeton University permissive license)",
+      "url": "https://wordnetcode.princeton.edu/wn3.1.dict.tar.gz",
+      "cache_file": "wn3.1.dict.tar.gz",
+      "size_bytes": 16358468,
+      "sha256": "3f7d8be8ef6ecc7167d39b10d66954ec734280b5bdcd57f7d9eafe429d11c22a",
+      "attribution": "WordNet 3.1 Copyright 2011 by Princeton University. All rights reserved. Provided under the Princeton WordNet 3.1 License."
+    },
+    {
+      "id": "google_books_v3",
+      "name": "Google Books English 1-grams v3 (20200217) — Cleaned Unigrams Projection",
+      "version": "v3 (20200217) via dhruv-anand-aintech/google-books-ngram-pos commit f06ecc62e1258252fc707e214b866ea28ffd70e5 (columns: word, pos, total_match; years 1800-2019)",
+      "licence": "CC BY 3.0",
+      "url": "https://huggingface.co/datasets/dhruv-anand-aintech/google-books-ngram-pos/resolve/f06ecc62e1258252fc707e214b866ea28ffd70e5/unigrams.parquet",
+      "fetch_mode": "parquet_projected_columns",
+      "projected_columns": ["word", "pos", "total_match"],
+      "upstream_full_size_bytes": 669590285,
+      "upstream_full_sha256": "db9876e4ec538a42157e7452ff5891e51ac89e98485ac3b75fb5a7c1c43a0b8c",
+      "cache_file": "gbooks-v3-unigrams-proj.bin",
+      "size_bytes": 21419642,
+      "sha256": "b3fa4f5612d770203d2997ae9cc2ec6e9fd8ca8fa538e0077d53cd2fcc822d59",
+      "selection_rationale": "Full Google Books v3 English 1-grams on GCS is 13.42 GB (24 shards, exceeds 6 GB cap). Google Books v3 eng-fiction on GCS is 940 MB (1 shard), but measured GCS throughput on this host was 0.01-0.03 MB/s (implied >9 hours, exceeds 90-minute cap). Full unigrams.parquet is 669.59 MB (602 MB is per-year counts arrays; implied ~194 minutes at 0.058 MB/s). Column-projecting the Parquet file via HTTP Range requests fetches only word + pos + total_match across all 12 row groups (21.42 MB, all 2,390,924 v3 English tokens with exact capitalization and POS separation; cumulative 1800-2019 counts).",
+      "attribution": "Derived from the Google Books Ngram Corpus v3 (20200217), licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0), via dhruv-anand-aintech/google-books-ngram-pos (CC BY 3.0)."
+    }
+  ]
+}
