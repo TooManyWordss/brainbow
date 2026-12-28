@@ -2,8 +2,9 @@
 /* Target Tumble — the sum is already laid out, like _ × _ + _ − _ = 24. Put every number in a blank so it comes true.
    Normal maths rules: × and ÷ before + and −. */
 (function(){
-  /* k = numbers, ops allowed, biggest number, biggest target, most arrangements that may work out of all the different ones */
-  const CFGS=[{k:3,ops:'+−',mx:12,t:30,sol:2},{k:4,ops:'+−×',mx:12,t:80,sol:3},{k:5,ops:'+−×',mx:14,t:150,sol:4},{k:6,ops:'+−×÷',mx:16,t:250,sol:5},{k:7,ops:'+−×÷',mx:20,t:400,sol:6}];
+  /* Four or five numbers, never more: longer sums were guesswork. Harder levels get bigger numbers and fewer answers instead.
+     k = numbers, ops allowed, biggest number, biggest target, most arrangements that may work out of all the different ones */
+  const CFGS=[{k:4,ops:'+−×',mx:9,t:40,sol:4},{k:4,ops:'+−×',mx:12,t:60,sol:2},{k:5,ops:'+−×',mx:10,t:60,sol:6},{k:5,ops:'+−×',mx:12,t:90,sol:4},{k:5,ops:'+−×÷',mx:12,t:120,sol:4}];
   const OPN={'+':'plus','−':'minus','×':'times','÷':'divided by'};
   function value(n,ops){
     let sum=0, cur=n[0], sign=1;
@@ -25,7 +26,7 @@
     for(let t=0;t<400&&!(best&&(best.c<=CFG.sol||t>60&&best.c<=CFG.sol*3));t++){
       const ops=Array.from({length:CFG.k-1},()=>pick([...CFG.ops]));
       /* use a good mix: at least one × or ÷ where they are allowed, never two in a row, and not all the same */
-      if(CFG.k>3&&!ops.some(o=>o==='×'||o==='÷')||ops.some((o,i)=>i&&'×÷'.includes(o)&&'×÷'.includes(ops[i-1]))||new Set(ops).size<Math.min(CFG.ops.length,CFG.k>5?3:2)) continue;
+      if(!ops.some(o=>o==='×'||o==='÷')||ops.some((o,i)=>i&&'×÷'.includes(o)&&'×÷'.includes(ops[i-1]))||new Set(ops).size<Math.min(CFG.ops.length,2)) continue;
       const n=Array.from({length:CFG.k},()=>1+rnd(CFG.mx));
       ops.forEach((o,i)=>{ if(o==='÷'){ const d=2+rnd(5); n[i+1]=d; n[i]=d*(2+rnd(Math.max(1,Math.floor(CFG.mx/d)-1))); } else if(o==='×'){ n[i]=2+rnd(8); n[i+1]=2+rnd(8); } });
       const goal=value(n,ops); if(goal<3||goal>CFG.t||goal!==Math.round(goal)||new Set(n).size<CFG.k-1) continue;
@@ -41,7 +42,8 @@
     return {ops:best.ops.slice(),t:best.t,sol:best.n.slice(),tiles:tiles.slice()};
   };
   IMPL.tumble=function(el,preset){
-    const raw=preset||GEN.tumble(diffLv());
+    /* days saved on the server with the old, longer sums are made here instead, from the same day's seed */
+    const lv=diffLv(), raw=preset&&preset.sol.length===CFGS[lv].k&&preset.t<=CFGS[lv].t?preset:GEN.tumble(lv);
     const rounds=[{ops:raw.ops.slice(),t:raw.t,sol:raw.sol.slice(),tiles:raw.tiles.slice()}];
     let ri=0,slots,total=0,tries=0,hints=0,locked,busy=false;
     const R=()=>rounds[ri];
@@ -81,7 +83,7 @@
         for(let i=slots.length-1;i>=0;i--) if(slots[i]>=0&&!locked.has(i)){ e.preventDefault(); slots[i]=-1; held=-1; sfx('tap'); draw(); return; }
       } else if(e.key==='Escape'){
         if(slots.some((t,i)=>t>=0&&!locked.has(i))){ e.preventDefault(); held=-1; slots=slots.map((t,i)=>locked.has(i)?t:-1); sfx('tap'); draw(); }
-      } else if(/^[1-7]$/.test(e.key)){
+      } else if(/^[1-5]$/.test(e.key)){
         const t=+e.key-1;
         if(t<R().tiles.length&&!slots.includes(t)){ e.preventDefault(); held=-1; put(t); }
       }

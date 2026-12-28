@@ -388,7 +388,7 @@ var GRADE_UTIL;
   }
   G.tumble=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{k:3,sol:2},{k:4,sol:3},{k:5,sol:4},{k:6,sol:5},{k:7,sol:6}][L];
+    const EXP=[{k:4,sol:4},{k:4,sol:2},{k:5,sol:6},{k:5,sol:4},{k:5,sol:4}][L];
     if(!p||!Array.isArray(p.ops)||!Array.isArray(p.sol)||!Array.isArray(p.tiles)||typeof p.t!=='number'){
       return makeResult('tumble',p,L,{solvable:false,unique:false,issues:['missing tumble fields']});
     }
