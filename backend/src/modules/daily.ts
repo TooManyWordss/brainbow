@@ -11,6 +11,7 @@ import {
   type GradeResult,
 } from './daily-engine.js';
 
+import { pruneLexiconMisses } from './dictionary.js';
 import { pruneOldPlayStarts } from './plays.js';
 import { pruneTelemetry } from './telemetry.js';
 
@@ -383,10 +384,13 @@ export async function runNightlyDailyJob(opts: {
   daysAhead?: number;
   startDate?: string;
   maxCandidates?: number;
+  /* games whose drafts are thrown away and made again, for when a generator has improved */
+  remakeDrafts?: string[];
 } = {}): Promise<{
   startDate: string;
   daysProcessed: number;
   promotedToLive: number;
+  remadeDrafts: number;
   calibratedRows: number;
   durationMs: number;
 }> {
@@ -406,6 +410,18 @@ export async function runNightlyDailyJob(opts: {
   // 2. Refresh calibration stats from real puzzle_runs before generating upcoming days
   const calibrated = await refreshCalibrationStats(30);
 
+  // Only drafts players have not been able to open yet, counted from the real date whatever startDate says;
+  // live and locked puzzles are never touched
+  let remadeDrafts = 0;
+  if (opts.remakeDrafts?.length) {
+    const res = await pool.query(
+      `DELETE FROM daily_puzzles WHERE status = 'draft' AND play_date > $1 AND play_date >= $2 AND play_date <= $3
+       AND game_id = ANY($4)`,
+      [addDaysIso(utcTodayStr(), 2), today, addDaysIso(today, daysAhead), opts.remakeDrafts],
+    );
+    remadeDrafts = res.rowCount ?? 0;
+  }
+
   // 3. Populate today through today + daysAhead
   for (let i = 0; i <= daysAhead; i++) {
     const d = addDaysIso(today, i);
@@ -417,8 +433,8 @@ export async function runNightlyDailyJob(opts: {
     invalidateDailyCache(d);
   }
 
-  // 4. Housekeeping: old play starts, reset codes, crash reports and counts
-  await Promise.all([pruneOldPlayStarts(), pruneTelemetry()]).catch((err) =>
+  // 4. Housekeeping: old play starts, reset codes, crash reports, counts and one-off word misses
+  await Promise.all([pruneOldPlayStarts(), pruneTelemetry(), pruneLexiconMisses()]).catch((err) =>
     console.error('[daily] cleanup failed:', err),
   );
 
@@ -426,6 +442,7 @@ export async function runNightlyDailyJob(opts: {
     startDate: today,
     daysProcessed: daysAhead + 1,
     promotedToLive: promoteRes.rowCount ?? 0,
+    remadeDrafts,
     calibratedRows: calibrated.length,
     durationMs: Date.now() - t0,
   };
@@ -531,7 +548,10 @@ export function createDailyRoutes(): Hono {
         ? Math.max(1, Math.min(30, Math.round(raw.daysAhead)))
         : 14;
     const startDate = typeof raw?.startDate === 'string' && DATE_RE.test(raw.startDate) ? raw.startDate : undefined;
-    const report = await runNightlyDailyJob({ daysAhead, startDate });
+    const remakeDrafts = Array.isArray(raw?.remakeDrafts)
+      ? raw.remakeDrafts.filter((g: unknown): g is string => typeof g === 'string' && GAMES_BY_ID.has(g))
+      : undefined;
+    const report = await runNightlyDailyJob({ daysAhead, startDate, remakeDrafts });
     return c.json({ ok: true, ...report });
   });
 

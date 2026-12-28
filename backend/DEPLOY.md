@@ -17,11 +17,15 @@ node -e "console.log('REVENUECAT_WEBHOOK_SECRET=' + require('crypto').randomByte
 
 ## 2. Deploy in 2 Minutes (Pick One Host)
 
+The server runs the app's own files in `js/` (word lists and puzzle makers), so every Docker build starts from the **repository root**, never from `backend/`.
+
+Vercel does not run migrations. Before you merge a change that adds a file to `backend/db/migrations`, run `npm run db:migrate` in `backend/` with the live `DATABASE_URL`. The Docker hosts below do it at start-up (`AUTO_MIGRATE=true`).
+
 Deploy in **Singapore (`sin` / `ap-southeast-1`)** to sit right next to your Neon database (<5ms DB round-trip).
 
 ### Option A — Railway (Fastest)
-1. Create a new Railway project from your GitHub repo and set **Root Directory** to `backend`.
-2. Railway auto-detects `railway.json` + `Dockerfile`.
+1. Create a new Railway project from your GitHub repo and leave **Root Directory** empty (the repository root).
+2. In **Settings → Config-as-code**, set the config file to `/backend/railway.json`. It points at `backend/Dockerfile`.
 3. Add the environment variables from `.env.example` (set `NODE_ENV=production` and `AUTO_MIGRATE=true`).
 4. Attach a custom domain (e.g., `api.brainbow.app`) and verify `https://api.brainbow.app/health`.
 
@@ -30,11 +34,11 @@ Deploy in **Singapore (`sin` / `ap-southeast-1`)** to sit right next to your Neo
 2. Paste `DATABASE_URL` (and `GOOGLE_CLIENT_IDS` once ready); Render auto-generates `JWT_SECRET`, `ADMIN_API_KEY`, and `REVENUECAT_WEBHOOK_SECRET`.
 
 ### Option C — Fly.io
+From the repository root:
 ```bash
-cd backend
-fly launch --no-deploy --copy-config
-fly secrets set DATABASE_URL="..." JWT_SECRET="..." ADMIN_API_KEY="..." REVENUECAT_WEBHOOK_SECRET="..."
-fly deploy
+fly launch --no-deploy --copy-config --config backend/fly.toml
+fly secrets set --config backend/fly.toml DATABASE_URL="..." JWT_SECRET="..." ADMIN_API_KEY="..." REVENUECAT_WEBHOOK_SECRET="..."
+fly deploy . --config backend/fly.toml
 ```
 
 ---

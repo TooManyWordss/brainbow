@@ -252,6 +252,8 @@ export function createApp(): Hono {
   app.use('/v1/telemetry', createRateLimiter({ scope: 'telemetry', windowMs: 60_000, max: 30 }));
   app.use('/v1/admin/*', createRateLimiter({ scope: 'admin', windowMs: 60_000, max: 60 }));
   app.use('/v1/dictionary/check', createRateLimiter({ scope: 'dictionary', windowMs: 60_000, max: 60 }));
+  // up to 3,000 entries an answer; an app asks at most once in five minutes
+  app.use('/v1/dictionary/learned', createRateLimiter({ scope: 'learned', windowMs: 60_000, max: 60 }));
   app.use('/v1/*', createRateLimiter({ scope: 'api', windowMs: 60_000, max: 300 }));
 
   app.get('/health', async (c) => {

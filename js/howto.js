@@ -53,7 +53,7 @@ const DEMOS={
 /* goal: one line on the title screen. Sections open as little accordions. */
 const HOWTO={
   ripple:{goal:'Change one letter at a time to climb from the start word to the goal.',
-    Instructions:['There is one ladder a day. Words grow with the level: 3 letters on Easy, 4 on Medium and Hard, 5 on Super Hard and Omega, and the climb gets longer too.','Tap any letter tile and type a new letter to swap it in.','Every step must be a real English word of the same length. Unfamiliar four-letter words are checked online.'],
+    Instructions:['There is one ladder a day. Easy has 3 letters and 4 steps. Medium and Hard have 4 letters, Super Hard and Omega 5, with 5 to 8 steps.','Tap any letter tile and type a new letter to swap it in.','Every step must be a real English word. Any real word counts: one we don’t know yet is looked up online.'],
     Hints:['A hint lights up the letter to change next and what it becomes, and tells you how many steps are left.'],
     Points:['Match the best number of steps for all 70.','Extra steps cost points, down to 21 for any finished ladder. Giving up scores 0.'],
     Tips:['On long ladders you often have to move away from the goal before you can get closer.','Vowels are the hinge of most ladders: changing one opens new words. Undo lets you backtrack freely.']},

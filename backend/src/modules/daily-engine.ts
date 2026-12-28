@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { GAMES, dayDiff } from '../shared/catalog.js';
+import { LEXICON_FILES, resolveRepoRoot } from '../shared/lexicon.js';
 
-export const GEN_VERSION = 'v2-single-round';
+export const GEN_VERSION = 'v3-lexicon';
 
 export interface GradeResult {
   solvable: boolean;
@@ -32,24 +32,6 @@ export interface GeneratedCandidate {
   genVersion: string;
   candidatesTested: number;
   durationMs: number;
-}
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-function resolveRepoRoot(): string {
-  const candidates = [
-    path.resolve(__dirname, '../../..'), // backend/src/modules -> repo root
-    path.resolve(__dirname, '../..'),
-    process.cwd(),
-    path.resolve(process.cwd(), '..'),
-  ];
-  for (const dir of candidates) {
-    if (existsSync(path.join(dir, 'js', 'data.js')) && existsSync(path.join(dir, 'js', 'games', 'locks.js'))) {
-      return dir;
-    }
-  }
-  throw new Error(`Unable to locate Brainbow repo js/ directory from ${__dirname} (cwd=${process.cwd()})`);
 }
 
 interface EngineSandbox {
@@ -219,16 +201,14 @@ function getSandbox(): EngineSandbox {
 
   const ctx = vm.createContext(ctxObj) as EngineSandbox['ctx'];
 
+  /* a missing file throws: skipping it once let the server build puzzles from half the word lists */
   const load = (relPath: string) => {
-    const full = path.join(root, relPath);
-    if (!existsSync(full)) return;
-    vm.runInContext(readFileSync(full, 'utf8'), ctx, { filename: relPath });
+    vm.runInContext(readFileSync(path.join(root, relPath), 'utf8'), ctx, { filename: relPath });
   };
 
   load('js/data.js');
-  load('js/dictionary-data.js');
+  for (const f of LEXICON_FILES) load(f);
   load('js/dictionary.js');
-  load('js/games/ripple-data.js');
   load('js/games/anagram-data.js');
   load('js/games/pairs-data.js');
   load('js/games/globe-data.js');

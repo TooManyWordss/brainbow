@@ -1,478 +1,265 @@
 'use strict';
-/* ---------- Word Dictionary & Online Learning ----------
-   Combines a comprehensive built-in English 4-letter dictionary (ENABLE1, which is
-   public domain, plus Brainbow's own words) with live multi-book online
-   dictionary verification (Brainbow API -> Free Dictionary API, Wiktionary English,
-   Datamuse/WordNet) and persistent local learning so unfamiliar real words are
-   accepted and remembered forever — even offline. */
+/* ---------- Word Dictionary: one word list for every word game ----------
+   Three separate questions, never mixed up (mixing them is how KIT was once refused):
+     has(word)         may a player use it?           every real word we know, plain or rare
+     isCommon(word)    may a hint or a puzzle show it? familiar words only, nothing rude
+     isEndpoint(word)  may a puzzle start or end on it? the most familiar ones
+   The lists are trained offline by scripts/lexicon (npm run dict:train) and live in js/lexicon/*.js.
+   A word we do not know is looked up by our own server (verify), which learns it for everyone. When it cannot be looked
+   up the answer is 'unknown', and an unknown word must never cost the player anything.
+   Learned words are only ever accepted. Puzzles, Best and grading use the shipped lists, so everyone gets the same day. */
 const WORD_DICT = (function(){
-  const LEARNED_KEY = 'brainbow_learned_dict_v1';
-  const REJECT_KEY  = 'brainbow_rejected_dict_v1';
-  const MAX_LEARNED = 2000;
-  const MAX_REJECT  = 500;
-  const REJECT_TTL  = 24 * 60 * 60 * 1000; /* 24h negative cache */
-  const LOOKUP_MS   = 3500;
-
-  const VALID_RE    = /^[A-Z]{4}$/;
-  const SAME4_RE    = /^(.)\1{3}$/;
-  const ALLOWED_POS = new Set([
-    'noun','verb','adjective','adverb','interjection','preposition',
-    'conjunction','pronoun','determiner','numeral','particle','article'
-  ]);
-  const CORE_POS    = new Set(['noun','verb','adjective','adverb']);
-  const BAD_DEF_RE  = /\b(misspelling|initialism|acronym|abbreviation|letter-case form|symbol)\s+(of|for)\b|^letter\s+of\b|^a\s+letter\s+of\b/i;
-  const ALT_CAPS_RE = /\b[Aa]lternative\s+(?:case|letter-case|spelling)\s+(?:form\s+)?of\s+[A-Z]{2,}\b/;
-
-  /* Build the base offline Set from WORD_DICT_BASE_STR + curated DICT */
-  const baseWords = new Set();
-  if (typeof WORD_DICT_BASE_STR === 'string' && WORD_DICT_BASE_STR) {
-    const parts = WORD_DICT_BASE_STR.split(' ');
-    for (let i = 0; i < parts.length; i++) {
-      if (VALID_RE.test(parts[i])) baseWords.add(parts[i]);
-    }
-  }
-  if (typeof DICT !== 'undefined' && DICT && typeof DICT.forEach === 'function') {
-    DICT.forEach(w => { if (VALID_RE.test(w)) baseWords.add(w); });
-  }
-
-  /* Live set of all known valid words (base + locally learned + synced community words) */
-  const allWords = new Set(baseWords);
-  /* word -> { def, pos, src, at } */
-  const learnedMeta = Object.create(null);
-  /* word -> timestamp ms */
-  const rejectedCache = Object.create(null);
-  /* word -> Promise (deduplicates concurrent lookups) */
-  const inFlight = new Map();
-  let syncLearnedPromise = null;
-  let lastSyncLearnedAt = 0;
+  const STORE_KEY  = 'brainbow_learned_dict_v2';
+  const OLD_KEY    = 'brainbow_learned_dict_v1';
+  const REJECT_KEY = 'brainbow_rejected_dict_v2';
+  const MAX_LEARNED = 3000, MAX_REJECT = 500;
+  const REJECT_TTL = 24 * 60 * 60 * 1000;
+  const LOOKUP_MS  = 4000;
   const SYNC_COOLDOWN_MS = 5 * 60 * 1000;
-  let persistLearnedT = null;
-  let persistRejectedT = null;
+  const WORD_RE = /^[A-Z]{3,15}$/, PART_RE = /^[A-Z]{2,12}$/, SAME_RE = /^(.)\1+$/;
 
-  function loadStorage(){
-    try {
-      const raw = localStorage.getItem(LEARNED_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          Object.keys(parsed).forEach(k => {
-            const w = String(k || '').toUpperCase();
-            if (!VALID_RE.test(w)) return;
-            const entry = parsed[k];
-            learnedMeta[w] = (entry && typeof entry === 'object') ? {
-              def: typeof entry.def === 'string' ? entry.def.slice(0, 140) : '',
-              pos: typeof entry.pos === 'string' ? entry.pos.slice(0, 24) : '',
-              src: typeof entry.src === 'string' ? entry.src.slice(0, 40) : 'online',
-              at:  Number(entry.at) || Date.now()
-            } : { def: '', pos: '', src: 'online', at: Date.now() };
-            allWords.add(w);
-          });
-        }
-      }
-    } catch (e) {}
+  const LEX = typeof LEXICON !== 'undefined' ? LEXICON : { words: {} };
+  const norm = w => String(w || '').trim().toUpperCase();
+  const pairKey = (a, b) => norm(a) + ' ' + norm(b);
 
-    try {
-      const rawR = localStorage.getItem(REJECT_KEY);
-      if (rawR) {
-        const parsedR = JSON.parse(rawR);
-        const now = Date.now();
-        if (parsedR && typeof parsedR === 'object') {
-          Object.keys(parsedR).forEach(k => {
-            const w = String(k || '').toUpperCase();
-            const ts = Number(parsedR[k]);
-            if (VALID_RE.test(w) && isFinite(ts) && now - ts < REJECT_TTL) {
-              rejectedCache[w] = ts;
-            }
-          });
-        }
-      }
-    } catch (e) {}
+  /* ---- shipped lists. Each word carries its tier as a last character: KID2 = start or goal, KIT1 = familiar, KIR = accepted, ARSE0 = accepted but never shown ---- */
+  const lists = {};
+  function list(len){
+    if (lists[len]) return lists[len];
+    const src = LEX.words && LEX.words[len];
+    const out = { accepted: new Set(), polite: new Set(), common: new Set(), endpoints: new Set() };
+    if (!src) return out; /* not loaded yet: do not remember an empty list */
+    for (const s of src.split(' ')) {
+      const t = s.charCodeAt(s.length - 1), tier = t === 50 ? 2 : t === 49 ? 1 : 0, w = t < 65 ? s.slice(0, -1) : s;
+      out.accepted.add(w);
+      if (t !== 48) out.polite.add(w);
+      if (tier) out.common.add(w);
+      if (tier === 2) out.endpoints.add(w);
+    }
+    return (lists[len] = out);
   }
 
-  function persistLearnedNow(){
-    clearTimeout(persistLearnedT); persistLearnedT = null;
-    try {
-      const keys = Object.keys(learnedMeta);
-      if (keys.length > MAX_LEARNED) {
-        keys.sort((a, b) => (learnedMeta[a].at || 0) - (learnedMeta[b].at || 0));
-        const drop = keys.slice(0, keys.length - MAX_LEARNED);
-        for (let i = 0; i < drop.length; i++) {
-          delete learnedMeta[drop[i]];
-          if (!baseWords.has(drop[i])) allWords.delete(drop[i]);
-        }
-      }
-      localStorage.setItem(LEARNED_KEY, JSON.stringify(learnedMeta));
-    } catch (e) {}
-  }
-  function persistLearned(){
-    clearTimeout(persistLearnedT);
-    persistLearnedT = setTimeout(persistLearnedNow, 300);
-  }
-
-  function persistRejectedNow(){
-    clearTimeout(persistRejectedT); persistRejectedT = null;
-    try {
-      const now = Date.now();
-      const allKeys = Object.keys(rejectedCache);
-      const validKeys = [];
-      for (let i = 0; i < allKeys.length; i++) {
-        const k = allKeys[i];
-        if (now - rejectedCache[k] < REJECT_TTL) validKeys.push(k);
-        else delete rejectedCache[k];
-      }
-      if (validKeys.length > MAX_REJECT) {
-        validKeys.sort((a, b) => rejectedCache[b] - rejectedCache[a]);
-        for (let i = MAX_REJECT; i < validKeys.length; i++) delete rejectedCache[validKeys[i]];
-        validKeys.length = MAX_REJECT;
-      }
-      const out = Object.create(null);
-      for (let i = 0; i < validKeys.length; i++) out[validKeys[i]] = rejectedCache[validKeys[i]];
-      localStorage.setItem(REJECT_KEY, JSON.stringify(out));
-    } catch (e) {}
-  }
-  function persistRejected(){
-    clearTimeout(persistRejectedT);
-    persistRejectedT = setTimeout(persistRejectedNow, 300);
-  }
-
-  function normWord(word){
-    return String(word || '').trim().toUpperCase();
-  }
-
-  function stripHtml(s){
-    return String(s || '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;/gi, "'")
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function cleanDefForCheck(raw){
-    return stripHtml(raw).replace(/^(?:\([^)]*\)\s*)+/, '').trim();
-  }
-
-  function isValidDefinitionText(raw){
-    const full = stripHtml(raw);
-    const cleaned = cleanDefForCheck(full);
-    if (!cleaned || cleaned.length < 3) return false;
-    if (BAD_DEF_RE.test(cleaned) || BAD_DEF_RE.test(full)) return false;
-    if (ALT_CAPS_RE.test(full)) return false;
-    return true;
-  }
-
-  function fetchJsonWithTimeout(url, ms){
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    const t = ctl ? setTimeout(() => ctl.abort(), ms || LOOKUP_MS) : 0;
-    return fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: ctl ? ctl.signal : undefined
-    }).then(res => {
-      clearTimeout(t);
-      if (res.status === 404) return { ok: true, status: 404, data: null };
-      if (!res.ok) return { ok: false, status: res.status, data: null };
-      return res.json().then(
-        data => ({ ok: true, status: res.status, data }),
-        () => ({ ok: false, status: res.status, data: null })
-      );
-    }).catch(() => {
-      clearTimeout(t);
-      return { ok: false, status: 0, data: null };
+  /* ---- the long words (6 to 8 letters) are a separate file, fetched when the app is idle or a game needs them ---- */
+  let longLoad = null;
+  const isLoaded = len => !(len >= 6 && len <= 8) || !!(LEX.words && LEX.words[len]);
+  function ready(len){
+    if (isLoaded(len == null ? 6 : len)) return Promise.resolve(true);
+    if (longLoad) return longLoad;
+    if (typeof document === 'undefined' || !document.createElement) return Promise.resolve(false);
+    longLoad = new Promise(done => {
+      const s = document.createElement('script');
+      s.src = 'js/lexicon/long.js'; s.async = true;
+      s.onload = () => done(isLoaded(6));
+      s.onerror = () => { s.remove(); longLoad = null; done(false); }; /* a later call tries again */
+      document.head.appendChild(s);
     });
+    return longLoad;
   }
 
-  /* Book 1: Free Dictionary API (dictionaryapi.dev) */
-  async function checkDictionaryApi(lower){
-    const r = await fetchJsonWithTimeout('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(lower), LOOKUP_MS);
-    if (!r.ok) return { responded: false, hit: null };
-    if (!Array.isArray(r.data)) return { responded: true, hit: null };
-    for (let i = 0; i < r.data.length; i++) {
-      const entry = r.data[i];
-      if (!entry || String(entry.word || '').toLowerCase() !== lower) continue;
-      const meanings = Array.isArray(entry.meanings) ? entry.meanings : [];
-      for (let j = 0; j < meanings.length; j++) {
-        const m = meanings[j];
-        const pos = String((m && m.partOfSpeech) || '').toLowerCase();
-        if (!ALLOWED_POS.has(pos)) continue;
-        const defs = Array.isArray(m.definitions) ? m.definitions : [];
-        for (let k = 0; k < defs.length; k++) {
-          const d = defs[k] && defs[k].definition;
-          if (isValidDefinitionText(d)) {
-            return { responded: true, hit: { src: 'dictionaryapi', pos, def: stripHtml(d).slice(0, 120) } };
-          }
-        }
-      }
+  /* ---- compounds: a -> Map(b -> true when it is familiar enough to build puzzles from) ---- */
+  let pairMap = null, accidentSet = null;
+  function pairs(){
+    if (pairMap) return pairMap;
+    pairMap = new Map();
+    for (const row of String(LEX.compounds || '').split(';')) {
+      const i = row.indexOf(':'); if (i < 0) continue;
+      const m = new Map();
+      for (const s of row.slice(i + 1).split(' ')) { const p = s.endsWith('1'); m.set(p ? s.slice(0, -1) : s, p); }
+      pairMap.set(row.slice(0, i), m);
     }
-    return { responded: true, hit: null };
+    return pairMap;
+  }
+  /* CAR + PET spells CARPET but is not "car pet": real words that only look like a pair */
+  function isAccident(a, b){
+    if (!accidentSet) accidentSet = new Set(String(LEX.accidents || '').split(';'));
+    return accidentSet.has(pairKey(a, b));
   }
 
-  /* Book 2: Wiktionary English REST Definitions API */
-  async function checkWiktionary(lower){
-    const r = await fetchJsonWithTimeout('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(lower), LOOKUP_MS);
-    if (!r.ok) return { responded: false, hit: null };
-    const enList = r.data && Array.isArray(r.data.en) ? r.data.en : null;
-    if (!enList) return { responded: true, hit: null };
-    for (let i = 0; i < enList.length; i++) {
-      const sec = enList[i];
-      const pos = String((sec && sec.partOfSpeech) || '').toLowerCase();
-      if (!ALLOWED_POS.has(pos)) continue;
-      const defs = Array.isArray(sec.definitions) ? sec.definitions : [];
-      for (let j = 0; j < defs.length; j++) {
-        const d = defs[j] && defs[j].definition;
-        if (isValidDefinitionText(d)) {
-          return { responded: true, hit: { src: 'wiktionary', pos, def: stripHtml(d).slice(0, 120) } };
-        }
-      }
-    }
-    return { responded: true, hit: null };
-  }
+  /* ---- what this device has learned ---- */
+  let store = { rev: 0, words: {}, pairs: {}, blocked: [] };
+  let blocked = new Set();
+  const rejected = Object.create(null); /* word or "A B" -> when it was refused */
+  let saveT = null, saveRejT = null;
 
-  /* Book 3: Datamuse (WordNet + Wiktionary + Google Books lexicons) */
-  async function checkDatamuse(lower){
-    const r = await fetchJsonWithTimeout('https://api.datamuse.com/words?sp=' + encodeURIComponent(lower) + '&md=dp&max=5', LOOKUP_MS);
-    if (!r.ok) return { responded: false, hit: null };
-    if (!Array.isArray(r.data)) return { responded: true, hit: null };
-    const item = r.data.find(x => x && String(x.word || '').toLowerCase() === lower);
-    if (!item || !Array.isArray(item.defs) || !item.defs.length) return { responded: true, hit: null };
-    const tags = Array.isArray(item.tags) ? item.tags : [];
-    if (tags.includes('prop') && !tags.some(t => t === 'n' || t === 'v' || t === 'adj' || t === 'adv')) {
-      return { responded: true, hit: null };
+  const cleanMeta = m => ({
+    def: m && typeof m.def === 'string' ? m.def.slice(0, 140) : '',
+    pos: m && typeof m.pos === 'string' ? m.pos.slice(0, 24) : '',
+    at: Number(m && m.at) || Date.now()
+  });
+  function readJson(key){ try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } }
+  function loadStore(){
+    const v2 = readJson(STORE_KEY);
+    if (v2) {
+      store.rev = Number(v2.rev) || 0;
+      for (const k of Object.keys(v2.words || {})) if (WORD_RE.test(k)) store.words[k] = cleanMeta(v2.words[k]);
+      for (const k of Object.keys(v2.pairs || {})) if (/^[A-Z]{2,12} [A-Z]{2,12}$/.test(k)) store.pairs[k] = Number(v2.pairs[k]) || Date.now();
+      if (Array.isArray(v2.blocked)) store.blocked = v2.blocked.filter(k => typeof k === 'string');
+    } else {
+      /* words learned before the lists covered every length */
+      const v1 = readJson(OLD_KEY);
+      if (v1) for (const k of Object.keys(v1)) if (WORD_RE.test(k)) store.words[k] = cleanMeta(v1[k]);
     }
-    const posMap = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb' };
-    for (let i = 0; i < item.defs.length; i++) {
-      const raw = String(item.defs[i] || '');
-      const tab = raw.indexOf('\t');
-      const code = tab > 0 ? raw.slice(0, tab).toLowerCase() : '';
-      const defTxt = tab > 0 ? raw.slice(tab + 1) : raw;
-      if (isValidDefinitionText(defTxt)) {
-        return { responded: true, hit: { src: 'datamuse', pos: posMap[code] || 'word', def: stripHtml(defTxt).slice(0, 120) } };
-      }
-    }
-    return { responded: true, hit: null };
+    blocked = new Set(store.blocked);
+    const r = readJson(REJECT_KEY), now = Date.now();
+    if (r) for (const k of Object.keys(r)) if (now - Number(r[k]) < REJECT_TTL) rejected[k] = Number(r[k]);
   }
-
-  /* Query Brainbow backend first when configured (shares learned words across all players) */
-  async function checkBackend(W){
-    if (typeof apiBase !== 'function') return null;
-    const base = apiBase();
-    if (!base) return null;
-    const r = await fetchJsonWithTimeout(base + '/v1/dictionary/check?word=' + encodeURIComponent(W), LOOKUP_MS);
-    if (r.status === 429) return { rateLimited: true };
-    if (!r.ok || !r.data || typeof r.data.valid !== 'boolean') return null;
-    return r.data;
+  function saveNow(){
+    clearTimeout(saveT); saveT = null;
+    const trim = (o, at) => { const ks = Object.keys(o); if (ks.length > MAX_LEARNED) ks.sort((a, b) => at(o[a]) - at(o[b])).slice(0, ks.length - MAX_LEARNED).forEach(k => delete o[k]); };
+    trim(store.words, m => m.at); trim(store.pairs, t => t);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); localStorage.removeItem(OLD_KEY); } catch (e) {}
   }
-
-  /* Direct multi-book online lookup fallback (works even without backend API) */
-  async function queryOnlineBooks(W){
-    const lower = W.toLowerCase();
-    const results = await Promise.all([
-      checkDictionaryApi(lower),
-      checkWiktionary(lower),
-      checkDatamuse(lower)
-    ]);
-    let responded = 0;
-    const hits = [];
-    for (let i = 0; i < results.length; i++) {
-      if (results[i].responded) responded++;
-      if (results[i].hit) hits.push(results[i].hit);
-    }
-    if (responded === 0) {
-      return { valid: false, offline: true };
-    }
-    let accepted = false;
-    if (hits.length >= 2) {
-      accepted = true;
-    } else if (hits.length === 1) {
-      const h = hits[0];
-      if (responded === 1) {
-        accepted = (h.src === 'dictionaryapi' || h.src === 'wiktionary');
-      } else {
-        accepted = (h.src === 'dictionaryapi' || h.src === 'wiktionary') && CORE_POS.has(h.pos);
-      }
-    }
-    if (!accepted) {
-      return { valid: false, offline: false };
-    }
-    const best = hits.find(h => h.src === 'dictionaryapi') || hits.find(h => h.src === 'wiktionary') || hits[0];
-    return {
-      valid: true,
-      offline: false,
-      def: best.def,
-      pos: best.pos,
-      source: hits.map(h => h.src).join('+')
-    };
+  function saveRejectedNow(){
+    clearTimeout(saveRejT); saveRejT = null;
+    const now = Date.now(), ks = Object.keys(rejected).filter(k => { const ok = now - rejected[k] < REJECT_TTL; if (!ok) delete rejected[k]; return ok; });
+    if (ks.length > MAX_REJECT) ks.sort((a, b) => rejected[b] - rejected[a]).slice(MAX_REJECT).forEach(k => delete rejected[k]);
+    try { localStorage.setItem(REJECT_KEY, JSON.stringify(rejected)); } catch (e) {}
   }
+  function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 300); }
+  function reject(k){ rejected[k] = Date.now(); clearTimeout(saveRejT); saveRejT = setTimeout(saveRejectedNow, 300); }
+  const wasRejected = k => rejected[k] && Date.now() - rejected[k] < REJECT_TTL;
 
+  /* ---- questions the games ask ---- */
+  function shipped(W){ return W.length >= 3 && W.length <= 8 && list(W.length).accepted.has(W); }
   function has(word){
-    return allWords.has(normWord(word));
+    const W = norm(word);
+    return !blocked.has(W) && (shipped(W) || !!store.words[W]);
+  }
+  const tierHas = (word, tier) => { const W = norm(word); return !blocked.has(W) && list(W.length)[tier].has(W); };
+  const isCommon = word => tierHas(word, 'common');
+  const isEndpoint = word => tierHas(word, 'endpoints');
+  const words = (len, tier) => list(len)[tier || 'accepted'];
+
+  function hasCompound(a, b){
+    const A = norm(a), B = norm(b), k = A + ' ' + B;
+    if (blocked.has(k)) return false;
+    const m = pairs().get(A);
+    return !!(m && m.has(B)) || !!store.pairs[k];
+  }
+  const isPlayable = (a, b) => { const m = pairs().get(norm(a)); return !!(m && m.get(norm(b))); };
+  /* what can follow a word, most familiar first. tier 'playable' (default) or 'accepted' */
+  function nextOf(a, tier){
+    const m = pairs().get(norm(a)); if (!m) return [];
+    const out = []; for (const [b, p] of m) if (p || tier === 'accepted') out.push(b);
+    return out;
   }
 
-  function isCommon(word){
-    const W = normWord(word);
-    return typeof DICT !== 'undefined' && DICT ? DICT.has(W) : baseWords.has(W);
+  /* the same backwards: what can come before a word */
+  let before = null;
+  function prevOf(b){
+    if (!before) { before = new Map(); for (const [a, m] of pairs()) for (const [x, p] of m) if (p) before.set(x, (before.get(x) || []).concat(a)); }
+    return before.get(norm(b)) || [];
   }
+  /* every word a train can start from */
+  const pairStarts = () => [...pairs()].filter(([, m]) => [...m.values()].some(Boolean)).map(([a]) => a);
 
-  function learn(word, meta){
-    const W = normWord(word);
-    if (!VALID_RE.test(W) || SAME4_RE.test(W)) return false;
-    const wasKnown = allWords.has(W);
-    allWords.add(W);
-    delete rejectedCache[W];
-    const m = meta && typeof meta === 'object' ? meta : {};
-    if (!baseWords.has(W) || m.def) {
-      learnedMeta[W] = {
-        def: typeof m.def === 'string' ? m.def.slice(0, 140) : (learnedMeta[W] ? learnedMeta[W].def : ''),
-        pos: typeof m.pos === 'string' ? m.pos.slice(0, 24) : (learnedMeta[W] ? learnedMeta[W].pos : ''),
-        src: typeof m.source === 'string' ? m.source.slice(0, 40) : (typeof m.src === 'string' ? m.src.slice(0, 40) : 'online'),
-        at:  Date.now()
-      };
-      persistLearned();
-    }
-    return !wasKnown;
+  /* ---- asking our server ---- */
+  function getJson(path, ms){
+    const base = typeof apiBase === 'function' ? apiBase() : '';
+    if (!base || typeof fetch !== 'function') return Promise.resolve(null);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(null);
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), ms) : 0;
+    return fetch(base + path, { headers: { Accept: 'application/json' }, signal: ctl ? ctl.signal : undefined })
+      .then(r => r.ok ? r.json() : null).catch(() => null).then(d => { clearTimeout(t); return d; });
   }
+  const answer = (status, more) => Object.assign({ status, valid: status === 'valid', learned: false, def: '', pos: '' }, more);
+  /* older servers answer with valid/offline only */
+  const statusOf = r => !r ? 'unknown' : r.status || (typeof r.valid !== 'boolean' || r.offline ? 'unknown' : r.valid ? 'valid' : 'invalid');
 
-  function getDefinition(word){
-    const W = normWord(word);
-    return (learnedMeta[W] && learnedMeta[W].def) ? learnedMeta[W].def : '';
-  }
-
-  function verify(word){
-    const W = normWord(word);
-    if (!VALID_RE.test(W) || SAME4_RE.test(W)) {
-      return Promise.resolve({ valid: false, learned: false, offline: false });
-    }
-    if (allWords.has(W)) {
-      return Promise.resolve({ valid: true, learned: false, offline: false, source: 'local', def: getDefinition(W) });
-    }
-    const rejAt = rejectedCache[W];
-    if (rejAt && Date.now() - rejAt < REJECT_TTL) {
-      return Promise.resolve({ valid: false, learned: false, offline: false, cached: true });
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      return Promise.resolve({ valid: false, learned: false, offline: true });
-    }
-    if (inFlight.has(W)) return inFlight.get(W);
-
-    const p = (async () => {
-      try {
-        /* 1. Try Brainbow backend dictionary service first (globally shared learning) */
-        const remote = await checkBackend(W);
-        if (remote) {
-          if (remote.rateLimited) {
-            return { valid: false, learned: false, offline: true, rateLimited: true };
-          }
-          if (remote.valid) {
-            learn(W, {
-              def: remote.definition || '',
-              pos: remote.partOfSpeech || '',
-              source: Array.isArray(remote.sources) ? remote.sources.join('+') : (remote.source || 'online')
-            });
-            return {
-              valid: true,
-              learned: true,
-              offline: false,
-              def: remote.definition || '',
-              pos: remote.partOfSpeech || '',
-              source: remote.source || 'online'
-            };
-          }
-          if (!remote.offline) {
-            rejectedCache[W] = Date.now();
-            persistRejected();
-            return { valid: false, learned: false, offline: false };
-          }
-        }
-
-        /* 2. Fallback: query multiple public English dictionary APIs directly */
-        const direct = await queryOnlineBooks(W);
-        if (direct.valid) {
-          learn(W, { def: direct.def, pos: direct.pos, source: direct.source });
-          return {
-            valid: true,
-            learned: true,
-            offline: false,
-            def: direct.def || '',
-            pos: direct.pos || '',
-            source: direct.source || 'online'
-          };
-        }
-        if (!direct.offline) {
-          rejectedCache[W] = Date.now();
-          persistRejected();
-        }
-        return { valid: false, learned: false, offline: !!direct.offline };
-      } finally {
-        inFlight.delete(W);
-      }
-    })();
-
-    inFlight.set(W, p);
+  const inFlight = new Map();
+  function once(key, run){
+    if (inFlight.has(key)) return inFlight.get(key);
+    const p = run().finally(() => inFlight.delete(key));
+    inFlight.set(key, p);
     return p;
   }
 
-  /* Pull community-learned words from backend silently on boot / reconnect (deduplicated + 5-min cooldown) */
-  async function syncLearned(force){
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
-    if (typeof apiBase !== 'function') return 0;
-    const base = apiBase();
-    if (!base) return 0;
-    if (syncLearnedPromise) return syncLearnedPromise;
-    if (!force && lastSyncLearnedAt && Date.now() - lastSyncLearnedAt < SYNC_COOLDOWN_MS) return 0;
-    syncLearnedPromise = (async () => {
-      try {
-        const r = await fetchJsonWithTimeout(base + '/v1/dictionary/learned', 6000);
-        if (!r.ok || !r.data || !Array.isArray(r.data.words)) return 0;
-        lastSyncLearnedAt = Date.now();
-        let added = 0;
-        for (let i = 0; i < r.data.words.length; i++) {
-          const entry = r.data.words[i];
-          const w = typeof entry === 'string' ? normWord(entry) : normWord(entry && entry.word);
-          if (!VALID_RE.test(w) || SAME4_RE.test(w)) continue;
-          if (!allWords.has(w)) {
-            allWords.add(w);
-            added++;
-          }
-          if (!baseWords.has(w) && !learnedMeta[w]) {
-            learnedMeta[w] = {
-              def: (entry && typeof entry.definition === 'string') ? entry.definition.slice(0, 140) : '',
-              pos: (entry && typeof entry.partOfSpeech === 'string') ? entry.partOfSpeech.slice(0, 24) : '',
-              src: 'community',
-              at:  Date.now()
-            };
-          }
-        }
-        if (added > 0) persistLearned();
-        return added;
-      } finally {
-        syncLearnedPromise = null;
+  /* a word nobody could confirm (Wiktionary was away) counts this once and is not remembered */
+  const keep = r => !(r.source === 'online' && r.learned === false);
+  /* -> {status:'valid'|'invalid'|'unknown', valid, learned, def, pos}. Only 'invalid' may cost points. */
+  function verify(word, gameId){
+    const W = norm(word);
+    if (!WORD_RE.test(W) || SAME_RE.test(W) || blocked.has(W)) return Promise.resolve(answer('invalid'));
+    if (has(W)) return Promise.resolve(answer('valid', { def: definition(W) }));
+    return once(W, async () => {
+      /* a file that never arrives must not keep the player waiting */
+      if (!isLoaded(W.length)) await Promise.race([ready(W.length), new Promise(done => setTimeout(done, LOOKUP_MS))]);
+      if (has(W)) return answer('valid', { def: definition(W) });
+      if (wasRejected(W)) return answer('invalid');
+      const r = await getJson('/v1/dictionary/check?word=' + W + (gameId ? '&game=' + encodeURIComponent(gameId) : ''), LOOKUP_MS);
+      const st = statusOf(r);
+      if (st === 'valid') {
+        if (keep(r)) learn(W, { def: r.definition, pos: r.partOfSpeech });
+        return answer('valid', { learned: true, def: r.definition || '', pos: r.partOfSpeech || '' });
       }
-    })();
-    return syncLearnedPromise;
+      if (st === 'invalid' && !isLoaded(W.length)) return answer('unknown'); /* without our own list we cannot say no */
+      if (st === 'invalid') reject(W);
+      return answer(st);
+    });
   }
-
-  loadStorage();
-
-  if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('online', () => { syncLearned(false).catch(() => {}); });
-    window.addEventListener('pagehide', () => {
-      if (persistLearnedT) persistLearnedNow();
-      if (persistRejectedT) persistRejectedNow();
+  /* the same for a pair; 'accident' is a real word that is not made of these two (CAR + PET) */
+  function verifyCompound(a, b, gameId){
+    const A = norm(a), B = norm(b), k = A + ' ' + B;
+    if (!PART_RE.test(A) || !PART_RE.test(B) || blocked.has(k)) return Promise.resolve(answer('invalid'));
+    if (hasCompound(A, B)) return Promise.resolve(answer('valid'));
+    if (isAccident(A, B)) return Promise.resolve(answer('accident'));
+    if (wasRejected(k)) return Promise.resolve(answer('invalid'));
+    return once(k, async () => {
+      const r = await getJson('/v1/dictionary/check?a=' + A + '&b=' + B + (gameId ? '&game=' + encodeURIComponent(gameId) : ''), LOOKUP_MS);
+      const st = statusOf(r);
+      if (st === 'valid') { if (keep(r)) { store.pairs[k] = Date.now(); saveSoon(); } return answer('valid', { learned: true }); }
+      if (st === 'invalid') reject(k);
+      return answer(st);
     });
   }
 
-  return {
-    has,
-    isCommon,
-    verify,
-    learn,
-    syncLearned,
-    getDefinition,
-    all: () => allWords,
-    size: () => allWords.size,
-    baseSize: () => baseWords.size,
-    learnedCount: () => Object.keys(learnedMeta).length
-  };
+  function learn(word, meta){
+    const W = norm(word);
+    if (!WORD_RE.test(W) || SAME_RE.test(W) || blocked.has(W)) return false;
+    const isNew = !has(W);
+    delete rejected[W];
+    if (!shipped(W)) { store.words[W] = cleanMeta(meta); saveSoon(); }
+    return isNew;
+  }
+  function definition(word){ const m = store.words[norm(word)]; return m ? m.def : ''; }
+
+  /* words and pairs other players' lookups have taught the server, and any an admin has since blocked */
+  let syncP = null, syncedAt = 0;
+  function syncLearned(force){
+    if (syncP) return syncP;
+    if (!force && syncedAt && Date.now() - syncedAt < SYNC_COOLDOWN_MS) return Promise.resolve(0);
+    syncP = getJson('/v1/dictionary/learned?since=' + store.rev, 6000).then(r => {
+      if (!r) return 0;
+      syncedAt = Date.now();
+      let added = 0;
+      for (const e of (Array.isArray(r.words) ? r.words : [])) {
+        const W = norm(e && e.word || e);
+        if (!WORD_RE.test(W) || SAME_RE.test(W)) continue;
+        blocked.delete(W); delete rejected[W];
+        if (!shipped(W) && !store.words[W]) { store.words[W] = cleanMeta({ def: e.definition, pos: e.partOfSpeech }); added++; }
+      }
+      for (const e of (Array.isArray(r.compounds) ? r.compounds : [])) {
+        const k = pairKey(e && e[0], e && e[1]); blocked.delete(k); delete rejected[k];
+        if (!store.pairs[k]) { store.pairs[k] = Date.now(); added++; }
+      }
+      for (const w of (Array.isArray(r.removedWords) ? r.removedWords : [])) { const W = norm(w); blocked.add(W); delete store.words[W]; }
+      for (const e of (Array.isArray(r.removedCompounds) ? r.removedCompounds : [])) { const k = pairKey(e && e[0], e && e[1]); blocked.add(k); delete store.pairs[k]; }
+      store.blocked = [...blocked];
+      if (Number(r.rev) >= 0 && r.rev != null) store.rev = Number(r.rev);
+      saveSoon();
+      return added;
+    }).finally(() => { syncP = null; });
+    return syncP;
+  }
+
+  loadStore();
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('online', () => { syncLearned(false); });
+    window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (saveRejT) saveRejectedNow(); });
+    window.addEventListener('load', () => { if (typeof requestIdleCallback === 'function') requestIdleCallback(() => ready(), { timeout: 8000 }); else setTimeout(ready, 4000); });
+  }
+
+  return { ready, has, isCommon, isEndpoint, words, verify, hasCompound, isPlayable, isAccident, nextOf, prevOf, pairStarts, verifyCompound, learn, syncLearned, definition,
+    learnedCount: () => Object.keys(store.words).length };
 })();

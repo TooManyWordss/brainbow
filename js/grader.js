@@ -241,15 +241,7 @@ var GRADE_UTIL;
   const _rippleAdjCache={};
   function getRippleSet(len){
     if(_rippleAdjCache[len]) return _rippleAdjCache[len];
-    const set=new Set();
-    if(len===4){
-      if(typeof DICT!=='undefined') for(const w of DICT) if(w.length===4) set.add(w);
-      if(typeof WORD_DICT_BASE_STR==='string') for(const w of WORD_DICT_BASE_STR.split(' ')) if(w.length===4) set.add(w);
-    } else if(typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS[len]){
-      const R=RIPPLE_WORDS[len];
-      if(R.common) for(const w of R.common.split(' ')) if(w.length===len) set.add(w);
-      if(R.all) for(const w of R.all.split(' ')) if(w.length===len) set.add(w);
-    }
+    const set=WORD_DICT.words(len);
     const buckets=new Map(), adj=new Map();
     for(const w of set){
       adj.set(w,[]);
@@ -289,7 +281,7 @@ var GRADE_UTIL;
   }
   G.ripple=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:5,hi:6},{len:5,lo:6,hi:7}][L];
+    const EXP=[{len:3,lo:4,hi:4},{len:4,lo:5,hi:6},{len:4,lo:7,hi:8},{len:5,lo:5,hi:6},{len:5,lo:6,hi:7}][L];
     if(!p||typeof p.f!=='string'||typeof p.t!=='string'){
       return makeResult('ripple',p,L,{solvable:false,issues:['missing start/target word']});
     }

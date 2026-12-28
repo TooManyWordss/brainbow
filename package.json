@@ -15,7 +15,8 @@
     "dev:lan": "node scripts/dev.mjs --lan",
     "dev:check": "node scripts/dev.mjs --check",
     "dict:fetch": "node scripts/lexicon/fetch.mjs",
-    "dict:train": "node scripts/lexicon/train.mjs"
+    "dict:train": "node scripts/lexicon/train.mjs",
+    "dict:review": "node scripts/lexicon/review.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
