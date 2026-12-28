@@ -63,7 +63,7 @@ const HOWTO={
     Points:['Three right cards on the first try earn all 70.','A second try halves that, and each hint takes off a fifth.'],
     Tips:['Say a word in front of or behind each card: queen bee, chess queen…','Some decoys fit two of the cards. The right word must fit all three.']},
   tumble:{goal:'Put every number in a blank so the sum is true.',
-    Instructions:['The signs are already set. You only place the numbers, and every number is used once.','Drag a number to a blank, or tap it to fill the next one. Drag or tap two placed numbers to swap them.','Normal maths rules: × and ÷ are worked out before + and −.'],
+    Instructions:['The signs are already set. You only place the four or five numbers, and each is used once.','Drag a number to a blank, or tap it to fill the next one. Drag or tap two placed numbers to swap them.','Normal maths rules: × and ÷ are worked out before + and −.'],
     Hints:['A hint puts one number in its place and locks it.'],
     Points:['Hit the target for all 70.','Every full sum that misses costs about 8 points, and each hint about 14.'],
     Tips:['Do the × and ÷ parts first: they change the total the most.','If you are a little off, swap two numbers that are close together.']},
