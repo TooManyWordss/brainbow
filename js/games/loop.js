@@ -26,6 +26,8 @@ IMPL.loop=function(el,preset){
   const n=L.length, spot=k=>{ const a=-Math.PI/2+k*2*Math.PI/n; return [50+33*Math.cos(a),50+33*Math.sin(a)]; };
   const tapR=n>=7?15.5:13.5, swipeR=n>=7?12.2:10.8;
   let order=L.map((_,i)=>i), seatXY=new Array(n), shown=new Set(), extra=new Set(), misses=0, hints=0, sel=[], tip=null, tapping=false, busy=false;
+  const asked=new Map(); let msgNo=0; /* words looked up: the message that says so while we wait, then 'no' */
+  WORD_DICT.ready();
   pips(0,1);
   el.innerHTML='<div class="gwrap llwrap"><div class="ppbar"><span>Words <b class="num" id="llc">0</b> / '+words.length+'</span><span>Bonus <b class="num" id="llx">0</b></span></div>'+
     '<div class="llg" style="--w:'+W+';--h:'+H+'" role="img">'+[...grid].map(([k])=>{ const [r,c]=k.split(','); return '<i class="llq" data-k="'+k+'" style="grid-area:'+(+r+1)+'/'+(+c+1)+'"></i>'; }).join('')+'</div>'+
@@ -56,6 +58,7 @@ IMPL.loop=function(el,preset){
     updateLine();
   }
   function draw(msg,kind){
+    msgNo++;
     cellMap.forEach((b,k)=>{ const on=shown.has(k); if(on&&!b.textContent){ b.textContent=grid.get(k); b.classList.add('on'); } });
     llcEl.textContent=words.filter(x=>x.done).length; llxEl.textContent=extra.size; llmEl.innerHTML=gMsg(msg,kind);
     llgEl.setAttribute('aria-label','Crossword. '+words.map(x=>x.w.length+' letters: '+(x.cells.map((k,i)=>shown.has(k)?x.w[i]:'blank').join(' '))).join('. '));
@@ -79,16 +82,27 @@ IMPL.loop=function(el,preset){
     if(x&&!x.done){ x.done=true; x.cells.forEach(k=>shown.add(k)); if(!tally()){ draw(pick2(),'ok'); sfx('good'); } glow(x,'a-pop'); }
     else if(x){ glow(x,'seen'); draw(w+' is already in'); sfx('tap'); }
     else if(extra.has(w)) draw(w+' already counted');
-    else if(w.length>2&&(bonus.has(w)||knownWord(w))){ extra.add(w); draw(w+' is a bonus word!','ok'); sfx('good'); }
-    else { if(w.length>2) misses++; draw(w.length>2?w+' isn’t in this one':'Words have 3 letters or more','bad'); sfx('bad'); }
+    else if(w.length<3){ draw('Words have 3 letters or more','bad'); sfx('bad'); }
+    else if(bonus.has(w)||WORD_DICT.has(w)) addBonus(w);
+    else lookUp(w);
   }
   /* any real word counts as a bonus, not only the ones listed with the puzzle */
-  const RW_ALL={};
-  function knownWord(w){
-    if(typeof WORD_DICT!=='undefined'&&WORD_DICT.has(w)) return true;
-    const R=typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS[w.length];
-    if(!R) return false;
-    return (RW_ALL[w.length]||(RW_ALL[w.length]=new Set(R.all.split(' ')))).has(w);
+  function addBonus(w){ extra.add(w); draw(w+' is a bonus word!','ok'); sfx('good'); }
+  /* A word we do not know is looked up while the player carries on. It is only a miss once we are sure it is not a word,
+     and the answer is only shown if nothing else has been said since. */
+  function lookUp(w){
+    if(asked.get(w)==='no'){ draw(w+' isn’t a word we know','bad'); sfx('bad'); return; }
+    draw('Checking '+w+'…');
+    const again=asked.has(w); asked.set(w,msgNo);
+    if(again) return;
+    const ses=gSession;
+    WORD_DICT.verify(w,'loop').then(res=>{
+      if(ses!==gSession||busy) return;
+      const at=asked.get(w);
+      if(res.valid){ asked.delete(w); if(at===msgNo) addBonus(w); else { extra.add(w); llxEl.textContent=extra.size; } return; }
+      if(res.status==='unknown') asked.delete(w); else { asked.set(w,'no'); misses++; }
+      if(at===msgNo){ draw(res.status==='unknown'?'Can’t check '+w+' right now':w+' isn’t a word we know','bad'); sfx('bad'); }
+    });
   }
   let praise=0; const pick2=()=>['Nice!','Found it!','Great word!','Lovely!'][praise++%4];
   const atIn=(rect,x,y)=>[(x-rect.left)/rect.width*100,(y-rect.top)/rect.height*100];

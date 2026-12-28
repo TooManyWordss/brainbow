@@ -153,7 +153,7 @@ const HOWTO={
     Points:['No hearts lost earns all 70.','Each heart costs about 11 and each hint about 6. Lose all three and the puzzle ends.'],
     Tips:['Mark what you have ruled out before you tap: the square that is left is the cat.','Begin with the smallest colour. If a colour sits in one row, the rest of that row is empty.']},
   loop:{goal:'Use the letters on the wheel to fill the crossword.',
-    Instructions:['Swipe from letter to letter to spell a word, then let go.','You can also tap letters one at a time, or type.','Real words that are not in the crossword count as bonus words.'],
+    Instructions:['Swipe from letter to letter to spell a word, then let go.','You can also tap letters one at a time, or type.','Any real word that is not in the crossword counts as a bonus word.'],
     Hints:['A hint fills in one letter of the crossword.'],
     Points:['Find every word for all 70.','Three wrong tries are free, then each costs about 2. A bonus word makes up for one. Each hint costs about 4.'],
     Tips:['Find the longest word first: it crosses the most others.','Shuffle the wheel to see the letters afresh.']},
