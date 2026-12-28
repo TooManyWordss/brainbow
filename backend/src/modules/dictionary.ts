@@ -20,6 +20,7 @@ const LIST_TTL_MS = 60_000;
 const LIST_MAX = 3_000;
 const FLUSH_MS = 10_000;
 const DB_MS = 1_500; // a player never waits longer than this for the database
+const LIST_DB_MS = 4_000; // apps fetch the learned list in the background and give up after 6 s
 /* The list for `since` starts this many revs earlier: a rev is taken just before its row is saved, so a slightly older
    one can appear after an app has already synced past it. Apps ignore what they already have. */
 const REV_OVERLAP = 50;
@@ -142,10 +143,10 @@ export function createDictionaryRoutes(): Hono {
   }
 
   async function remember(kind: Kind, key: string, v: Verdict | PairVerdict): Promise<void> {
-    const status = v.learn ? 'active' : 'candidate';
-    known.set(`${kind}|${key}`, { status, pos: v.partOfSpeech, def: '', sources: v.sources });
     /* While Wiktionary is away a regular ending is enough for this play, and lets EATED through: do not keep that. */
     if (!v.sources.includes('wiktionary')) return;
+    const status = v.learn ? 'active' : 'candidate';
+    known.set(`${kind}|${key}`, { status, pos: v.partOfSpeech, def: '', sources: v.sources });
     try {
       if (kind === 'word') {
         await pool.query(
@@ -269,7 +270,8 @@ export function createDictionaryRoutes(): Hono {
     try {
       let hit = lists.get(key);
       if (!hit || Date.now() - hit.at > LIST_TTL_MS) {
-        const body = since < 0 ? await fourLetterList() : await deltaSince(since);
+        const body = await within<unknown>(LIST_DB_MS, since < 0 ? fourLetterList() : deltaSince(since), null);
+        if (!body) throw new Error('the database took too long');
         const etag = `"learned-${createHash('sha1').update(JSON.stringify(body)).digest('base64url').slice(0, 16)}"`;
         hit = { at: Date.now(), body, etag };
         if (lists.size > 200) lists.clear();

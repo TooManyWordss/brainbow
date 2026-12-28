@@ -250,12 +250,8 @@ IMPL.ripple=function(el,preset){
     skipArm=false;
     const cand=cur.slice(0,i)+ch+cur.slice(i+1);
     if(cand===cur){
-      sfx('tap');
-      const t=tileEls[i];
-      if(t){ t.value=''; }
-      sel=i;
-      syncFocusVisuals();
-      setMsg('Pick a different letter for slot '+(i+1),'');
+      sfx('tap'); sel=i;
+      patch('Pick a different letter for slot '+(i+1),'');
       return;
     }
     if(cand===ladders[li].t||WORD_DICT.has(cand)){ commitMove(i,cand); return; }
@@ -327,6 +323,7 @@ IMPL.ripple=function(el,preset){
     if(!inp||busy||gPaused) return;
     const i=+inp.dataset.i;
     const letters=String(inp.value||'').toUpperCase().replace(/[^A-Z]/g,'');
+    const had=pending&&pending.i===i?pending.ch:cur[i]; /* what the box showed before this key */
     if(checking){ cancelVerify(); sel=i; if(!letters) patch(); }
     if(!letters){ inp.value=''; return; }
     /* if a player swipes/pastes a full word differing by 1 letter, apply that exact slot change */
@@ -340,7 +337,7 @@ IMPL.ripple=function(el,preset){
       return;
     }
     /* the old letter can still be in the box, and iOS types in front of it: take the letter that is new */
-    const fresh=letters.length===2?letters.replace(cur[i],''):letters, ch=fresh[fresh.length-1];
+    const fresh=letters.length===2?letters.replace(had,''):letters, ch=fresh[fresh.length-1];
     inp.value=ch;
     setLetter(i,ch);
   };
