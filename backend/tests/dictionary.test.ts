@@ -122,6 +122,8 @@ test('GET /v1/dictionary/check', async (t) => {
     wikiDown = true;
     assert.equal((await check('word=EATED')).body.status, 'valid', 'the player gets the benefit of the doubt');
     assert.equal((await pool.query(`SELECT 1 FROM learned_words WHERE word = 'EATED'`)).rowCount, 0);
+    wikiDown = false;
+    assert.equal((await check('word=EATED')).body.status, 'invalid', 'nor remembered once Wiktionary is back');
   });
   await t.test('many players asking at once cost one lookup and one save', async () => {
     wiki.zupple = ['nouns'];
@@ -198,6 +200,9 @@ test('without the database (down, slow, or migration 008 not run yet) words are 
     const t0 = Date.now();
     assert.equal((await ask('/v1/dictionary/check?word=PUB')).status, 'valid');
     assert.ok(Date.now() - t0 < 3000, 'a hanging database does not hold the player up');
+    const t1 = Date.now();
+    assert.equal((await ask('/v1/dictionary/learned?since=9')).rev, 9);
+    assert.ok(Date.now() - t1 < 5500, 'nor the learned list');
   } finally {
     db.mock.restore();
   }
