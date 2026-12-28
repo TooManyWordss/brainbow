@@ -1,7 +1,9 @@
 'use strict';
 /* Plot It — split the field into rectangles. Each holds exactly one number, and the number is how many squares it covers. */
 (function(){
-  const CFGS=[{w:5,h:5,max:6},{w:6,h:6,max:8},{w:7,h:7,max:9},{w:7,h:8,max:10},{w:8,h:9,max:12}];
+  const CFGS=[{w:7,h:7,max:9},{w:7,h:8,max:10},{w:8,h:8,max:12},{w:8,h:9,max:12},{w:9,h:10,max:12}];
+  /* each puzzle is the best of this many: the one with the fewest numbers that only fit one way from the start */
+  const TRIES=5;
   const area=r=>(r.r2-r.r1+1)*(r.c2-r.c1+1);
   const hits=(a,b)=>a.r1<=b.r2&&b.r1<=a.r2&&a.c1<=b.c2&&b.c1<=a.c2;
   const same=(a,b)=>a.r1===b.r1&&a.r2===b.r2&&a.c1===b.c1&&a.c2===b.c2;
@@ -22,11 +24,14 @@
           cells(opt[k]).forEach(x=>{ g[x]=out.length; }); out.push(opt[k]); }
         if(ok) return out; }
     }
-    /* all answers for a set of numbers, stopping at two */
-    function answers(clues){
-      const at=new Map(clues.map((q,k)=>[q.i,k])), cand=clues.map(q=>{ const o=[], r=(q.i/w)|0, c=q.i%w;
+    /* every plot each number could take on an empty field */
+    function shapes(clues){
+      const at=new Map(clues.map((q,k)=>[q.i,k])); return clues.map(q=>{ const o=[], r=(q.i/w)|0, c=q.i%w;
         for(let a=1;a<=q.n;a++){ if(q.n%a) continue; const b=q.n/a; if(a>h||b>w) continue;
           for(let r1=Math.max(0,r-a+1);r1<=r&&r1+a<=h;r1++) for(let c1=Math.max(0,c-b+1);c1<=c&&c1+b<=w;c1++){ const x={r1,c1,r2:r1+a-1,c2:c1+b-1}; if(cells(x).every(j=>j===q.i||!at.has(j))) o.push(x); } } return o; });
+    }
+    /* all answers for a set of numbers, stopping at two */
+    function answers(clues,cand){
       const found=[]; let steps=0;
       const go=(live,got)=>{
         if(found.length>1||++steps>4000) return;
@@ -39,15 +44,19 @@
       };
       go(cand,clues.map(()=>null)); return steps>4000?null:found;
     }
-    for(;;){ const sol=cut(), clues=sol.map(r=>({i:pick(cells(r)),n:area(r)}));
-      for(let t=0;t<30;t++){ const a=answers(clues); if(!a) break; if(a.length===1) return {w,h,sol:sol.map(r=>({r1:r.r1,c1:r.c1,r2:r.r2,c2:r.c2})),clues:clues.map(q=>({i:q.i,n:q.n}))};
+    let best=null, least=Infinity;
+    for(let made=0;made<TRIES;){ const sol=cut(), clues=sol.map(r=>({i:pick(cells(r)),n:area(r)}));
+      for(let t=0;t<30;t++){ const cand=shapes(clues), a=answers(clues,cand); if(!a) break;
+        if(a.length===1){ made++; const free=cand.filter(o=>o.length===1).length/cand.length; if(free<least){ least=free; best={w,h,sol:sol.map(r=>({r1:r.r1,c1:r.c1,r2:r.r2,c2:r.c2})),clues:clues.map(q=>({i:q.i,n:q.n}))}; } break; }
         /* a second answer exists: shift the number of one plot that differs, to a square the other answer gives to someone else */
         const odd=a.find(x=>x.some((r,k)=>!same(r,sol[k]))), ks=sol.map((_,k)=>k).filter(k=>!same(odd[k],sol[k])), k=pick(ks), away=cells(sol[k]).filter(i=>!has(odd[k],i));
         clues[k].i=pick(away.length?away:cells(sol[k])); } }
+    return best;
   };
 
   IMPL.plots=function(el,preset){
-    const raw=preset||GEN.plots(diffLv());
+    /* days saved on the server at the old, smaller sizes are made here instead, from the same day's seed */
+    const lv=diffLv(), raw=preset&&preset.w===CFGS[lv].w&&preset.h===CFGS[lv].h?preset:GEN.plots(lv);
     const P={w:raw.w,h:raw.h,sol:raw.sol.map(r=>({r1:r.r1,c1:r.c1,r2:r.r2,c2:r.c2})),clues:raw.clues.map(q=>({i:q.i,n:q.n}))};
     const w=P.w, h=P.h, N=w*h;
     const has=(r,i)=>{ const a=(i/w)|0, c=i%w; return a>=r.r1&&a<=r.r2&&c>=r.c1&&c<=r.c2; };

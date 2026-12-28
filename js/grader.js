@@ -1237,7 +1237,7 @@ var GRADE_UTIL;
      ================================================================ */
   G.plots=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{w:5,h:5},{w:6,h:6},{w:7,h:7},{w:7,h:8},{w:8,h:9}][L];
+    const EXP=[{w:7,h:7},{w:7,h:8},{w:8,h:8},{w:8,h:9},{w:9,h:10}][L];
     if(!p||!p.w||!p.h||!Array.isArray(p.clues)||!p.clues.length){
       return makeResult('plots',p,L,{solvable:false,unique:false,issues:['missing plots dimensions/clues']});
     }

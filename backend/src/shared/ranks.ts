@@ -27,7 +27,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   spill: [30, 40, 50, 60, 75],
   safari: [45, 90, 150, 220, 300],
   slip: [30, 60, 100, 160, 240],
-  plots: [25, 45, 80, 110, 160],
+  plots: [70, 95, 120, 150, 210],
   catnap: [20, 40, 70, 120, 180],
   loop: [25, 50, 80, 110, 150],
   sour: [15, 45, 60, 110, 160],

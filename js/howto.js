@@ -146,7 +146,7 @@ const HOWTO={
     Instructions:['Drag from one corner to another to draw a plot.','Each plot holds exactly one number, and that number is how many squares it covers.','Tap a plot to remove it. Use every square.'],
     Hints:['A hint draws one correct plot.'],
     Points:['A clean solve earns all 70. You have two spare plots.','Each extra plot you draw costs about 3, and each hint about 6.'],
-    Tips:['Start with big numbers and numbers in corners: they have the fewest shapes.','A prime number such as 5 or 7 has to be a straight strip.']},
+    Tips:['Few numbers fit only one way at first. Rule shapes out with their neighbours, starting with big numbers and corners.','A prime number such as 5 or 7 has to be a straight strip.']},
   catnap:{goal:'Find every cat a spot where no other cat bothers it.',
     Instructions:['Place one cat in each row, each column and each colour.','Cats never touch, not even at a corner.','Mark squares you have ruled out with ✕. Switch to Cat when you are sure: a wrong spot costs a heart.'],
     Hints:['A hint places one cat for you.'],
