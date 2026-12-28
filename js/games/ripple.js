@@ -113,7 +113,6 @@ IMPL.ripple=function(el,preset){
   /* familiar words, for hints */
   const fresh=RW&&RIPPLE_WORDS.fresh&&RIPPLE_WORDS.fresh[N]||'';
   const COMMON=RW?new Set((RW.common+(fresh?' '+fresh:'')).split(' ')):DICT;
-  const ADJ=RW?getRippleAdjFor('h'+N,COMMON,N):getRippleAdj();
   if(RW){ const full=rippleFull(N); hasWord=w=>full.has(w); fullDict=()=>full; }
   /* Puzzles saved before the word lists were completed can hold a Best that is too long. Show the true one, but keep
      scoring against the saved one, so nobody loses points for a ladder that used to be perfect. */
@@ -363,33 +362,23 @@ IMPL.ripple=function(el,preset){
     focusTile(i);
   }
 
-  /* shortest ladder from the current word, for hints (uses cached ADJ for DICT, falls back to fullDict) */
-  function bfsTo(goal,useAdj,wordSet){
-    const prev=new Map([[cur,null]]), q=[cur];
-    for(let qi=0;qi<q.length;qi++){
-      const w=q[qi];
-      if(w===goal) break;
-      if(useAdj){
-        const nbrs=ADJ.get(w);
-        if(nbrs){
-          for(let j=0;j<nbrs.length;j++){
-            const n=nbrs[j];
-            if(!prev.has(n)){ prev.set(n,w); q.push(n); }
-          }
-          continue;
-        }
-      }
-      for(let i=0;i<w.length;i++) for(const ch of ABC){
-        const n=w.slice(0,i)+ch+w.slice(i+1);
-        if(!prev.has(n)&&wordSet.has(n)){ prev.set(n,w); q.push(n); }
-      }
-    }
-    if(!prev.has(goal)) return null;
-    const path=[]; for(let w=goal;w;w=prev.get(w)) path.unshift(w); return path;
-  }
+  /* The shortest ladder from the current word, for hints, so following them always reaches Best. Of the equally short ones
+     it takes the most familiar words, and never a rude one. */
   function solve(){
-    const goal=ladders[li].t;
-    return bfsTo(goal,true,COMMON)||bfsTo(goal,false,fullDict());
+    const goal=ladders[li].t, rude=new Set(RIPPLE_WORDS.rude.split(' ')), known=fullDict();
+    const best=new Map([[cur,{odd:0,from:null}]]); let row=[cur];
+    while(row.length&&!best.has(goal)){
+      const next=new Map();
+      for(const w of row) for(let i=0;i<N;i++) for(const ch of ABC){
+        const x=w.slice(0,i)+ch+w.slice(i+1);
+        if(best.has(x)||!known.has(x)||(rude.has(x)&&x!==goal)) continue;
+        const odd=best.get(w).odd+(COMMON.has(x)?0:1), old=next.get(x);
+        if(!old||odd<old.odd) next.set(x,{odd,from:w});
+      }
+      next.forEach((v,k)=>best.set(k,v)); row=[...next.keys()];
+    }
+    if(!best.has(goal)) return null;
+    const path=[]; for(let w=goal;w;w=best.get(w).from) path.unshift(w); return path;
   }
 
   /* native tile focus: clear text to show placeholder letter faintly & pop phone keyboard without redrawing DOM */
