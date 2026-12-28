@@ -31,7 +31,35 @@ const GLOBE_CITIES=('Paris|France|48.86|2.35|0|Europe;London|United Kingdom|51.5
   'Perth|Australia|-31.95|115.86|2|Oceania;Darwin|Australia|-12.46|130.84|2|Oceania;Port Moresby|Papua New Guinea|-9.44|147.18|2|Oceania;'+
   'Nuuk|Greenland|64.18|-51.69|2|North America;Murmansk|Russia|68.97|33.08|2|Europe;Vladivostok|Russia|43.12|131.89|2|Asia;'+
   'Novosibirsk|Russia|55.01|82.93|2|Asia;Yakutsk|Russia|62.03|129.73|2|Asia;Bucharest|Romania|44.43|26.10|2|Europe;Kyiv|Ukraine|50.45|30.52|2|Europe;'+
-  'Edinburgh|United Kingdom|55.95|-3.19|2|Europe;Marrakesh|Morocco|31.63|-8.01|2|Africa').split(';').map(s=>{ const p=s.split('|'); return {name:p[0],country:p[1],lat:+p[2],lon:+p[3],tier:+p[4],cont:p[5]}; });
+  'Edinburgh|United Kingdom|55.95|-3.19|2|Europe;Marrakesh|Morocco|31.63|-8.01|2|Africa;'+
+  'Washington, D.C.|USA|38.90|-77.04|0|North America;Ottawa|Canada|45.42|-75.70|1|North America;Canberra|Australia|-35.28|149.13|1|Oceania;'+
+  'Brasília|Brazil|-15.79|-47.88|1|South America;Ankara|Türkiye|39.93|32.86|1|Asia;Copenhagen|Denmark|55.68|12.57|1|Europe;Brussels|Belgium|50.85|4.35|1|Europe').split(';').map(s=>{ const p=s.split('|'); return {name:p[0],country:p[1],lat:+p[2],lon:+p[3],tier:+p[4],cont:p[5]}; });
+
+/* which of those cities are their country's capital */
+const GLOBE_CAPITALS=new Set(('Paris;London;Tokyo;Cairo;Moscow;Beijing;Mexico City;Rome;Buenos Aires;Madrid;Berlin;Bangkok;Seoul;Amsterdam;Nairobi;Lima;Washington, D.C.;'+
+  'Jakarta;Manila;Hanoi;Tehran;Riyadh;Athens;Stockholm;Oslo;Helsinki;Warsaw;Vienna;Lisbon;Dublin;Reykjavik;Havana;Bogotá;Santiago;Addis Ababa;Delhi;Kuala Lumpur;Ottawa;Canberra;Brasília;Ankara;Copenhagen;Brussels;'+
+  'Ulaanbaatar;Kathmandu;Tashkent;Dhaka;Kabul;Baku;Tbilisi;Baghdad;Muscat;Khartoum;Dakar;Accra;Kinshasa;Luanda;Antananarivo;Lusaka;Windhoek;Tunis;Quito;Caracas;Montevideo;Asunción;Panama City;Guatemala City;Port Moresby;Bucharest;Kyiv').split(';'));
+
+/* country outlines (globe-borders.js), unpacked once: every ring as lon/lat pairs and as points on a ball */
+let GLOBE_LINES=null;
+function globeLines(){
+  if(GLOBE_LINES) return GLOBE_LINES;
+  const D=Math.PI/180;
+  return GLOBE_LINES=GLOBE_SHAPES.map(([name,rings])=>({name,rings:rings.map(r=>{
+    const n=r.length/2, ll=new Float32Array(n*2), v=new Float32Array(n*3);
+    for(let i=0,x=0,y=0;i<n;i++){ x+=r[i*2]; y+=r[i*2+1]; const lon=x/20, lat=y/20; ll[i*2]=lon; ll[i*2+1]=lat;
+      v[i*3]=Math.cos(lat*D)*Math.sin(lon*D); v[i*3+1]=Math.sin(lat*D); v[i*3+2]=Math.cos(lat*D)*Math.cos(lon*D); }
+    return {ll,v};
+  })}));
+}
+/* the country under a spot, or null at sea. Counting every ring together leaves out holes such as Lesotho. */
+function globeCountryAt(p){
+  return globeLines().find(c=>{ let inside=false;
+    for(const {ll} of c.rings) for(let i=0,j=ll.length-2;i<ll.length;j=i,i+=2){
+      const yi=ll[i+1], yj=ll[j+1];
+      if((yi>p.lat)!==(yj>p.lat) && p.lon<(ll[j]-ll[i])*(p.lat-yi)/(yj-yi)+ll[i]) inside=!inside; }
+    return inside; })||null;
+}
 
 /* the coloured map, built once: flat, 1440×720 (a quarter degree a pixel), three bytes a pixel */
 let GLOBE_MAP=null;
@@ -114,8 +142,15 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
   const h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 2*6371*Math.asin(Math.min(1,Math.sqrt(h))); };
 
 (function(){
-  /* tiers to draw from, whether the country is named, and the distance (km) for full points / no points */
-  const CFGS=[{t:[0],cty:1,full:500,zero:4000},{t:[0,1],cty:1,full:400,zero:3500},{t:[1],cty:1,full:300,zero:3000},{t:[1,2],cty:0,full:250,zero:2500},{t:[2],cty:0,full:200,zero:2000}];
+  /* whether the country is named, the distance (km) for full points / no points, and the ten questions:
+     [kind, tiers to draw from, how many]. N country, K capital, C other city, S site, B birthplace, M film, T show.
+     Easy is countries and capitals only; the rest come in level by level. */
+  const CFGS=[
+    {cty:1,full:500,zero:4000,mix:[['N',[0],5],['K',[0],5]]},
+    {cty:1,full:400,zero:3500,mix:[['N',[0,1],3],['K',[1],3],['C',[0],2],['S',[0],2]]},
+    {cty:1,full:300,zero:3000,mix:[['N',[1],1],['K',[1,2],2],['C',[1],2],['S',[1],3],['B',[0,1],1],['M',[0,1],1]]},
+    {cty:0,full:250,zero:2500,mix:[['N',[2],1],['K',[2],1],['C',[1,2],1],['S',[1,2],3],['B',[1,2],2],['M',[1,2],1],['T',[1,2],1]]},
+    {cty:0,full:200,zero:2000,mix:[['N',[2],2],['K',[2],2],['S',[2],2],['B',[2],2],['M',[2],1],['T',[2],1]]}];
   /* names shared by more than one well-known place keep their country on every tier */
   const AMBIG=new Set(['Perth','La Paz','Panama City','Santiago','San José','San Jose','Valencia','Hyderabad','Córdoba','Cordoba','Victoria','Kingston','Georgetown','Birmingham','Alexandria','Portland','London','Tripoli','San Juan','Guadalajara']);
 
@@ -128,30 +163,28 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     return a[((d%a.length)+a.length)%a.length];
   }
 
-  /* a puzzle is ten questions: this many of each kind (cities, sites, birthplaces, films, shows) */
-  const MIX={C:2,S:3,B:3,M:1,T:1};
   const askText=Q=>Q.kind==='B'?'Where was <b>'+esc(Q.q)+'</b> born?':Q.kind==='M'?'Where is the film <b>'+esc(Q.q)+'</b> set?':
     Q.kind==='T'?'Where is the show <b>'+esc(Q.q)+'</b> set?':'Where is <b>'+esc(Q.q)+'</b>?';
   GEN.globe=function(lv,opts){
     const lvl=Math.max(0,Math.min(4,lv==null?diffLv():lv));
     const CFG=CFGS[lvl];
-    const all=GLOBE_CITIES.map(c=>({kind:'C',q:c.name,name:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier})).concat(GLOBE_PLACES)
-      .filter(c=>CFG.t.includes(c.tier));
+    const all=GLOBE_CITIES.map(c=>({kind:GLOBE_CAPITALS.has(c.name)?'K':'C',q:c.name,name:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier}))
+      .concat(GLOBE_NATIONS.map(c=>({kind:'N',q:c.name,name:c.name,country:c.name,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier})),GLOBE_PLACES);
     const picks=[], used=new Set();
-    Object.keys(MIX).forEach(kind=>{
-      const pool=all.filter(c=>c.kind===kind);
+    CFG.mix.forEach(([kind,tiers,n])=>{
+      const pool=all.filter(c=>c.kind===kind&&tiers.includes(c.tier));
       /* today's share of each kind, then spares in case two answers are the same place */
-      const order=(opts&&opts.pickRandom)?shuffle(pool):daily(pool,pool.length,'globe'+kind);
-      let got=0; for(const c of order){ if(got>=MIX[kind]) break; if(used.has(c.name)) continue; used.add(c.name); picks.push(c); got++; }
+      const order=(opts&&opts.pickRandom)?shuffle(pool):daily(pool,pool.length,'globe'+lvl+kind);
+      let got=0; for(const c of order){ if(got>=n) break; if(used.has(c.name)) continue; used.add(c.name); picks.push(c); got++; }
     });
     const cities=shuffle(picks).map(c=>({kind:c.kind,q:c.q,city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,view:{lon:rnd(360)-180,lat:rnd(40)-20}}));
     /* the first one is also given on its own, for app versions that play just one city */
-    return Object.assign({},cities[0],{cities,cty:CFG.cty,full:CFG.full,zero:CFG.zero});
+    return Object.assign({},cities[0],{v:2,cities,cty:CFG.cty,full:CFG.full,zero:CFG.zero});
   };
 
   IMPL.globe=function(el,preset){
-    /* a puzzle saved with one city only is from before Globe Drop had ten */
-    const data=preset&&Array.isArray(preset.cities)&&preset.cities.length&&preset.cities[0].kind?preset:GEN.globe(diffLv());
+    /* puzzles saved before countries and capitals came in are made again */
+    const data=preset&&preset.v===2&&Array.isArray(preset.cities)&&preset.cities.length?preset:GEN.globe(diffLv());
     const rounds=data.cities.map(c=>{
       const found=GLOBE_CITIES.find(x=>x.name===c.city&&x.country===c.country)||GLOBE_CITIES.find(x=>x.name===c.city);
       return {kind:c.kind||'C',q:c.q||c.city,name:c.city,country:c.country||(found?found.country:''),lat:c.lat,lon:c.lon,
@@ -212,6 +245,10 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     }
     function marks(){
       const Q=rounds[ri];
+      let right=null, tapped=null;
+      if(shown&&guess){ /* by name first: a coastal city can fall just outside the simplified outline. Jerusalem is left unpicked, being disputed */
+        right=globeLines().find(c=>c.name===Q.country)||(Q.country==='Jerusalem'?null:globeCountryAt(Q)); tapped=globeCountryAt(guess); }
+      borders(right);
       if(shown&&guess){ /* great-circle arc from the pin to the real spot */
         ctx.strokeStyle='#fff'; ctx.lineWidth=S/150; ctx.setLineDash([S/60,S/90]); ctx.beginPath(); let pen=false;
         const a=[Math.cos(guess.lat*D)*Math.cos(guess.lon*D),Math.cos(guess.lat*D)*Math.sin(guess.lon*D),Math.sin(guess.lat*D)];
@@ -224,6 +261,32 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
         dot(Q.lat,Q.lon,'#FFD43B','★');
       }
       if(guess) dot(guess.lat,guess.lon,'#E5484D','');
+      /* names go on last, over the pins: the answer above its star, where you tapped below your pin */
+      if(shown&&guess){
+        const answer=Q.kind==='N'||Q.name===Q.country?Q.name:Q.name+', '+Q.country;
+        if(tapped&&tapped!==right) label(guess,tapped.name,'#fff','#8A1C20',S/40);
+        label(Q,answer,'#FFD43B','#3D2800',-S/6);
+      }
+    }
+    /* every country's outline; the right one is picked out once the pin is down */
+    function borders(hi){
+      const ca=Math.cos(view.lat*D), sa=Math.sin(view.lat*D), cl=Math.cos(view.lon*D), sl=Math.sin(view.lon*D);
+      const trace=c=>{ for(const {v} of c.rings){ let pen=false;
+        for(let i=0;i<=v.length;i+=3){ const k=i%v.length, x=v[k], y=v[k+1], z=v[k+2], z1=x*sl+z*cl;
+          if(y*sa+z1*ca<=0){ pen=false; continue; }
+          const px=S/2+(x*cl-z*sl)*R, py=S/2-(y*ca-z1*sa)*R;
+          if(pen) ctx.lineTo(px,py); else ctx.moveTo(px,py); pen=true; } } };
+      ctx.lineJoin='round'; ctx.lineCap='round';
+      ctx.beginPath(); globeLines().forEach(trace); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=Math.max(1,S/520); ctx.stroke();
+      if(hi){ ctx.beginPath(); trace(hi); ctx.strokeStyle='#FFD43B'; ctx.lineWidth=S/160; ctx.stroke(); }
+    }
+    function label(at,text,bg,ink,dy){
+      const p=proj(at.lat,at.lon); if(!p.vis) return;
+      const px=S/css, size=13*px; ctx.font='800 '+size+'px system-ui,sans-serif';
+      const w=ctx.measureText(text).width+14*px, h=size+10*px;
+      const x=Math.max(2,Math.min(S-w-2,p.x-w/2)), y=Math.max(2,Math.min(S-h-2,p.y+dy));
+      ctx.fillStyle=bg; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,h/2); else ctx.rect(x,y,w,h); ctx.fill();
+      ctx.fillStyle=ink; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(text,x+w/2,y+h/2+px*.5);
     }
     function spread(px,o){ const w=S*4; for(let r=0;r<3;r++) for(let c=r?0:1;c<3;c++){ const t=o+r*w+c*4; px[t]=px[o]; px[t+1]=px[o+1]; px[t+2]=px[o+2]; px[t+3]=px[o+3]; } }
     function dot(lat,lon,col,ch){
@@ -253,7 +316,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     function draw(msg,kind){
       pips(ri,R5); const Q=rounds[ri];
       el.innerHTML='<div class="gwrap glwrap">'+
-        '<div class="glq"><small>'+(ri+1)+' of '+R5+'</small>'+askText(Q)+(Q.kind==='C'&&(CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+        '<div class="glq"><small>'+(ri+1)+' of '+R5+(Q.kind==='N'?' · country':Q.kind==='K'?' · capital city':'')+'</small>'+askText(Q)+((Q.kind==='C'||Q.kind==='K')&&(CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
         '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
           '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
         gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+
@@ -300,12 +363,18 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     }
     function drop(){
       if(!guess||shown) return; shown=true; const Q=rounds[ri];
-      const km=Math.round(globeKm(guess,Q));
+      let km=Math.round(globeKm(guess,Q));
+      /* a country counts as hit anywhere inside it; outside, it is how far you are from its edge */
+      if(Q.kind==='N'){
+        const c=globeLines().find(x=>x.name===Q.name), at=globeCountryAt(guess);
+        if(c&&at===c) km=0;
+        else if(c) for(const {ll} of c.rings) for(let i=0;i<ll.length;i+=2) km=Math.min(km,Math.round(globeKm(guess,{lon:ll[i],lat:ll[i+1]})));
+      }
       let f=Math.max(0,Math.min(1,(CFG.zero-km)/(CFG.zero-CFG.full))); if(hinted) f*=.75;
       const pts=per*f; total+=pts;
       sfx(f>.5?'good':f>0?'tap':'bad');
       const b=el.querySelector('.glgo'); if(b) b.disabled=true;
-      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+(Q.kind==='C'?'':esc(Q.name+', '+Q.country)+' · ')+km.toLocaleString()+' km away</span>'; }
+      const m=el.querySelector('.gmsg'); if(m){ m.className='gmsg '+(f>.5?'ok':f>0?'':'bad'); m.innerHTML='<span class="a-fade">'+(km<=CFG.full?'Spot on! ':'')+(Q.kind==='N'?esc(Q.name)+' · ':esc(Q.name+', '+Q.country)+' · ')+km.toLocaleString()+' km away</span>'; }
       /* swing round and zoom so both pins fill the view */
       const mid=unprojMid(guess,Q), half=Math.sin(Math.min(90,globeKm(guess,Q)/111.2/2)*D); spinTo(mid.lat,mid.lon,700,Math.max(1,Math.min(4,.6/(half||.01))));
       gLater(()=>stageClear(km<=CFG.full?'✓ Spot on':km.toLocaleString()+' km',gPts(pts),()=>{

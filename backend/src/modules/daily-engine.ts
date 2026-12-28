@@ -213,6 +213,7 @@ function getSandbox(): EngineSandbox {
   load('js/games/pairs-data.js');
   load('js/games/globe-data.js');
   load('js/games/globe-places.js');
+  load('js/games/globe-borders.js');
   load('js/games/loop-data.js');
   load('js/games/safari-art.js');
   load('js/games/slip-data.js');

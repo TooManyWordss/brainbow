@@ -119,7 +119,7 @@ const HOWTO={
     Points:['Match the best number of moves for all 70. Extra moves and hints cost a little.'],
     Tips:['Start at the edges: a pipe on the border can’t point off the board.','Corners can only be an end or a bend.']},
   globe:{goal:'Spin the globe and drop your pin on the answer.',
-    Instructions:['There are ten questions: famous historical sites, where films and shows are set, where well-known people were born, and cities.','Drag the globe to spin it. Pinch, scroll or use + and − to zoom in.','The map shows real mountains, rivers and sea floor: use them as clues.','Tap where you think the answer is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
+    Instructions:['There are ten questions. Easy asks for countries and capital cities; harder levels add other cities, historical sites, film and show settings and birthplaces.','Country borders are drawn on the globe. Anywhere inside the right country is spot on, and its name appears after you drop your pin.','Drag the globe to spin it. Pinch, scroll or use + and − to zoom in.','The map shows real mountains, rivers and sea floor: use them as clues.','Tap where you think the answer is. Tap again to move your pin.','Tap Drop pin. The real spot shows up with a line to your pin.'],
     Hints:['A hint names the continent and turns the globe to face it.'],
     Points:['Each of the ten questions is worth up to 7. The closer your pin, the more you get.'],
     Tips:['Think about coasts, rivers and neighbours you know.','Harder days ask about less famous places and people.']},

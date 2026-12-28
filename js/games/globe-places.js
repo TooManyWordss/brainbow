@@ -22,7 +22,7 @@ S|Mount Rushmore|South Dakota|USA|43.879|-103.459|0|N
 S|the Forbidden City|Beijing|China|39.916|116.397|0|A
 S|the Kremlin|Moscow|Russia|55.752|37.618|0|E
 S|the Golden Gate Bridge|San Francisco|USA|37.820|-122.478|0|N
-S|the Western Wall|Jerusalem|Israel|31.777|35.234|0|A
+S|the Western Wall|Jerusalem|Jerusalem|31.777|35.234|0|A
 S|the Brandenburg Gate|Berlin|Germany|52.516|13.378|0|E
 S|the Palace of Versailles|Versailles|France|48.805|2.120|0|E
 S|Pompeii|Campania|Italy|40.750|14.487|1|E

@@ -977,7 +977,7 @@ var GRADE_UTIL;
      ================================================================ */
   G.globe=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_TIERS=[[0],[0,1],[1],[1,2],[2]][L];
+    const EXP_TIERS=[[0],[0,1],[0,1,2],[1,2],[2]][L];
     if(!p||typeof p.city!=='string'||!p.city.trim()||typeof p.lat!=='number'||typeof p.lon!=='number'){
       return makeResult('globe',p,L,{solvable:false,issues:['missing city or coordinates']});
     }
