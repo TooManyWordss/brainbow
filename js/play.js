@@ -47,6 +47,7 @@ function drawIntro(){
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="play">'+ICO.play+(sc!=null?'Play again':'Play puzzle')+'</button>'+
       '<button class="btn block iline" data-act="howto">How to play</button>'+
+      practiceRowHTML(g.id)+
       (best!=null?'<div class="ibest">Your best <b class="num">'+best+'</b>'+(avg!=null?' · average time <b class="num">'+fmtT(avg)+'</b>':'')+'</div>':'')+
     '</div></div>';
   focusMain();

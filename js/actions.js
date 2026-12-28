@@ -42,7 +42,7 @@ onAct({
 });
 /* These swap the whole puzzle screen. A quick second tap would land on whatever the new screen puts
    under the finger (Next → Play puzzle, skipping the title), so a repeat within a moment is ignored. */
-const SWAPS=['open','replay','play','closegame','resume'];
+const SWAPS=['open','replay','play','closegame','resume','practice'];
 let swapAt=0;
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;

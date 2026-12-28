@@ -288,6 +288,7 @@ function useHint(){
   if(!hintFn||!curGame||gStage!=='play'||gPaused) return;
   const r=hintFn();
   if(typeof r!=='function'){ toast(r||'No hint needed right now'); return; }
+  if(practice){ gHints++; r(); return; } /* free while practising */
   pendingHint=r; gPause(false);
   openHintAsk();
 }
@@ -325,7 +326,7 @@ function openGame(id){
   if(id==='globe'&&typeof globeGL==='function'&&typeof requestIdleCallback==='function') requestIdleCallback(()=>{ try{ globeGL()||globeMap(); }catch(_){} },{timeout:1200});
   const g=GAMES.find(x=>x.id===id); if(!g) return;
   if(typeof onLeaveLeaderboard==='function') onLeaveLeaderboard();
-  closeSheet(); toastOff(); newSession(); stopClock(); clearFx(); curGame=g;
+  closeSheet(); toastOff(); newSession(); stopClock(); clearFx(); curGame=g; practice=null;
   flushTime();
   const dailyEntry=(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,id):null;
   curDiff=(dailyEntry&&Number.isInteger(dailyEntry.level))?dailyEntry.level:dayDiff(playDate,id);
@@ -343,7 +344,7 @@ function openGame(id){
 function startPlay(){
   const g=curGame; if(!g) return;
   closeSheet(); newSession(); clearFx();
-  const dailyEntry=(typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,g.id):null;
+  const dailyEntry=(!practice&&typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,g.id):null;
   if(dailyEntry){
     if(Number.isInteger(dailyEntry.level)) curDiff=dailyEntry.level;
     curPuzzleId=dailyEntry.puzzleId||null;
@@ -353,7 +354,7 @@ function startPlay(){
   gStage='play'; gPaused=false; gPausedMs=0; gHints=0; gRound=null; gStartAt=gNow(); renderRoundBar();
   seedRng(curPuzzleSeed||(playDate+'|'+g.id+'|'+diffLv()));
   playT0=Date.now();
-  if(typeof openPlayTicket==='function') openPlayTicket(g.id,playDate);
+  if(!practice&&typeof openPlayTicket==='function') openPlayTicket(g.id,playDate);
   $('#playbar').hidden=false;
   const body=$('#gbody'); resetBody(body); body.innerHTML='';
   gHint(null);
@@ -362,6 +363,7 @@ function startPlay(){
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function closeGame(){ const id=curGame&&curGame.id; if(gStage==='play'&&id) REPORT.count('game_quit',id); if(typeof takePlayTicket==='function') takePlayTicket(); flushTime(); newSession(); stopClock(); clearFx(); closeSheet(); gStage='off'; gPaused=false;
+  practice=null;
   const ov=$('#gameovl'); ov.hidden=true; ov.classList.remove('paused','pscreen'); const p=$('#pausescr'); if(p) p.remove();
   ['#app','nav.bottom'].forEach(s=>{ const n=$(s); if(n) n.inert=false; });
   document.body.style.overflow=''; $('#gbody').innerHTML=''; resetBody($('#gbody')); gRound=null; renderRoundBar(); gHint(null); curGame=null;
@@ -499,6 +501,7 @@ function showResult(score,sub,speed){
   const well=Math.max(0,Math.min(100,score))/100, skillPts=Math.round(well*SKILL_MAX), speedPts=Math.round(well*SPEED_MAX*(speed!=null?Math.max(0,Math.min(1,speed)):speedOf(g.id,secs,diffLv())));
   score=skillPts+speedPts; stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
+  if(practice){ flushTime(); gStage='done'; $('#playbar').hidden=true; drawPracticeResult(well>0?score:0,sub,secs); return; }
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
   /* nothing solved at all: no gold, no lit day, no streak — the player just gets to try again */
   const failed=well<=0;
@@ -512,6 +515,7 @@ function showResult(score,sub,speed){
 
 /* ---------- game implementations, shared generators & graders ---------- */
 let curPuzzleId=null, curPuzzleSeed=null, curPuzzleData=null;
+let practice=null; /* {lv} while a practice puzzle is up (js/practice.js) */
 const IMPL={}, GEN={}, GRADE={};
 
 /* Games redraw their board after each move, which drops keyboard focus to <body>.
