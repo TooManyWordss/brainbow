@@ -80,9 +80,7 @@ var GRADE_UTIL;
         return 'anagram:'+(Array.isArray(p.words)?p.words.map(r=>r.w).sort().join(','):'')+'|'+(p.final&&p.final.w||'');
       }
       case 'pairs': {
-        const ls=Array.isArray(p.left)?p.left.slice().sort().map(w=>w+'='+(p.ans&&p.ans[w]||'')).join(','):'';
-        const rs=Array.isArray(p.right)?p.right.slice().sort().join(','):'';
-        return 'pairs:'+(p.kind||'')+'|'+ls+'|'+rs;
+        return 'pairs:'+(Array.isArray(p.rounds)?p.rounds.map(r=>r.kind+'|'+r.left.slice().sort().map(w=>w+'='+r.ans[w]).join(',')+'|'+r.right.slice().sort().join(',')).sort().join('/'):'');
       }
       case 'rotate': {
         const rs=Array.isArray(p.rounds)?p.rounds.map(q=>normPolyKey(q&&q.base)+'|'+(q&&Array.isArray(q.opts)?q.opts.map(o=>normPolyKey(o&&o.cs)).sort().join('|'):'')).join('/'):'';
@@ -161,14 +159,7 @@ var GRADE_UTIL;
         if(Array.isArray(p.rounds)) p.rounds.forEach(q=>keys.push('odd:item:'+String(q.odd[0]).toLowerCase()));
         break;
       case 'pairs':
-        if(Array.isArray(p.left)&&p.ans){
-          const k=String(p.kind||'p');
-          for(let i=0;i<p.left.length;i++){
-            const l=String(p.left[i]||'').toLowerCase();
-            const r=String(p.ans[p.left[i]]||'').toLowerCase();
-            if(l&&r) keys.push('pairs:'+k+':'+l+'-'+r);
-          }
-        }
+        for(const r of p.rounds||[]) for(const l of r.left) keys.push('pairs:'+r.kind+':'+(l+'-'+r.ans[l]).toLowerCase());
         break;
       case 'anagram':
         for(const r of [...(p.words||[]),p.final]) if(r&&r.w) keys.push('anagram:w:'+String(r.w).toLowerCase());
@@ -763,23 +754,26 @@ var GRADE_UTIL;
      ================================================================ */
   G.pairs=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{n:4,x:0},{n:5,x:0},{n:5,x:1},{n:6,x:1},{n:7,x:2}][L];
-    if(!p||!Array.isArray(p.left)||!Array.isArray(p.right)||!p.ans||typeof p.ans!=='object'){
-      return makeResult('pairs',p,L,{solvable:false,issues:['missing pairs arrays/map']});
+    if(!p||!Array.isArray(p.rounds)||!p.rounds.length){
+      return makeResult('pairs',p,L,{solvable:false,issues:['missing pairs rounds']});
     }
-    if(p.kind!=='same'&&p.kind!=='opp') issues.push('invalid kind');
-    const lSet=new Set(p.left), rSet=new Set(p.right);
-    if(lSet.size!==p.left.length) issues.push('duplicate left words');
-    if(rSet.size!==p.right.length) issues.push('duplicate right words');
-    for(const l of p.left){
-      const a=p.ans[l];
-      if(!a||!rSet.has(a)) issues.push('missing right match for '+l);
-      if(rSet.has(l)) issues.push('word on both sides: '+l);
+    const kinds=p.rounds.map(r=>r&&r.kind); let inBand=p.rounds.length===5;
+    if(new Set(kinds).size!==kinds.length) issues.push('the same kind of round comes up twice');
+    for(const k of ['same','opp','plural']) if(!kinds.includes(k)) issues.push('no '+k+' round');
+    for(const r of p.rounds){
+      if(!r||!Array.isArray(r.left)||!Array.isArray(r.right)||!r.ans){ issues.push('round is missing its words'); continue; }
+      const lSet=new Set(r.left), rSet=new Set(r.right), forms=r.kind==='plural'||r.kind==='past';
+      if(lSet.size!==r.left.length) issues.push('duplicate left words');
+      if(rSet.size!==r.right.length) issues.push('duplicate right words');
+      if(new Set(r.left.map(l=>r.ans[l])).size!==r.left.length) issues.push('two words share a partner');
+      for(const l of r.left){
+        if(!r.ans[l]||!rSet.has(r.ans[l])) issues.push('missing right match for '+l);
+        if(rSet.has(l)) issues.push('word on both sides: '+l);
+      }
+      if(r.left.length!==(forms?4:5)||r.right.length!==(forms?8:7)) inBand=false;
     }
-    const solvable=issues.length===0&&p.left.length>=3;
-    const inBand=p.left.length===EXP.n&&p.right.length===EXP.n+EXP.x;
-    const diff=clamp(targetDiff(L)+(p.left.length-EXP.n)*10+((p.right.length-p.left.length)-EXP.x)*5,5,98);
-    return makeResult('pairs',p,L,{solvable,unique:true,par:p.left.length,difficulty:diff,inBand,qualityScore:solvable&&inBand?94:72,issues});
+    const solvable=issues.length===0, n=p.rounds.reduce((a,r)=>a+(r&&r.left?r.left.length:0),0);
+    return makeResult('pairs',p,L,{solvable,unique:true,par:n,difficulty:targetDiff(L),inBand,qualityScore:solvable&&inBand?94:72,issues});
   };
 
   /* ================================================================

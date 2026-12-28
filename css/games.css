@@ -323,6 +323,8 @@
 .pmatch{font-size:13px;color:var(--good);font-weight:700}
 .pright{padding:12px 8px;font-weight:700;min-height:58px}
 .pright.gone{visibility:hidden}
+/* Word Pairs: seven or eight words on the right, and the words on the left share the same height */
+.ovl .prs .pcol{gap:6px}.ovl .prs .pleft{flex:1;min-height:0;padding:4px 6px}.ovl .prs .pright{min-height:clamp(38px,6.4dvh,50px);padding:4px 6px;font-size:clamp(13px,3.9vw,16px)}.ovl .prs .pleft{font-size:clamp(13px,4vw,17px)}
 /* many rounds on a narrow phone: the count stays on one line */
 .pround-tx{white-space:nowrap}
 @media (max-width:360px){#pround .pdots{gap:3px}#pround .pdots i{width:5px}#pround .pdots i.now{width:11px}}

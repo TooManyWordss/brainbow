@@ -32,7 +32,7 @@ const GAMES = [
   {id:'locks',    c:'#C24F0E', name:'Number Locks',   tag:'Deduction',        intel:'logical', w:{intrapersonal:.2}},
   {id:'trail',    c:'#D92D2D', name:'Tap Trail',      tag:'Shifting trail',   intel:'kinaesthetic', w:{spatial:.2}},
   {id:'anagram',  c:'#9B30B8', name:'Letter Swap',    tag:'Unscramble words', intel:'linguistic'},
-  {id:'pairs',    c:'#3653D9', name:'Word Pairs',     tag:'Same or opposite', intel:'linguistic', w:{logical:.2}},
+  {id:'pairs',    c:'#3653D9', name:'Word Pairs',     tag:'Match the words', intel:'linguistic', w:{logical:.2}},
   {id:'rotate',   c:'#623CD4', name:'Turn It',        tag:'Spot the rotation',intel:'spatial'},
   {id:'odd',      c:'#4E830B', name:'Odd One Out',    tag:'Nature sorting',   intel:'naturalistic', w:{logical:.2}},
   {id:'catch',    c:'#0B7285', name:'Quick Catch',    tag:'Fast reflexes',    intel:'kinaesthetic', w:{spatial:.2}},

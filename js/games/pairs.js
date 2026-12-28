@@ -1,74 +1,41 @@
 'use strict';
-/* Word Pairs — tap a word on either side, then tap its partner: same meaning, or opposite meaning */
+/* Word Pairs — five rounds, each asking for a different kind of partner: same meaning, opposite, plural and two more that change by day.
+   Tap a word on either side, then tap its partner. */
 (function(){
-  const SAME1=[
-    ['BIG','LARGE'],['HAPPY','GLAD'],['FAST','QUICK'],['SMALL','TINY'],['BEGIN','START'],
-    ['END','FINISH'],['SMART','CLEVER'],['ANGRY','MAD'],['SHUT','CLOSE'],['GIFT','PRESENT'],
-    ['COLD','CHILLY'],['SICK','ILL'],['QUIET','SILENT'],['LOUD','NOISY'],['HELP','ASSIST'],
-    ['LEAP','JUMP'],['FIX','REPAIR'],['BUY','PURCHASE'],['MAKE','CREATE'],['KEEP','SAVE'],
-    ['SAD','GLOOMY'],['SCARED','AFRAID'],['BRAVE','BOLD'],['CLEAN','TIDY'],['DIRTY','MESSY'],
-    ['EASY','SIMPLE'],['HARD','TOUGH'],['OLD','AGED'],['NEW','FRESH'],['TRUE','REAL'],
-    ['WRONG','FALSE'],['STRANGE','WEIRD'],['NICE','KIND'],['MEAN','CRUEL'],['THIN','SLIM'],
-    ['WET','DAMP'],['YELL','SHOUT'],['TRIP','JOURNEY'],['ROAD','PATH'],['STORY','TALE']
-  ];
-  const SAME2=[
-    ['BRAVE','VALIANT'],['CALM','SERENE'],['RARE','SCARCE'],['HONEST','CANDID'],['TIRED','WEARY'],
-    ['ODD','PECULIAR'],['HIDE','CONCEAL'],['SHOW','REVEAL'],['RICH','WEALTHY'],['KEEN','EAGER'],
-    ['ANCIENT','ARCHAIC'],['FAMOUS','RENOWNED'],['BRIEF','CONCISE'],['BRIGHT','RADIANT'],['CLUMSY','AWKWARD'],
-    ['CUNNING','CRAFTY'],['DULL','TEDIOUS'],['FIERCE','FEROCIOUS'],['FRAGILE','DELICATE'],['GLOOMY','DISMAL'],
-    ['HUMBLE','MODEST'],['HUGE','COLOSSAL'],['STUBBORN','OBSTINATE'],['LOYAL','FAITHFUL'],['LUCKY','FORTUNATE'],
-    ['NIMBLE','AGILE'],['POLITE','COURTEOUS'],['ARROGANT','HAUGHTY'],['RAPID','SWIFT'],['ROUGH','COARSE'],
-    ['SHARP','ACUTE'],['SHY','TIMID'],['STRICT','STERN'],['STURDY','ROBUST'],['EXACT','PRECISE'],
-    ['VIVID','VIBRANT'],['DRY','ARID'],['DAMP','HUMID'],['ENDLESS','ETERNAL'],['RISKY','PERILOUS']
-  ];
-  const OPP1=[
-    ['HOT','COLD'],['UP','DOWN'],['OPEN','SHUT'],['EARLY','LATE'],['FULL','EMPTY'],
-    ['LIGHT','DARK'],['WIN','LOSE'],['ALWAYS','NEVER'],['PUSH','PULL'],['BUY','SELL'],
-    ['BIG','SMALL'],['FAST','SLOW'],['HARD','SOFT'],['WET','DRY'],['LOUD','QUIET'],
-    ['CLEAN','DIRTY'],['HAPPY','SAD'],['TALL','SHORT'],['OLD','YOUNG'],['STRONG','WEAK'],
-    ['RICH','POOR'],['TRUE','FALSE'],['GIVE','TAKE'],['START','STOP'],['IN','OUT'],
-    ['LEFT','RIGHT'],['FRONT','BACK'],['FIRST','LAST'],['SWEET','SOUR'],['SHARP','BLUNT'],
-    ['SMOOTH','ROUGH'],['WIDE','NARROW'],['DEEP','SHALLOW'],['NEAR','FAR'],['FRESH','STALE'],
-    ['LAUGH','CRY'],['LOVE','HATE'],['FRIEND','ENEMY'],['AWAKE','ASLEEP'],['WILD','TAME']
-  ];
-  const OPP2=[
-    ['GENEROUS','STINGY'],['ANCIENT','MODERN'],['EXPAND','SHRINK'],['TIMID','BOLD'],['VAGUE','PRECISE'],
-    ['SCARCE','PLENTIFUL'],['ACCEPT','REFUSE'],['HUMBLE','PROUD'],['FRAGILE','STURDY'],['VICTORY','DEFEAT'],
-    ['ARRIVE','DEPART'],['ASCEND','DESCEND'],['PRAISE','CONDEMN'],['CALM','FRANTIC'],['CHAOS','ORDER'],
-    ['CONCEAL','REVEAL'],['CREATE','DESTROY'],['CRUEL','MERCIFUL'],['ARID','LUSH'],['DULL','VIVID'],
-    ['EAGER','RELUCTANT'],['FICTION','REALITY'],['FOE','ALLY'],['GRADUAL','SUDDEN'],['GUILTY','INNOCENT'],
-    ['REWARD','PENALTY'],['PROMPT','TARDY'],['TRIVIAL','VITAL'],['INCLUDE','EXCLUDE'],['PERMIT','FORBID'],
-    ['WISDOM','FOLLY'],['LENIENT','STRICT'],['LOYAL','FICKLE'],['NOVICE','EXPERT'],['OPAQUE','CLEAR'],
-    ['OPTIMIST','PESSIMIST'],['PERMANENT','TEMPORARY'],['PUBLIC','PRIVATE'],['RURAL','URBAN'],['THRIVE','WITHER']
-  ];
-  /* pairs per round, word lists for each round, extra decoy words on the right */
-  const CFGS=[{n:4,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME1],['opp',OPP1]],x:0},{n:5,r:[['same',SAME2],['opp',OPP1]],x:1},
-    {n:6,r:[['same',SAME2],['opp',OPP2]],x:1},{n:7,r:[['same',SAME2],['opp',OPP2]],x:2}];
-  /* words close enough in meaning that two pairs (or a pair and a decoy) from one group would give two fair answers */
-  const CLASH=['BRIGHT RADIANT VIVID VIBRANT','NIMBLE AGILE RAPID SWIFT','SHY TIMID HUMBLE MODEST','GLOOMY DISMAL DULL TEDIOUS',
-    'EXACT PRECISE SHARP ACUTE CLEAR','STRICT STERN','REFUSE FORBID','DRY ARID DAMP HUMID','RARE SCARCE','BRAVE VALIANT BOLD'];
-  const GID=new Map(); CLASH.forEach((g,i)=>g.split(' ').forEach(w=>GID.set(w,i)));
+  /* what each round asks. n = pairs, x = traps: words on the right that look like a partner but are not.
+     Plurals and past tenses would match by their first letters, so there every word gets its own trap */
+  const KINDS={same:{cue:'Same meaning',n:5,x:2},opp:{cue:'Opposite meaning',n:5,x:2},plural:{cue:'Plural',n:4,x:4},past:{cue:'Past tense',n:4,x:4},
+    sound:{cue:'Sounds the same',n:5,x:2},young:{cue:'Animal and its young',n:5,x:2},group:{cue:'Animals and their group name',n:5,x:2},
+    adj:{cue:'Its describing word',n:5,x:2},study:{cue:'The study of it',n:5,x:2}};
+  const ALWAYS=['same','opp','plural'], EXTRA=['past','sound','young','group','adj','study'];
+  /* every level plays the same rounds with the same number of words. Only the words get harder: each level has its own stretch of the lists */
+  const stretch=(list,L)=>{ const n=Math.max(14,Math.ceil(list.length*.3)); return list.slice(Math.round((list.length-n)*L/4)).slice(0,n); };
+  const clash=(p,q)=>[p.a,p.b,p.t].some(w=>w===q.a||w===q.b||w===q.t)||p.g.some(t=>q.g.includes(t));
 
-  GEN.pairs=function(lv,opts){
-    const L=typeof lv==='number'?lv:diffLv();
-    const CFG=CFGS[L]||CFGS[0];
-    /* one board a day: the day picks whether it is a "same meaning" or an "opposite" board */
-    const idx=(opts&&opts.pickRandom)?rnd(CFG.r.length):(((dayNo()%CFG.r.length)+CFG.r.length)%CFG.r.length);
-    const [kind,list]=CFG.r[idx];
-    const ps=[], gUsed=new Set();
-    for(const p of shuffle(list)){
-      if(ps.length>=CFG.n+CFG.x) break;
-      const g=p.map(w=>GID.get(w)).filter(x=>x!=null);
-      if(g.some(x=>gUsed.has(x))) continue;
-      g.forEach(x=>gUsed.add(x)); ps.push(p);
+  function round(kind,L,random){
+    const K=KINDS[kind], list=stretch(PAIR_WORDS[kind],L);
+    /* the day moves through the stretch, so the same words do not come back the next day */
+    let order=random?shuffle(list):daily(list,K.n+1,'pairs'+kind+L);
+    order=order.concat(shuffle(list.filter(p=>!order.includes(p))));
+    for(let t=0;;t++){
+      const ps=[]; for(const p of order){ if(ps.length<K.n&&!ps.some(q=>clash(p,q))) ps.push(p); }
+      if(ps.length===K.n){
+        const traps=shuffle(ps).slice(0,K.x).map(p=>p.t);
+        return {kind,left:shuffle(ps).map(p=>p.a),ans:Object.fromEntries(ps.map(p=>[p.a,p.b])),right:shuffle(ps.map(p=>p.b).concat(traps))};
+      }
+      order=shuffle(t<60?list:PAIR_WORDS[kind]);
     }
-    const used=ps.slice(0,CFG.n), dec=ps.slice(CFG.n).map(p=>p[1]);
-    return {kind,left:used.map(p=>p[0]),ans:Object.fromEntries(used.map(p=>[p[0],p[1]])),right:shuffle(used.map(p=>p[1]).concat(dec))};
+  }
+  GEN.pairs=function(lv,opts){
+    const L=typeof lv==='number'?lv:diffLv(), random=!!(opts&&opts.pickRandom);
+    const extra=random?shuffle(EXTRA).slice(0,2):daily(EXTRA,2,'pairkinds');
+    return {rounds:shuffle(ALWAYS.concat(extra)).map(k=>round(k,L,random))};
   };
 
   IMPL.pairs=function(el,preset){
-    const src=(preset&&typeof preset==='object')?preset:GEN.pairs(diffLv());
-    const rounds=[{kind:src.kind,left:(src.left||[]).slice(),ans:Object.assign({},src.ans||{}),right:(src.right||[]).slice()}];
+    /* days saved on the server when a puzzle was one board are made here instead, from the same day's seed */
+    const src=preset&&Array.isArray(preset.rounds)?preset:GEN.pairs(diffLv());
+    const rounds=src.rounds.map(r=>({kind:r.kind,left:r.left.slice(),ans:Object.assign({},r.ans),right:r.right.slice()}));
   let ri=0,done={},wrong=0,hints=0,total=0,busy=false,sel=null;
   let leftBtns=[],rightBtns=[],leftMap=new Map(),rightMap=new Map(),msgEl=null;
   let badTimer=null,badNodes=[],shakeRaf=0;
@@ -83,7 +50,7 @@
   gClean(clearBad);
 
   function setMsg(msg,kind){
-    if(!msgEl) return;
+    if(!msgEl||msgEl.textContent===msg) return;
     msgEl.className='gmsg'+(kind?' '+kind:'');
     msgEl.innerHTML=msg?'<span class="a-fade">'+esc(msg)+'</span>':'';
   }
@@ -103,18 +70,19 @@
       if(!b.disabled) b.setAttribute('aria-pressed',on?'true':'false');
     });
   }
+  const intro=()=>'Round '+(ri+1)+' of '+rounds.length+(ri?'':'. Watch out for traps');
   function buildBoard(){
     pips(ri,rounds.length);
     const R=rounds[ri];
-    el.innerHTML='<div class="gwrap">'+
-      '<div class="gcue">'+(R.kind==='same'?'Same':'Opposite')+'</div>'+
+    el.innerHTML='<div class="gwrap prs">'+
+      '<div class="gcue">'+KINDS[R.kind].cue+'</div>'+
       '<div class="pcols"><div class="pcol">'+R.left.map(w=>
         '<button class="tac pleft" data-w="'+w+'" aria-pressed="false"><b>'+w+'</b></button>'
       ).join('')+'</div>'+
       '<div class="pcol">'+R.right.map(w=>
         '<button class="tac pright" data-r="'+w+'" aria-pressed="false">'+w+'</button>'
       ).join('')+'</div></div>'+
-      gMsg('')+'</div>';
+      gMsg(intro())+'</div>';
     leftBtns=[...el.querySelectorAll('.pleft')];
     rightBtns=[...el.querySelectorAll('.pright')];
     leftMap=new Map(leftBtns.map(b=>[b.dataset.w,b]));
@@ -153,14 +121,14 @@
       patchMatch(l,r);
       if(Object.keys(done).length===R.left.length){
         busy=true;
-        const pts=Math.max(per*.3,per-wrong*per*.12-hints*per*.15); total+=pts;
+        const pts=Math.max(per*.3,per-wrong*per*.15-hints*per*.2); total+=pts;
         setMsg('All matched!','ok');
         gLater(()=>stageClear('Matched!',gPts(pts),()=>{
           ri++; if(ri<rounds.length) start(); else showResult(Math.round(total));
         },480),220);
         return;
       }
-      setMsg('','');
+      setMsg(intro());
     } else {
       wrong++; sfx('bad');
       const lb=leftMap.get(l), rb=rightMap.get(r);
@@ -168,7 +136,7 @@
       badNodes.forEach(n=>{ n.classList.add('bad'); });
       shakeRaf=requestAnimationFrame(()=>{ shakeRaf=0; badNodes.forEach(n=>{ if(n.isConnected) n.classList.add('shake'); }); });
       setMsg('Not a match','bad');
-      badTimer=gLater(()=>{ badTimer=null; clearBad(); },360);
+      badTimer=gLater(()=>{ badTimer=null; clearBad(); },700);
     }
   }
 
@@ -178,7 +146,7 @@
     clearHints();
     if(sel&&sel.side==='r'){ const rw=sel.val; sel=null; syncSel(); tryPair(w,rw); return; }
     sel=(sel&&sel.side==='l'&&sel.val===w)?null:{side:'l',val:w};
-    sfx('tap'); syncSel(); setMsg('','');
+    sfx('tap'); syncSel(); setMsg(intro());
   }
   function pickRight(w){
     if(busy||Object.values(done).includes(w)) return;
@@ -186,7 +154,7 @@
     clearHints();
     if(sel&&sel.side==='l'){ const lw=sel.val; sel=null; syncSel(); tryPair(lw,w); return; }
     sel=(sel&&sel.side==='r'&&sel.val===w)?null:{side:'r',val:w};
-    sfx('tap'); syncSel(); setMsg('','');
+    sfx('tap'); syncSel(); setMsg(intro());
   }
 
   el.onclick=e=>{
@@ -199,7 +167,7 @@
   function onKey(e){
     if(gPaused||busy||e.metaKey||e.ctrlKey||e.altKey) return;
     if(e.key==='Escape'){
-      if(sel){ e.preventDefault(); sel=null; sfx('tap'); syncSel(); setMsg('',''); }
+      if(sel){ e.preventDefault(); sel=null; sfx('tap'); syncSel(); setMsg(intro()); }
       return;
     }
     if(e.key>='1'&&e.key<='9'){
