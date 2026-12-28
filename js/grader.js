@@ -289,7 +289,7 @@ var GRADE_UTIL;
   }
   G.ripple=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:6,hi:7},{len:5,lo:7,hi:8}][L];
+    const EXP=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:5,hi:6},{len:5,lo:6,hi:7}][L];
     if(!p||typeof p.f!=='string'||typeof p.t!=='string'){
       return makeResult('ripple',p,L,{solvable:false,issues:['missing start/target word']});
     }
@@ -297,7 +297,7 @@ var GRADE_UTIL;
     if(f.length!==len||t.length!==len) issues.push('word length mismatch');
     if(f===t) issues.push('already solved: start equals target');
     let solvable=f!==t&&f.length===len&&t.length===len;
-    let trueDist=typeof p.par==='number'?p.par:null;
+    let trueDist=typeof p.par==='number'?p.par:null, falseBest=false;
     const cache=getRippleSet(len);
     if(solvable&&cache.set.size>0){
       if(!cache.set.has(f)||!cache.set.has(t)){ solvable=false; issues.push('endpoint not in offline dictionary'); }
@@ -306,14 +306,14 @@ var GRADE_UTIL;
         if(d<1){ solvable=false; issues.push('no ladder path found'); }
         else {
           trueDist=d;
-          if(typeof p.par==='number'&&d<p.par) issues.push('shortcut exists ('+d+' < par '+p.par+')');
+          if(typeof p.par==='number'&&d!==p.par){ falseBest=true; issues.push('Best is wrong (says '+p.par+', shortest is '+d+')'); }
         }
       }
     }
     const par=trueDist!=null?trueDist:(p.par||EXP.lo);
-    const inBand=len===EXP.len&&par>=EXP.lo&&par<=EXP.hi;
+    const inBand=!falseBest&&len===EXP.len&&par>=EXP.lo&&par<=EXP.hi;
     const diff=clamp(targetDiff(L)+(par-(EXP.lo+EXP.hi)/2)*5+(len-EXP.len)*15,5,98);
-    return makeResult('ripple',p,L,{solvable,unique:null,par,difficulty:diff,inBand,qualityScore:solvable&&inBand&&!issues.length?95:76,issues});
+    return makeResult('ripple',p,L,{solvable,unique:null,par,difficulty:diff,inBand,qualityScore:falseBest?20:solvable&&inBand&&!issues.length?95:76,issues});
   };
 
   /* ================================================================

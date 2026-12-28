@@ -40,61 +40,58 @@ function getRippleAdjFor(key,words,n){
   return (_RIPPLE_ADJ_N[key]=adj);
 }
 
-const _RIPPLE_CFGS=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:6,hi:7},{len:5,lo:7,hi:8}];
+const _RIPPLE_CFGS=[{len:3,lo:3,hi:3},{len:4,lo:4,hi:5},{len:4,lo:7,hi:8},{len:5,lo:5,hi:6},{len:5,lo:6,hi:7}];
+
+/* every word a player may use at this length: the shortest climb is always measured over these */
+const _RIPPLE_FULL={};
+function rippleFull(n){
+  if(_RIPPLE_FULL[n]) return _RIPPLE_FULL[n];
+  const RW=n!==4&&typeof RIPPLE_WORDS!=='undefined'?RIPPLE_WORDS[n]:null, s=new Set();
+  const add=str=>{ for(const w of str.split(' ')) if(w.length===n) s.add(w); };
+  if(RW){ add(RW.all); add(RW.common); }
+  else { for(const w of DICT) if(w.length===n) s.add(w); if(typeof WORD_DICT_BASE_STR==='string') add(WORD_DICT_BASE_STR); }
+  return (_RIPPLE_FULL[n]=s);
+}
+/* fewest steps from a to b, or -1 when there is no climb within max steps (searches from both ends) */
+function rippleSteps(a,b,G,max){
+  if(a===b) return 0;
+  const A=new Set([a]), B=new Set([b]); let fa=[a], fb=[b], n=0;
+  while(n<max&&fa.length&&fb.length){
+    const exA=fa.length<=fb.length, M=exA?A:B, O=exA?B:A, nf=[];
+    n++;
+    for(const w of (exA?fa:fb)) for(const x of (G.get(w)||[])){ if(O.has(x)) return n; if(!M.has(x)){ M.add(x); nf.push(x); } }
+    if(exA) fa=nf; else fb=nf;
+  }
+  return -1;
+}
 
 GEN.ripple=function(lv,opts){
   const L=typeof lv==='number'?lv:diffLv();
   const CFG=_RIPPLE_CFGS[L]||_RIPPLE_CFGS[0], N=CFG.len, lo=CFG.lo, hi=CFG.hi;
   const RW=N!==4&&typeof RIPPLE_WORDS!=='undefined'?RIPPLE_WORDS[N]:null;
   const COMMON=RW?new Set(RW.common.split(' ')):DICT;
-  const ALLN=RW?new Set(RW.all.split(' ')):null;
-  if(ALLN) COMMON.forEach(w=>ALLN.add(w));
   const ADJ=RW?getRippleAdjFor(N,COMMON,N):getRippleAdj();
-  const FULL=ALLN||(()=>{ const f=new Set(DICT); if(typeof WORD_DICT_BASE_STR==='string') for(const w of WORD_DICT_BASE_STR.split(' ')) if(w.length===4) f.add(w); return f; })();
-  const FADJ=getRippleAdjFor('f'+N,FULL,N);
+  const FADJ=getRippleAdjFor('f'+N,rippleFull(N),N);
   const ENDS=typeof RIPPLE_WORDS!=='undefined'&&RIPPLE_WORDS.ends?new Set(RIPPLE_WORDS.ends[N].split(' ').filter(w=>COMMON.has(w))):COMMON;
-  const words=[...ENDS], out=[];
   const bfsFrom=(f,limit,G)=>{
     const d=new Map([[f,0]]), q=[f];
     for(let qi=0;qi<q.length;qi++){
       const w=q[qi], dist=d.get(w);
       if(dist>=limit) continue;
-      const nbrs=G.get(w);
-      if(!nbrs) continue;
-      for(let j=0;j<nbrs.length;j++){
-        const x=nbrs[j];
-        if(!d.has(x)){ d.set(x,dist+1); q.push(x); }
-      }
+      for(const x of (G.get(w)||[])) if(!d.has(x)){ d.set(x,dist+1); q.push(x); }
     }
     return d;
   };
-  const within=(a,b,lim,G)=>{
-    if(a===b) return true;
-    const A=new Set([a]), B=new Set([b]); let fa=[a], fb=[b], da=0, db=0;
-    while(da+db<lim){
-      const exA=fa.length<=fb.length, F=exA?fa:fb, M=exA?A:B, O=exA?B:A, nf=[];
-      for(const w of F){ const nb=G.get(w); if(!nb) continue;
-        for(const x of nb){ if(O.has(x)) return true; if(!M.has(x)){ M.add(x); nf.push(x); } } }
-      if(!nf.length) return false;
-      if(exA){ fa=nf; da++; } else { fb=nf; db++; }
-    }
-    return false;
-  };
-  for(let tries=0;out.length<1&&tries<250;tries++){
-    const f=pick(words), cd=bfsFrom(f,hi,ADJ);
-    const cands=shuffle([...cd].filter(([w,k])=>k>=lo&&k<=hi&&ENDS.has(w)&&!out.some(l=>l.f===f||l.t===w))).slice(0,10);
-    for(const [t,k] of cands) if(!within(f,t,k-1,FADJ)){ out.push({f,t,par:k}); break; }
+  /* A ladder is honest when no accepted word, however rare, gives a shorter climb than the familiar words do.
+     Then Best is both true and reachable. Every start word is tried, so a level never falls back to a false Best. */
+  let ladder=null;
+  for(const f of shuffle([...ENDS])){
+    const far=[...bfsFrom(f,hi,ADJ)].filter(([w,k])=>k>=lo&&ENDS.has(w));
+    if(!far.length) continue;
+    const t=shuffle(far).find(([w,k])=>rippleSteps(f,w,FADJ,k-1)<0);
+    if(t){ ladder={f,t:t[0],par:t[1]}; break; }
   }
-  if(out.length<1){
-    for(let tries=0;out.length<1&&tries<200;tries++){
-      const f=pick(words), d=bfsFrom(f,hi,FADJ), cd=bfsFrom(f,hi+3,ADJ);
-      const ok=[...d].filter(([w,k])=>k>=Math.max(2,lo-2)&&ENDS.has(w)&&cd.has(w)&&!out.some(l=>l.f===f||l.t===w));
-      if(ok.length){ const [t]=pick(ok); out.push({f,t,par:cd.get(t)}); }
-    }
-  }
-  const fallbacks={3:[{f:'CAT',t:'DOG',par:3}],4:[{f:'COLD',t:'WARM',par:4},{f:'HEAD',t:'TALL',par:4}],5:[{f:'CHASE',t:'WHITE',par:5}]}[N];
-  for(const fb of fallbacks){ if(out.length>=1) break; if(!out.some(l=>l.f===fb.f&&l.t===fb.t)) out.push({f:fb.f,t:fb.t,par:fb.par}); }
-  const ladder=out[0];
+  if(!ladder) ladder={3:{f:'CAT',t:'DOG',par:3},4:{f:'COLD',t:'WARM',par:4},5:{f:'CHASE',t:'WHITE',par:5}}[N];
   return {len:N,f:ladder.f,t:ladder.t,par:ladder.par};
 };
 
@@ -113,12 +110,14 @@ IMPL.ripple=function(el,preset){
   const N=src.len||(src.f?src.f.length:(_RIPPLE_CFGS[diffLv()]||_RIPPLE_CFGS[0]).len);
   /* 4-letter climbs use DICT + WORD_DICT (with online checks); 3 and 5 letters use RIPPLE_WORDS (offline ENABLE list) */
   const RW=N!==4&&typeof RIPPLE_WORDS!=='undefined'?RIPPLE_WORDS[N]:null;
-  const COMMON=RW?new Set(RW.common.split(' ')):DICT;
-  const ALLN=RW?new Set(RW.all.split(' ')):null;
-  if(ALLN) COMMON.forEach(w=>ALLN.add(w));
-  const ADJ=RW?getRippleAdjFor(N,COMMON,N):getRippleAdj();
-  if(RW){ hasWord=w=>ALLN.has(w); fullDict=()=>ALLN; }
-  const ladders=[{f:src.f,t:src.t,par:src.par}];
+  /* familiar words, for hints */
+  const fresh=RW&&RIPPLE_WORDS.fresh&&RIPPLE_WORDS.fresh[N]||'';
+  const COMMON=RW?new Set((RW.common+(fresh?' '+fresh:'')).split(' ')):DICT;
+  if(RW){ const full=rippleFull(N); hasWord=w=>full.has(w); fullDict=()=>full; }
+  /* Puzzles saved before the word lists were completed can hold a Best that is too long. Show the true one, but keep
+     scoring against the saved one, so nobody loses points for a ladder that used to be perfect. */
+  const short=rippleSteps(src.f,src.t,getRippleAdjFor('f'+N,rippleFull(N),N),src.par-1);
+  const ladders=[{f:src.f,t:src.t,par:src.par,best:short>0?short:src.par}];
   let hints=0,li=0,cur,moves,sel=-1,total=0,trail,busy=false,checking=false,pending=null,skipArm=false,verifySeq=0;
   let stepsEl=null,goalEls=[],goalHitEl=null,trailEl=null,wordRowEl=null,tileEls=[],tipEl=null,msgEl=null,undoBtn=null,resetBtn=null,skipBtn=null;
   let animRaf=0;
@@ -215,7 +214,7 @@ IMPL.ripple=function(el,preset){
       if(goalEls[i]) goalEls[i].classList.toggle('hit',hit);
     }
     if(stepsEl){
-      stepsEl.innerHTML='<span>Steps <b>'+moves+'</b></span><span>Best <b>'+L.par+'</b></span>';
+      stepsEl.innerHTML='<span>Steps <b>'+moves+'</b></span><span>Best <b>'+L.best+'</b></span>';
     }
     if(goalHitEl) goalHitEl.textContent=matchCount+'/'+N;
     if(trailEl){
@@ -301,7 +300,7 @@ IMPL.ripple=function(el,preset){
       busy=true;
       if(document.activeElement&&el.contains(document.activeElement)) document.activeElement.blur();
       patch('Reached '+L.t+'!','ok',i);
-      gLater(()=>stageClear(moves<=L.par?'Perfect ladder!':'Ladder climbed',gPts(pts),()=>next(pts),480),220);
+      gLater(()=>stageClear(moves<=L.best?'Perfect ladder!':'Ladder climbed',gPts(pts),()=>next(pts),480),220);
       return;
     }
     sfx('tap');
@@ -363,33 +362,23 @@ IMPL.ripple=function(el,preset){
     focusTile(i);
   }
 
-  /* shortest ladder from the current word, for hints (uses cached ADJ for DICT, falls back to fullDict) */
-  function bfsTo(goal,useAdj,wordSet){
-    const prev=new Map([[cur,null]]), q=[cur];
-    for(let qi=0;qi<q.length;qi++){
-      const w=q[qi];
-      if(w===goal) break;
-      if(useAdj){
-        const nbrs=ADJ.get(w);
-        if(nbrs){
-          for(let j=0;j<nbrs.length;j++){
-            const n=nbrs[j];
-            if(!prev.has(n)){ prev.set(n,w); q.push(n); }
-          }
-          continue;
-        }
-      }
-      for(let i=0;i<w.length;i++) for(const ch of ABC){
-        const n=w.slice(0,i)+ch+w.slice(i+1);
-        if(!prev.has(n)&&wordSet.has(n)){ prev.set(n,w); q.push(n); }
-      }
-    }
-    if(!prev.has(goal)) return null;
-    const path=[]; for(let w=goal;w;w=prev.get(w)) path.unshift(w); return path;
-  }
+  /* The shortest ladder from the current word, for hints, so following them always reaches Best. Of the equally short ones
+     it takes the most familiar words, and never a rude one. */
   function solve(){
-    const goal=ladders[li].t;
-    return bfsTo(goal,true,COMMON)||bfsTo(goal,false,fullDict());
+    const goal=ladders[li].t, rude=new Set(RIPPLE_WORDS.rude.split(' ')), known=fullDict();
+    const best=new Map([[cur,{odd:0,from:null}]]); let row=[cur];
+    while(row.length&&!best.has(goal)){
+      const next=new Map();
+      for(const w of row) for(let i=0;i<N;i++) for(const ch of ABC){
+        const x=w.slice(0,i)+ch+w.slice(i+1);
+        if(best.has(x)||!known.has(x)||(rude.has(x)&&x!==goal)) continue;
+        const odd=best.get(w).odd+(COMMON.has(x)?0:1), old=next.get(x);
+        if(!old||odd<old.odd) next.set(x,{odd,from:w});
+      }
+      next.forEach((v,k)=>best.set(k,v)); row=[...next.keys()];
+    }
+    if(!best.has(goal)) return null;
+    const path=[]; for(let w=goal;w;w=best.get(w).from) path.unshift(w); return path;
   }
 
   /* native tile focus: clear text to show placeholder letter faintly & pop phone keyboard without redrawing DOM */
