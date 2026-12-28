@@ -230,6 +230,7 @@ function getSandbox(): EngineSandbox {
   load('js/dictionary.js');
   load('js/games/ripple-data.js');
   load('js/games/anagram-data.js');
+  load('js/games/pairs-data.js');
   load('js/games/globe-data.js');
   load('js/games/loop-data.js');
   load('js/games/safari-art.js');
