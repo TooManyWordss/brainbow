@@ -333,9 +333,12 @@ var GRADE_UTIL;
     if(hasAns) issues.push('answer appears as a card');
     const solvable=okCount===3&&!dup&&!hasAns&&p.cards.length>=4;
     const inBand=p.cards.length===EXP_N;
+    for(const c of p.cards) if(c&&!c.ok&&c.w&&(WORD_DICT.hasCompound(c.w,ans)||WORD_DICT.hasCompound(ans,c.w))) issues.push('decoy '+c.w+' goes with '+ans);
+    const rival=linkRival(ans,p.cards.filter(c=>c&&c.w)), unique=!rival&&!issues.length;
+    if(rival) issues.push('three cards also share '+rival);
     const nearCount=p.cards.filter(c=>c&&!c.ok&&!c.e).length;
     const diff=clamp(18+L*17+(p.cards.length-EXP_N)*3+(nearCount>0?2:0),5,98);
-    return makeResult('link',p,L,{solvable,unique:true,par:3,difficulty:diff,inBand,qualityScore:solvable&&inBand&&!issues.length?94:72,issues});
+    return makeResult('link',p,L,{solvable,unique,par:3,difficulty:diff,inBand,qualityScore:solvable&&inBand&&!issues.length?94:72,issues});
   };
 
   /* ================================================================
@@ -904,7 +907,7 @@ var GRADE_UTIL;
       if(!/^[A-Z]{2,}$/.test(w)) issues.push('invalid word: '+w);
       if(seen.has(w)) dup=true;
       seen.add(w);
-      if(i>0&&typeof chainLinked==='function'&&!chainLinked(String(p.words[i-1]).toUpperCase(),w)){
+      if(i>0&&!chainLinked(String(p.words[i-1]).toUpperCase(),w)){
         badLink=true;
       }
     }

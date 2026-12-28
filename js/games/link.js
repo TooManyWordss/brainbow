@@ -1,5 +1,6 @@
 'use strict';
 /* Link Logic — three of the cards all pair with one hidden word. Find them among the decoys; the word is shown at the end. */
+let linkRival;
 (function(){
   /* answer: its three clues (with a picture for Easy) | lookalike decoys: they fit the clues' theme but do not pair with the answer */
   const POOL=('QUEEN:🐝BEE ♟️CHESS 👑CROWN|HIVE PAWN ROOK THRONE STING JEWEL PALACE;STAR:🎬MOVIE 🐠FISH 💥BURST|ACTOR BUBBLE POPCORN TICKET POND CAMERA HOOK;'+
@@ -43,14 +44,30 @@
   /* rounds, cards on the table, how many of the decoys are lookalikes */
   const CFGS=[{r:1,n:6,near:0},{r:1,n:9,near:4},{r:1,n:12,near:6},{r:1,n:15,near:7},{r:1,n:16,near:7}];
 
+  /* another word that three of the cards go with, besides the answer and its own three; '' when the puzzle has one solution */
+  linkRival=function(answer,cards){
+    const hits=new Map(), own=cards.filter(c=>c.ok).map(c=>c.w);
+    for(const c of cards) for(const w of new Set([...WORD_DICT.nextOf(c.w),...WORD_DICT.prevOf(c.w)])) hits.set(w,(hits.get(w)||[]).concat(c.w));
+    for(const [w,cs] of hits) if(cs.length>=3&&w!==answer&&!(cs.length===3&&cs.every(x=>own.includes(x)))) return w;
+    return '';
+  };
+
   GEN.link=function(lv,opts){
     const L=typeof lv==='number'?lv:diffLv();
     const CFG=CFGS[L]||CFGS[0], emo=L===0;
     const P=(opts&&opts.pickRandom)?POOL[rnd(POOL.length)]:daily(POOL,5,'link')[0];
-    const bad=((AVOID[P.a]||'')+' '+P.a).split(' ');
-    const near=shuffle(P.d).slice(0,CFG.near);
-    const far=shuffle(PLAIN.filter(x=>!bad.includes(x[1])&&!P.d.includes(x[1])&&!P.c.some(c=>c[1]===x[1]))).slice(0,CFG.n-3-CFG.near);
-    const cards=shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))));
+    /* a decoy must not go with the answer, before or after it: AVOID lists loose pairings, WORD_DICT every compound */
+    const loose=((AVOID[P.a]||'')+' '+P.a).split(' ');
+    const fair=w=>!loose.includes(w)&&!WORD_DICT.hasCompound(w,P.a)&&!WORD_DICT.hasCompound(P.a,w);
+    const nearAll=P.d.filter(fair), farAll=PLAIN.filter(x=>fair(x[1])&&!P.d.includes(x[1])&&!P.c.some(c=>c[1]===x[1]));
+    let cards;
+    /* deal again if three of the cards happen to share some other word. Every tenth try leaves out one more lookalike:
+       when they are all needed, dealing again only gives the same cards (HOUSE had SWITCH, TAIL and BULB, all LIGHT) */
+    for(let t=0;t<30;t++){
+      const near=shuffle(nearAll).slice(0,Math.max(0,CFG.near-Math.floor(t/10))), far=shuffle(farAll).slice(0,CFG.n-3-near.length);
+      cards=shuffle(P.c.map(x=>({e:x[0],w:x[1],ok:true})).concat(near.map(w=>({e:'',w,ok:false})),far.map(x=>({e:x[0],w:x[1],ok:false}))));
+      if(!linkRival(P.a,cards)) break;
+    }
     return {n:CFG.n,emo,a:P.a,cards};
   };
 
