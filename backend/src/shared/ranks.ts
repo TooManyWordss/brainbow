@@ -12,7 +12,7 @@ export const SPEED_MAX = 30;
 export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   ripple: [25, 50, 100, 130, 170],
   link: [10, 15, 20, 28, 32],
-  anagram: [10, 15, 25, 35, 50],
+  anagram: [45, 65, 90, 120, 150],
   tumble: [10, 18, 30, 50, 75],
   locks: [15, 20, 30, 45, 65],
   forge: [20, 35, 55, 75, 100],
