@@ -881,24 +881,23 @@ var GRADE_UTIL;
      ================================================================ */
   G.catch=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{gap:880,life:1400,bomb:0,sz:66},{gap:660,life:1120,bomb:.12,sz:60},{gap:500,life:960,bomb:.2,sz:54},{gap:390,life:810,bomb:.25,sz:50},{gap:315,life:680,bomb:.3,sz:46}][L];
+    const EXP=[{gap:760,life:1300,bomb:.12,sz:66},{gap:640,life:1150,bomb:.17,sz:62},{gap:540,life:1020,bomb:.22,sz:59},{gap:450,life:890,bomb:.27,sz:56},{gap:370,life:760,bomb:.32,sz:53}][L];
     if(!p||!(p.sec>0)||!(p.gap>0)||!(p.life>0)||!(p.sz>0)){
       return makeResult('catch',p,L,{solvable:false,issues:['missing catch timing parameters']});
     }
     if(p.bomb<0||p.bomb>0.5) issues.push('bomb share out of range');
     if(!(p.waveSeed>0)) issues.push('missing waveSeed');
-    /* simulate deterministic wave counts */
-    let ws=(p.waveSeed>>>0)||1, t=0, good=0, bombs=0;
+    /* the same pops the game makes from this seed */
+    let ws=(p.waveSeed>>>0)||1, t=0, good=0, last=false, n=0;
     const wrand=()=>{ ws=(ws+0x6D2B79F5)|0; let x=Math.imul(ws^(ws>>>15),1|ws); x=(x+Math.imul(x^(x>>>7),61|x))^x; return ((x^(x>>>14))>>>0)/4294967296; };
     const totalMs=p.sec*1000;
-    while(t<totalMs&&good+bombs<300){
-      const pace=1-0.25*Math.min(1,Math.max(0,t/totalMs));
-      if(wrand()<(p.bomb||0)) bombs++; else good++;
-      t+=p.gap*pace*(0.75+wrand()*0.5);
+    while(t<totalMs-p.life*.75-200&&n<300){
+      last=n>1&&!last&&wrand()<p.bomb; if(!last) good++; n++;
+      t+=p.gap*(1-.25*Math.min(1,t/totalMs))*(.75+wrand()*.5);
     }
     if(good<8) issues.push('too few catchable targets ('+good+')');
     const solvable=issues.length===0;
-    const inBand=Math.abs(p.gap-EXP.gap)<=120&&Math.abs(p.sz-EXP.sz)<=6;
+    const inBand=p.gap===EXP.gap&&p.life===EXP.life&&p.bomb===EXP.bomb&&p.sz===EXP.sz;
     const diff=clamp(targetDiff(L)+(EXP.gap-p.gap)/25,5,98);
     return makeResult('catch',p,L,{solvable,unique:null,par:good,difficulty:diff,inBand,qualityScore:solvable&&inBand?94:72,issues});
   };
