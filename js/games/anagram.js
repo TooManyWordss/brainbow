@@ -62,7 +62,7 @@ IMPL.anagram=function(el,preset){
   }
   function rejectWord(word){
     wrong++; badWord=true; sfx('bad');
-    draw(word+' isn’t a word we know. Tap a slot to swap, or pick a new letter','bad');
+    draw(word+' isn’t a word we know. Try again','bad');
   }
   function place(id,slot){
     if(busy) return;
