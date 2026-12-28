@@ -1,6 +1,7 @@
 app = "brainbow-api"
 primary_region = "sin"
 
+# deploy from the repository root: fly deploy . --config backend/fly.toml
 [build]
   dockerfile = "Dockerfile"
 

@@ -102,7 +102,7 @@ const TERMS = () => `
   <h2>6. The service</h2>
   <p>We work to keep Brainbow running, but it comes as it is. Puzzles, features and availability can change, and to the extent the law allows we are not liable for losses from using it. Nothing here limits rights you have by law.</p>
   <h2>7. Credits</h2>
-  <p>The word list is built from ENABLE (public domain) and our own words. When a word is looked up online, its meaning can come from the Free Dictionary API and Wiktionary, shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>, or from Datamuse. Maps use Natural Earth (public domain).</p>
+  <p>Our word lists are trained from ENABLE (public domain), SCOWL (copyright 2000-2020 Kevin Atkinson), WordNet 3.1 (copyright 2011 Princeton University), the Google Books Ngram counts (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>) and our own words. A word that is not in them is checked with Wiktionary (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>) or the Free Dictionary API. Maps use Natural Earth (public domain).</p>
   <h2>8. Changes</h2>
   <p>If we change these terms, we will update the date at the top of this page.</p>
   ${contact('Questions? Write to')}

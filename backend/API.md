@@ -15,8 +15,8 @@ Optional telemetry headers accepted on all `/v1/*` routes:
 | `GET` | `/health` | Public | Verifies live Neon PostgreSQL connectivity (`SELECT 1`), pool stats & uptime |
 | `GET` | `/v1/config` | Public | App version gates, feature flags, canonical SKU list, legal links & `contentPacks` versions |
 | `GET` | `/v1/content/:packKey` | Public | Fetch remote puzzle/content pack JSON (supports `If-None-Match` / `ETag` `304`) |
-| `GET` | `/v1/dictionary/check?word=XXXX` | Public | Validates a 4-letter English word against the built-in dictionary (~5,470 words), `learned_words` cache, or live online dictionaries (Free Dictionary API, Wiktionary, Datamuse) and persists newly learned valid words |
-| `GET` | `/v1/dictionary/learned` | Public | Returns community-learned 4-letter English words so web & mobile clients sync them locally |
+| `GET` | `/v1/dictionary/check?word=KIT&game=ripple` or `?a=SNOW&b=DAY` | Public | Is this word (3-15 letters) or pair (2-12 letters each) real? `status` is `valid`, `invalid`, `accident` (a real word that is not made of this pair, like CAR + PET) or `unknown` (nobody could answer in 3 s; never costs a player). Order: slurs, shipped lists, `learned_words` / `learned_compounds`, then Wiktionary with the Free Dictionary API as stand-in. Only Wiktionary can say `invalid`, and only what it confirms is learned for everyone |
+| `GET` | `/v1/dictionary/learned?since=REV` | Public | Words and pairs learned or blocked since `REV` (`{ rev, words, compounds, removedWords, removedCompounds }`). The last 50 changes are always sent again, so ignore what you already have. Without `since` it answers in the old 4-letter shape for older apps. Supports `ETag` |
 | `GET` | `/legal/privacy` | Public | Hosted Privacy Policy HTML page |
 | `GET` | `/legal/terms` | Public | Hosted Terms of Service HTML page |
 | `GET` | `/legal/account-deletion` | Public | Hosted Account & Data Deletion instructions page (Google Play compliant) |
@@ -70,4 +70,7 @@ Optional telemetry headers accepted on all `/v1/*` routes:
 | `GET` | `/v1/admin/users?search=&limit=50` | `X-Admin-Key` | Search players by display name, email, or UUID |
 | `GET` | `/v1/admin/revenue` | `X-Admin-Key` | IAP breakdown by store/product/status + 30 most recent transactions |
 | `POST` | `/v1/admin/users/:userId/grant` | `X-Admin-Key` | Support tool to grant compensation `gold`, `plusDays`, or `streakFreezes` atomically |
+| `POST` | `/v1/admin/dictionary` | `X-Admin-Key` | Allow or block a word or pair for everyone: `{ word }` or `{ a, b }`, with `status` `active` or `blocked`. Slurs stay refused |
+| `GET` | `/v1/admin/dictionary/review` | `X-Admin-Key` | What players tried that could not be confirmed, and what was learned |
+| `POST` | `/v1/admin/daily/generate` | `X-Admin-Key` or `Bearer CRON_SECRET` | Fill the coming days: `{ daysAhead, startDate, remakeDrafts: ["ripple"] }`. `remakeDrafts` makes those games' drafts again, only on dates players cannot open yet; live and locked puzzles stay |
 | `PUT` | `/v1/admin/content/:packKey` | `X-Admin-Key` | Publish or update a remote content pack (auto-increments version) |

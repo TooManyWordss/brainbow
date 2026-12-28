@@ -1,9 +1,12 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test, { after } from 'node:test';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import test, { after, mock } from 'node:test';
 import { app } from '../src/app.js';
 import { closePool, pool } from '../src/db/pool.js';
+import { GEN_VERSION, generateBestCandidate, resetEngineSandbox } from '../src/modules/daily-engine.js';
 import { GAMES } from '../src/shared/catalog.js';
 
 const createdUserIds: string[] = [];
@@ -232,5 +235,85 @@ test('Daily puzzle generation, freezing, caching, admin overrides & telemetry', 
     });
     assert.equal(cal.status, 200);
     assert.ok(Array.isArray(cal.body.rows));
+  });
+});
+
+test('the engine builds every level of the word games: solvable and in band', () => {
+  for (const gameId of ['ripple', 'chain', 'link', 'anagram', 'loop']) {
+    for (let level = 0; level < 5; level++) {
+      for (const playDate of ['2027-01-05', '2027-02-14', '2027-07-31']) {
+        const { grade } = generateBestCandidate({ playDate, gameId, level });
+        assert.deepEqual([grade.solvable, grade.inBand], [true, true], `${gameId} ${level} ${playDate}: ${grade.issues.join('; ')}`);
+      }
+    }
+  }
+});
+
+test('the engine refuses to run with a file missing', () => {
+  const make = () => generateBestCandidate({ playDate: '2027-01-05', gameId: 'ripple', level: 0 });
+  const { existsSync, readFileSync } = fs;
+  for (const gone of ['long.js', 'loop-data.js']) {
+    const isGone = (f: unknown) => String(f).endsWith(gone);
+    mock.method(fs, 'existsSync', (f: any) => !isGone(f) && existsSync(f));
+    mock.method(fs, 'readFileSync', (f: any, o: any) => {
+      if (isGone(f)) throw Object.assign(new Error(`ENOENT: ${gone}`), { code: 'ENOENT' });
+      return readFileSync(f, o);
+    });
+    syncBuiltinESMExports();
+    try {
+      resetEngineSandbox();
+      assert.throws(make, { code: 'ENOENT' }, gone);
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  }
+  assert.ok(make().grade.solvable, 'and works again once the file is back');
+});
+
+/* changes real dates, so only ever against a throwaway database */
+const isLocalDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? '');
+test('remakeDrafts makes again only drafts that no player can open yet', { skip: !isLocalDb }, async (t) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const admin = { 'X-Admin-Key': (process.env.ADMIN_API_KEY ||= `test-admin-${randomUUID()}`) };
+  const generate = (body: object, headers: Record<string, string> = admin) =>
+    reqJson('/v1/admin/daily/generate', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  /* fill the days, then mark every row: a row that is made again loses the mark */
+  const prepare = async (startDate: string, daysAhead: number) => {
+    const days = Array.from({ length: daysAhead + 1 }, (_, i) => addDaysUtc(startDate, i));
+    touchedDates.push(...days);
+    await pool.query(`DELETE FROM daily_puzzles WHERE play_date = ANY($1)`, [days]);
+    assert.equal((await generate({ startDate, daysAhead })).status, 200);
+    await pool.query(`UPDATE daily_puzzles SET gen_version = 'marked' WHERE play_date = ANY($1)`, [days]);
+    return days;
+  };
+  const remade = async (days: string[]) => (await pool.query<{ k: string }>(
+    `SELECT play_date::text || ' ' || game_id AS k FROM daily_puzzles WHERE play_date = ANY($1) AND gen_version = $2 ORDER BY 1`,
+    [days, GEN_VERSION])).rows.map((r) => r.k);
+  const total = async (days: string[]) => Number((await pool.query(`SELECT count(*) AS n FROM daily_puzzles WHERE play_date = ANY($1)`, [days])).rows[0].n);
+
+  await t.test('live and locked puzzles stay, bad ids are ignored, a key is needed', async () => {
+    const start = addDaysUtc(today, 40);
+    const days = await prepare(start, 4); // days 0 and 1 are live, 2 to 4 are drafts
+    await pool.query(`UPDATE daily_puzzles SET status = 'locked' WHERE play_date = $1 AND game_id = 'ripple'`, [days[3]]);
+    const body = { startDate: start, daysAhead: 4, remakeDrafts: ['ripple', 'nope', 7, null, "x' OR '1'='1"] };
+
+    assert.equal((await generate(body, {})).status, 401);
+    assert.equal((await generate(body, { 'X-Admin-Key': 'wrong' })).status, 401);
+    for (const bad of ['ripple', ['nope'], [], { ripple: true }]) {
+      assert.equal((await generate({ ...body, remakeDrafts: bad })).body.remadeDrafts, 0, JSON.stringify(bad));
+    }
+    assert.deepEqual(await remade(days), []);
+
+    assert.equal((await generate(body)).body.remadeDrafts, 2);
+    assert.deepEqual(await remade(days), [`${days[2]} ripple`, `${days[4]} ripple`]);
+    assert.equal(await total(days), 5 * GAMES.length, 'every day is complete again');
+  });
+
+  await t.test('an early startDate does not reach dates players can already open', async () => {
+    const days = await prepare(addDaysUtc(today, -3), 6); // up to today + 3; the app may fetch today + 2
+    const res = await generate({ startDate: days[0], daysAhead: 6, remakeDrafts: ['ripple'] });
+    assert.equal(res.body.remadeDrafts, 1);
+    assert.deepEqual(await remade(days), [`${addDaysUtc(today, 3)} ripple`]);
   });
 });

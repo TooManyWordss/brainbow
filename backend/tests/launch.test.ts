@@ -300,7 +300,7 @@ test('Launch readiness: testers, password reset, sign-in linking, verified ranks
     }
     assert.equal(JSON.stringify(ctx.speed), JSON.stringify(SPEED_SECS));
     assert.equal(maxScoreFor('rotate', 0, 5), 100);
-    assert.equal(maxScoreFor('rotate', 0, 60), 70);
+    assert.equal(maxScoreFor('rotate', 0, 3 * SPEED_SECS.rotate![0]! + 1), 70, 'no speed points after three times the full-speed time');
     assert.ok(minPlaySeconds('trail', 2) >= 5);
   });
 

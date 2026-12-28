@@ -1,0 +1,8 @@
+# The build starts at the repository root and needs only these.
+*
+!js
+!backend
+backend/node_modules
+backend/dist
+backend/tests
+**/.env*
