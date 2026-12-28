@@ -86,8 +86,8 @@ var GRADE_UTIL;
         return 'pairs:'+(p.kind||'')+'|'+ls+'|'+rs;
       }
       case 'rotate': {
-        const os=Array.isArray(p.opts)?p.opts.map(o=>normPolyKey(o&&o.cs)).sort().join('|'):'';
-        return 'rotate:'+(p.k||0)+'|'+normPolyKey(p.base)+'|'+os;
+        const rs=Array.isArray(p.rounds)?p.rounds.map(q=>normPolyKey(q&&q.base)+'|'+(q&&Array.isArray(q.opts)?q.opts.map(o=>normPolyKey(o&&o.cs)).sort().join('|'):'')).join('/'):'';
+        return 'rotate:'+(p.k||0)+'|'+rs;
       }
       case 'odd': {
         const oddN=Array.isArray(p.odd)?p.odd[1]:'';
@@ -806,40 +806,47 @@ var GRADE_UTIL;
     }
     return s.size===cs.length;
   }
-  G.rotate=function(p,lv){
-    const L=normLv(lv), issues=[];
-    const EXP=[{k:5,o:3,sec:0},{k:7,o:4,sec:0},{k:9,o:6,sec:0},{k:11,o:6,sec:16},{k:13,o:6,sec:12}][L];
-    if(!p||!Array.isArray(p.base)||!Array.isArray(p.opts)||!p.base.length||!p.opts.length){
-      return makeResult('rotate',p,L,{solvable:false,unique:false,issues:['missing base or opts']});
-    }
-    if(!polyJoined(p.base)) issues.push('base shape is disconnected or has duplicate cells');
-    const R=polyRots(p.base).map(normPolyKey);
-    const M=polyRots(p.base.map(([x,y])=>[-x,y])).map(normPolyKey);
+  /* one shape and its choices: exactly one is the shape turned around */
+  function checkTurn(q,at,issues){
+    if(!q||!Array.isArray(q.base)||!Array.isArray(q.opts)||!q.base.length||!q.opts.length){ issues.push(at+'missing base or opts'); return false; }
+    if(!polyJoined(q.base)) issues.push(at+'base shape is disconnected or has duplicate cells');
+    const R=polyRots(q.base).map(normPolyKey);
+    const M=polyRots(q.base.map(([x,y])=>[-x,y])).map(normPolyKey);
     const rSet=new Set(R);
-    if(M.some(m=>rSet.has(m))) issues.push('base shape is mirror-symmetric');
-    if(R[0]===R[2]) issues.push('base shape has 180-degree symmetry');
-    let okCount=0;
+    if(M.some(m=>rSet.has(m))) issues.push(at+'base shape is mirror-symmetric');
+    if(R[0]===R[2]) issues.push(at+'base shape has 180-degree symmetry');
+    let okCount=0, decoyTurns=false;
     const optKeys=new Set();
-    for(let i=0;i<p.opts.length;i++){
-      const o=p.opts[i];
-      if(!o||!Array.isArray(o.cs)||!polyJoined(o.cs)){ issues.push('invalid option shape '+i); continue; }
+    for(let i=0;i<q.opts.length;i++){
+      const o=q.opts[i];
+      if(!o||!Array.isArray(o.cs)||!polyJoined(o.cs)){ issues.push(at+'invalid option shape '+i); continue; }
       const k=normPolyKey(o.cs);
-      if(optKeys.has(k)) issues.push('duplicate choice shape');
+      if(optKeys.has(k)) issues.push(at+'duplicate choice shape');
       optKeys.add(k);
       if(o.ok){
         okCount++;
-        if(!rSet.has(k)) issues.push('marked correct choice is not a rotation of base');
-        if(k===R[0]) issues.push('correct choice is unrotated (0 degrees)');
-      } else {
-        if(rSet.has(k)) issues.push('distractor choice is actually a valid rotation');
-      }
+        if(!rSet.has(k)) issues.push(at+'marked correct choice is not a rotation of base');
+        if(k===R[0]) issues.push(at+'correct choice is unrotated (0 degrees)');
+      } else if(rSet.has(k)){ decoyTurns=true; issues.push(at+'distractor choice is actually a valid rotation'); }
     }
-    if(okCount!==1) issues.push('expected 1 correct choice, got '+okCount);
+    if(okCount!==1) issues.push(at+'expected 1 correct choice, got '+okCount);
+    return okCount===1&&!decoyTurns;
+  }
+  G.rotate=function(p,lv){
+    const L=normLv(lv), issues=[];
+    /* same table as CFGS in js/games/rotate.js */
+    const EXP=[{r:5,k:8,o:4},{r:5,k:9,o:6},{r:6,k:11,o:6},{r:6,k:12,o:6},{r:6,k:13,o:6}][L];
+    if(!p||!Array.isArray(p.rounds)||!p.rounds.length){
+      return makeResult('rotate',p,L,{solvable:false,unique:false,issues:['missing rounds']});
+    }
+    let unique=true;
+    p.rounds.forEach((q,i)=>{ if(!checkTurn(q,'shape '+(i+1)+': ',issues)) unique=false; });
+    if(new Set(p.rounds.map(q=>q&&Array.isArray(q.base)?polyRots(q.base).map(normPolyKey).sort()[0]:'')).size!==p.rounds.length) issues.push('the same shape appears twice');
     const solvable=issues.length===0;
-    const unique=okCount===1&&!issues.includes('distractor choice is actually a valid rotation');
-    const inBand=p.base.length===EXP.k&&p.opts.length===EXP.o;
-    const diff=clamp(targetDiff(L)+(p.base.length-EXP.k)*4+(p.opts.length-EXP.o)*5,5,98);
-    return makeResult('rotate',p,L,{solvable,unique,par:1,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:65,issues});
+    const inBand=p.rounds.length===EXP.r&&p.rounds.every(q=>q&&q.base&&q.opts&&q.base.length===EXP.k&&q.opts.length===EXP.o);
+    const q0=p.rounds[0]||{}, k0=q0.base?q0.base.length:0, o0=q0.opts?q0.opts.length:0;
+    const diff=clamp(targetDiff(L)+(k0-EXP.k)*4+(o0-EXP.o)*5,5,98);
+    return makeResult('rotate',p,L,{solvable,unique,par:p.rounds.length,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:65,issues});
   };
 
   /* ================================================================

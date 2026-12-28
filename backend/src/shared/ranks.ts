@@ -18,7 +18,7 @@ export const SPEED_SECS: Readonly<Record<string, readonly number[]>> = {
   forge: [20, 35, 55, 75, 100],
   path: [15, 25, 40, 60, 85],
   pairs: [15, 20, 25, 30, 35],
-  rotate: [5, 7, 9, 11, 12],
+  rotate: [35, 45, 60, 66, 70],
   odd: [6, 7, 8, 9, 10],
   pipes: [15, 30, 50, 70, 95],
   globe: [12, 14, 16, 18, 20],
