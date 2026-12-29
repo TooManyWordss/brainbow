@@ -53,13 +53,14 @@ function globeMap(){
   const near=x=>{ x=((x%30)+30)%30; return Math.min(x,30-x)<.25; }, col=Array.from({length:1440},(_,u)=>near((u+.5)/4));
   for(let v=0,k=0;v<720;v++){
     const lat=90-(v+.5)/4, al=Math.abs(lat), t=Math.min(1,al/50), ice=Math.max(0,Math.min(1,(al-60)/16)), row=near(lat);
-    const R=(88+t*40)*(1-ice)+228*ice, G=(168-t*10)*(1-ice)+236*ice, B=(84+t*20)*(1-ice)+240*ice;
-    for(let u=0;u<1440;u++,k+=3){ const land=d[(v*1440+u)*4+3]/255, grid=row||col[u], r=grid?50:28, g=grid?118:92, b=grid?200:170;
+    const R=(58+t*14)*(1-ice)+226*ice, G=(106+t*4)*(1-ice)+233*ice, B=(50+t*6)*(1-ice)+240*ice;
+    for(let u=0;u<1440;u++,k+=3){ const land=d[(v*1440+u)*4+3]/255, grid=row||col[u], r=grid?30:16, g=grid?72:52, b=grid?122:98;
       m[k]=r+(R-r)*land; m[k+1]=g+(G-g)*land; m[k+2]=b+(B-b)*land; } }
   return GLOBE_MAP=m;
 }
-/* The relief globe, drawn by the graphics chip: one canvas kept between rounds. base.webp is the whole world; t<row><col>.webp are
-   eight sharper pieces, fetched only when zoomed in on them. Relief from Natural Earth (public domain, naturalearthdata.com).
+/* The relief globe, drawn by the graphics chip: one canvas kept between rounds. sat.webp is the whole world; sat<row><col>.webp are
+   eight sharper pieces, fetched only when zoomed in on them. Painted from NASA's Blue Marble (public domain) by
+   scripts/gen_globe.py.
    Without WebGL 2 this is null, and the game paints globeMap() on a plain canvas instead. */
 let GLOBE_GL;
 function globeGL(){
@@ -78,7 +79,7 @@ void main(){
   /* how many map pixels fall on one screen pixel: worked out, not measured, so there is no seam at the date line */
   vec3 c=textureLod(t,u,max(0.,log2(W/(6.2831853*R*max(z,.25))))).rgb;
   float zoom=clamp((R/S-.47)/1.2,0.,1.), l=max(0.,dot(vec3(p,z),vec3(-.35,.45,.82)));
-  c*=mix(.5+.56*l,1.,zoom*.8);
+  c*=mix(.66+.42*l,1.,zoom*.8);
   c=mix(c,vec3(.55,.78,1.),pow(1.-z,3.)*.55);
   float a=min(1.,(1.-sqrt(d))*R+.5); o=vec4(c*a,a);
 }`));
@@ -92,7 +93,7 @@ void main(){
   const G=GLOBE_GL={cv,changed:null,next:0,baseW:1440,base:tex(globeMap(),1440,720,true)}, tiles=new Map();
   const load=async name=>{ const im=new Image(); im.src='js/games/globe/'+name+'.webp'; await im.decode(); if(GLOBE_GL!==G||gl.isContextLost()) throw 0; return im; };
   const tell=()=>{ if(G.changed) G.changed(); };
-  const getBase=()=>{ G.next=Infinity; load('base').then(im=>{ const old=G.base; G.base=tex(im,0,0,true); G.baseW=im.width; gl.deleteTexture(old); tell(); }).catch(()=>{ G.next=Date.now()+5000; }); };
+  const getBase=()=>{ G.next=Infinity; load('sat').then(im=>{ const old=G.base; G.base=tex(im,0,0,true); G.baseW=im.width; gl.deleteTexture(old); tell(); }).catch(()=>{ G.next=Date.now()+5000; }); };
   /* need: the pieces on screen now. The five used most recently are kept */
   G.draw=(S,R,ca,sa,cl,sl,need)=>{
     if(G.baseW===1440&&Date.now()>G.next) getBase();
@@ -102,7 +103,7 @@ void main(){
     if(G.baseW===1440) return;
     gl.uniform1f(U.tile,1); gl.uniform1f(U.W,8192);
     for(const k of need){ let t=tiles.get(k);
-      if(!t){ t={x:null}; tiles.set(k,t); load('t'+k).then(im=>{ if(tiles.get(k)===t){ t.x=tex(im); tell(); } }).catch(()=>{ if(tiles.get(k)===t) setTimeout(()=>tiles.delete(k),4000); }); }
+      if(!t){ t={x:null}; tiles.set(k,t); load('sat'+k).then(im=>{ if(tiles.get(k)===t){ t.x=tex(im); tell(); } }).catch(()=>{ if(tiles.get(k)===t) setTimeout(()=>tiles.delete(k),4000); }); }
       else { tiles.delete(k); tiles.set(k,t); }
       if(t.x){ gl.uniform4f(U.box,+k[1]/4,+k[0]/2,.25,.5); gl.bindTexture(gl.TEXTURE_2D,t.x); gl.drawArrays(gl.TRIANGLES,0,3); } }
     for(const [k,t] of tiles){ if(tiles.size<=5) break; if(need.has(k)) continue; tiles.delete(k); if(t.x) gl.deleteTexture(t.x); }
@@ -199,7 +200,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
       for(let j=0;j<S;j+=q){ const y=-(j+q/2-S/2)/R;
         for(let i=0;i<S;i+=q){ const x=(i+q/2-S/2)/R, d=x*x+y*y, o=(j*S+i)*4;
           if(d>1){ { const a=d<1.035?(1.035-d)/.035:0; px[o]=120;px[o+1]=170;px[o+2]=255;px[o+3]=a*120; if(q>1) spread(px,o); } continue; }
-          const z=Math.sqrt(1-d), z1=-y*sa+z*ca, u=(Math.atan2(x*cl+z1*sl,-x*sl+z1*cl)+Math.PI)*K, v=(Math.PI/2-Math.asin(y*ca+z*sa))*K, sh=.55+.45*Math.max(0,-.35*x+.45*y+.82*z);
+          const z=Math.sqrt(1-d), z1=-y*sa+z*ca, u=(Math.atan2(x*cl+z1*sl,-x*sl+z1*cl)+Math.PI)*K, v=(Math.PI/2-Math.asin(y*ca+z*sa))*K, sh=.66+.4*Math.max(0,-.35*x+.45*y+.82*z);
           if(q>1){ const k=(Math.min(719,v|0)*1440+(u|0)%1440)*3; px[o]=map[k]*sh; px[o+1]=map[k+1]*sh; px[o+2]=map[k+2]*sh; px[o+3]=255; spread(px,o); continue; }
           /* at rest, blend the four nearest map pixels so coasts are smooth */
           const uu=u+1439.5, vv=Math.max(0,Math.min(718.999,v-.5)), u0=uu|0, v0=vv|0, fu=uu-u0, fv=vv-v0, w=v0*1440, a0=u0%1440, a1=(u0+1)%1440,
