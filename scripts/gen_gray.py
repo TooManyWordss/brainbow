@@ -7,6 +7,8 @@ SRC = ['css/games.css', 'css/play.css', 'css/refine.css']
 WHITE = r'(?:#fff\b|#ffffff\b|#FFF\b|#FFFFFF\b|\bwhite\b)'
 RGBA_W = r'rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*([\d.]+)\s*\)'
 
+# white text on a tile coloured from the script, so the CSS shows no colour behind it: it stays white (Color Spill's symbols)
+ON_COLOUR = {'.spc'}
 STATE = re.compile(r'\.(?:sel|good|bad|held|cur|hintglow)\b|:focus')
 
 def strip_comments(s): return re.sub(r'/\*.*?\*/', '', s, flags=re.S)
@@ -41,7 +43,7 @@ def convert_rule(sel, body):
     for d in body.split(';'):
         if ':' not in d: continue
         p, v = d.split(':', 1); decls.append((p.strip(), v.strip()))
-    coloured = has_colour_bg(decls)
+    coloured = has_colour_bg(decls) or sel.strip() in ON_COLOUR
     out = []
     for p, v in decls:
         nv = v
@@ -126,7 +128,6 @@ TAIL = """
 #gameovl .dropzone.dropover{border-color:var(--c)}
 #gameovl .pips i.done,#gameovl .seqdots i.done{background:var(--g-ink)}
 #gameovl .pdots i.now{background:#FFD43B}
-#gameovl .cnsw button.on{color:#2B2140}
 #gameovl .llword.on,#gameovl .lll.on{color:#23305C}
 #gameovl .llq.on{background:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
 #gameovl .ppc.on .ppshine{stroke:transparent}
