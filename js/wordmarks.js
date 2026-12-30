@@ -148,12 +148,6 @@ const WORDMARKS = {
     wmT(110,104,44,'SPILL',{w:150})+
     '<rect x="32" y="108" width="156" height="6" rx="3" fill="#fff"/>',
 
-  /* SLIDE SAFARI: SLIDE as puzzle tiles with the D still sliding into its row, over SAFARI */
-  safari:
-    wmTile(35,30,34,'S',22)+wmTile(72.5,30,34,'L',22)+wmTile(110,30,34,'I',22)+
-    wmTile(147.5,40,34,'D',22,{rot:6})+wmTile(185,30,34,'E',22)+
-    wmT(110,108,40,'SAFARI',{w:176}),
-
   /* SLIP OUT: the SLIP bar leaving through the gap, past a blocking bar, OUT */
   slip:
     wmTag(18,14,142,40,'SLIP',27,76)+

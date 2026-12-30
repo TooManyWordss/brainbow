@@ -10,7 +10,6 @@ const GLYPHS = {
   pipes:'<path d="M3 12h7a4 4 0 0 1 4 4v13M29 20h-7a4 4 0 0 1-4-4V3"/><circle cx="16" cy="16" r="2.6" fill="currentColor" stroke="none"/>',
   globe:'<circle cx="16" cy="16" r="11.5"/><path d="M4.5 16h23M16 4.5c-3.6 3-5.2 7-5.2 11.5s1.6 8.5 5.2 11.5M16 4.5c3.6 3 5.2 7 5.2 11.5s-1.6 8.5-5.2 11.5"/>',
   stack:'<rect x="12" y="4" width="8" height="7" rx="1.5"/><rect x="8" y="12.5" width="8" height="7" rx="1.5"/><rect x="16" y="12.5" width="8" height="7" rx="1.5"/><rect x="4" y="21" width="8" height="7" rx="1.5"/><rect x="12" y="21" width="8" height="7" rx="1.5" fill="currentColor" stroke="none" opacity=".55"/><rect x="20" y="21" width="8" height="7" rx="1.5"/>',
-  safari:'<rect x="5" y="5" width="22" height="22" rx="4"/><path d="M5 16h22M16 5v22"/><path d="M19.5 21.5h4M21.5 19.5l2 2-2 2"/>',
   slip:'<rect x="4" y="13" width="13" height="6" rx="2.5"/><path d="M20 16h8M25 12.5l3.5 3.5-3.5 3.5"/><rect x="20" y="3.5" width="6" height="6" rx="2"/><rect x="5" y="22.5" width="14" height="6" rx="2.5"/>',
   plots:'<rect x="4.5" y="4.5" width="23" height="23" rx="3"/><path d="M14 4.5v13M4.5 17.5h23M20 17.5v10"/>',
   catnap:'<path d="M7 15V6l6 4.5h6L25 6v9"/><path d="M7 14.5c-3 8 2.5 12.5 9 12.5s12-4.5 9-12.5"/><path d="M10.5 17.5q1.8 2 3.6 0M17.9 17.5q1.8 2 3.6 0M16 21v1.5"/>',

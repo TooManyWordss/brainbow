@@ -1,39 +1,39 @@
 'use strict';
 /* Globe Drop — spin the globe, tap where you think the city is and drop your pin. The closer, the more points. */
-/* name|country|lat|lon|tier (0 famous … 2 tricky)|continent */
+/* name|country|lat|lon|level 0 (anyone knows) … 4 (experts)|continent */
 const GLOBE_CITIES=('Paris|France|48.86|2.35|0|Europe;London|United Kingdom|51.51|-0.13|0|Europe;Tokyo|Japan|35.68|139.69|0|Asia;'+
   'New York|USA|40.71|-74.01|0|North America;Sydney|Australia|-33.87|151.21|0|Oceania;Rio de Janeiro|Brazil|-22.91|-43.17|0|South America;'+
-  'Cairo|Egypt|30.04|31.24|0|Africa;Moscow|Russia|55.76|37.62|0|Europe;Beijing|China|39.90|116.41|0|Asia;Mumbai|India|19.08|72.88|0|Asia;'+
+  'Cairo|Egypt|30.04|31.24|0|Africa;Moscow|Russia|55.76|37.62|0|Europe;Beijing|China|39.90|116.41|0|Asia;Mumbai|India|19.08|72.88|1|Asia;'+
   'Los Angeles|USA|34.05|-118.24|0|North America;Mexico City|Mexico|19.43|-99.13|0|North America;Rome|Italy|41.90|12.50|0|Europe;'+
-  'Toronto|Canada|43.65|-79.38|0|North America;Buenos Aires|Argentina|-34.60|-58.38|0|South America;Cape Town|South Africa|-33.92|18.42|0|Africa;'+
-  'Madrid|Spain|40.42|-3.70|0|Europe;Berlin|Germany|52.52|13.40|0|Europe;Bangkok|Thailand|13.76|100.50|0|Asia;Istanbul|Türkiye|41.01|28.98|0|Europe;'+
-  'Singapore|Singapore|1.35|103.82|0|Asia;Dubai|United Arab Emirates|25.20|55.27|0|Asia;Seoul|South Korea|37.57|126.98|0|Asia;'+
-  'Amsterdam|Netherlands|52.37|4.90|0|Europe;Nairobi|Kenya|-1.29|36.82|0|Africa;Lima|Peru|-12.05|-77.04|0|South America;'+
-  'Lagos|Nigeria|6.52|3.38|1|Africa;Jakarta|Indonesia|-6.21|106.85|1|Asia;Manila|Philippines|14.60|120.98|1|Asia;Hanoi|Vietnam|21.03|105.85|1|Asia;'+
-  'Karachi|Pakistan|24.86|67.01|1|Asia;Tehran|Iran|35.69|51.39|1|Asia;Riyadh|Saudi Arabia|24.71|46.68|1|Asia;Athens|Greece|37.98|23.73|1|Europe;'+
-  'Stockholm|Sweden|59.33|18.07|1|Europe;Oslo|Norway|59.91|10.75|1|Europe;Helsinki|Finland|60.17|24.94|1|Europe;Warsaw|Poland|52.23|21.01|1|Europe;'+
-  'Vienna|Austria|48.21|16.37|1|Europe;Lisbon|Portugal|38.72|-9.14|1|Europe;Dublin|Ireland|53.35|-6.26|1|Europe;Reykjavik|Iceland|64.15|-21.94|1|Europe;'+
-  'Chicago|USA|41.88|-87.63|1|North America;Vancouver|Canada|49.28|-123.12|1|North America;Miami|USA|25.76|-80.19|1|North America;'+
-  'Havana|Cuba|23.11|-82.37|1|North America;Bogotá|Colombia|4.71|-74.07|1|South America;Santiago|Chile|-33.45|-70.67|1|South America;'+
-  'São Paulo|Brazil|-23.55|-46.63|1|South America;Casablanca|Morocco|33.57|-7.59|1|Africa;Addis Ababa|Ethiopia|9.03|38.74|1|Africa;'+
-  'Johannesburg|South Africa|-26.20|28.05|1|Africa;Melbourne|Australia|-37.81|144.96|1|Oceania;Auckland|New Zealand|-36.85|174.76|1|Oceania;'+
-  'Delhi|India|28.61|77.21|1|Asia;Shanghai|China|31.23|121.47|1|Asia;Hong Kong|China|22.32|114.17|1|Asia;Kuala Lumpur|Malaysia|3.14|101.69|1|Asia;'+
-  'Anchorage|USA|61.22|-149.90|1|North America;Honolulu|USA|21.31|-157.86|1|Oceania;'+
-  'Ulaanbaatar|Mongolia|47.89|106.91|2|Asia;Kathmandu|Nepal|27.72|85.32|2|Asia;Tashkent|Uzbekistan|41.30|69.24|2|Asia;Almaty|Kazakhstan|43.24|76.89|2|Asia;'+
-  'Dhaka|Bangladesh|23.81|90.41|2|Asia;Colombo|Sri Lanka|6.93|79.86|2|Asia;Kabul|Afghanistan|34.56|69.21|2|Asia;Baku|Azerbaijan|40.41|49.87|2|Asia;'+
-  'Tbilisi|Georgia|41.72|44.78|2|Asia;Baghdad|Iraq|33.31|44.36|2|Asia;Muscat|Oman|23.59|58.41|2|Asia;Khartoum|Sudan|15.50|32.56|2|Africa;'+
-  'Dakar|Senegal|14.72|-17.47|2|Africa;Accra|Ghana|5.60|-0.19|2|Africa;Kinshasa|DR Congo|-4.44|15.27|2|Africa;Luanda|Angola|-8.84|13.23|2|Africa;'+
-  'Antananarivo|Madagascar|-18.88|47.51|2|Africa;Dar es Salaam|Tanzania|-6.79|39.21|2|Africa;Lusaka|Zambia|-15.39|28.32|2|Africa;'+
-  'Windhoek|Namibia|-22.56|17.08|2|Africa;Tunis|Tunisia|36.81|10.18|2|Africa;Timbuktu|Mali|16.77|-3.01|2|Africa;La Paz|Bolivia|-16.50|-68.15|2|South America;'+
-  'Quito|Ecuador|-0.18|-78.47|2|South America;Caracas|Venezuela|10.48|-66.90|2|South America;Montevideo|Uruguay|-34.90|-56.16|2|South America;'+
-  'Asunción|Paraguay|-25.26|-57.58|2|South America;Manaus|Brazil|-3.12|-60.02|2|South America;Panama City|Panama|8.98|-79.52|2|North America;'+
-  'Guatemala City|Guatemala|14.63|-90.51|2|North America;Winnipeg|Canada|49.90|-97.14|2|North America;Denver|USA|39.74|-104.99|2|North America;'+
-  'Perth|Australia|-31.95|115.86|2|Oceania;Darwin|Australia|-12.46|130.84|2|Oceania;Port Moresby|Papua New Guinea|-9.44|147.18|2|Oceania;'+
-  'Nuuk|Greenland|64.18|-51.69|2|North America;Murmansk|Russia|68.97|33.08|2|Europe;Vladivostok|Russia|43.12|131.89|2|Asia;'+
-  'Novosibirsk|Russia|55.01|82.93|2|Asia;Yakutsk|Russia|62.03|129.73|2|Asia;Bucharest|Romania|44.43|26.10|2|Europe;Kyiv|Ukraine|50.45|30.52|2|Europe;'+
-  'Edinburgh|United Kingdom|55.95|-3.19|2|Europe;Marrakesh|Morocco|31.63|-8.01|2|Africa;'+
+  'Toronto|Canada|43.65|-79.38|1|North America;Buenos Aires|Argentina|-34.60|-58.38|1|South America;Cape Town|South Africa|-33.92|18.42|1|Africa;'+
+  'Madrid|Spain|40.42|-3.70|0|Europe;Berlin|Germany|52.52|13.40|0|Europe;Bangkok|Thailand|13.76|100.50|1|Asia;Istanbul|Türkiye|41.01|28.98|1|Europe;'+
+  'Singapore|Singapore|1.35|103.82|1|Asia;Dubai|United Arab Emirates|25.20|55.27|1|Asia;Seoul|South Korea|37.57|126.98|1|Asia;'+
+  'Amsterdam|Netherlands|52.37|4.90|1|Europe;Nairobi|Kenya|-1.29|36.82|2|Africa;Lima|Peru|-12.05|-77.04|2|South America;'+
+  'Lagos|Nigeria|6.52|3.38|2|Africa;Jakarta|Indonesia|-6.21|106.85|2|Asia;Manila|Philippines|14.60|120.98|2|Asia;Hanoi|Vietnam|21.03|105.85|2|Asia;'+
+  'Karachi|Pakistan|24.86|67.01|2|Asia;Tehran|Iran|35.69|51.39|2|Asia;Riyadh|Saudi Arabia|24.71|46.68|2|Asia;Athens|Greece|37.98|23.73|1|Europe;'+
+  'Stockholm|Sweden|59.33|18.07|1|Europe;Oslo|Norway|59.91|10.75|2|Europe;Helsinki|Finland|60.17|24.94|2|Europe;Warsaw|Poland|52.23|21.01|2|Europe;'+
+  'Vienna|Austria|48.21|16.37|1|Europe;Lisbon|Portugal|38.72|-9.14|1|Europe;Dublin|Ireland|53.35|-6.26|1|Europe;Reykjavik|Iceland|64.15|-21.94|2|Europe;'+
+  'Chicago|USA|41.88|-87.63|1|North America;Vancouver|Canada|49.28|-123.12|2|North America;Miami|USA|25.76|-80.19|1|North America;'+
+  'Havana|Cuba|23.11|-82.37|1|North America;Bogotá|Colombia|4.71|-74.07|2|South America;Santiago|Chile|-33.45|-70.67|2|South America;'+
+  'São Paulo|Brazil|-23.55|-46.63|2|South America;Casablanca|Morocco|33.57|-7.59|2|Africa;Addis Ababa|Ethiopia|9.03|38.74|3|Africa;'+
+  'Johannesburg|South Africa|-26.20|28.05|2|Africa;Melbourne|Australia|-37.81|144.96|2|Oceania;Auckland|New Zealand|-36.85|174.76|2|Oceania;'+
+  'Delhi|India|28.61|77.21|1|Asia;Shanghai|China|31.23|121.47|1|Asia;Hong Kong|China|22.32|114.17|1|Asia;Kuala Lumpur|Malaysia|3.14|101.69|3|Asia;'+
+  'Anchorage|USA|61.22|-149.90|2|North America;Honolulu|USA|21.31|-157.86|1|Oceania;'+
+  'Ulaanbaatar|Mongolia|47.89|106.91|4|Asia;Kathmandu|Nepal|27.72|85.32|3|Asia;Tashkent|Uzbekistan|41.30|69.24|4|Asia;Almaty|Kazakhstan|43.24|76.89|3|Asia;'+
+  'Dhaka|Bangladesh|23.81|90.41|3|Asia;Colombo|Sri Lanka|6.93|79.86|3|Asia;Kabul|Afghanistan|34.56|69.21|3|Asia;Baku|Azerbaijan|40.41|49.87|4|Asia;'+
+  'Tbilisi|Georgia|41.72|44.78|4|Asia;Baghdad|Iraq|33.31|44.36|2|Asia;Muscat|Oman|23.59|58.41|4|Asia;Khartoum|Sudan|15.50|32.56|4|Africa;'+
+  'Dakar|Senegal|14.72|-17.47|3|Africa;Accra|Ghana|5.60|-0.19|3|Africa;Kinshasa|DR Congo|-4.44|15.27|4|Africa;Luanda|Angola|-8.84|13.23|4|Africa;'+
+  'Antananarivo|Madagascar|-18.88|47.51|4|Africa;Dar es Salaam|Tanzania|-6.79|39.21|4|Africa;Lusaka|Zambia|-15.39|28.32|4|Africa;'+
+  'Windhoek|Namibia|-22.56|17.08|4|Africa;Tunis|Tunisia|36.81|10.18|3|Africa;Timbuktu|Mali|16.77|-3.01|4|Africa;La Paz|Bolivia|-16.50|-68.15|4|South America;'+
+  'Quito|Ecuador|-0.18|-78.47|3|South America;Caracas|Venezuela|10.48|-66.90|3|South America;Montevideo|Uruguay|-34.90|-56.16|3|South America;'+
+  'Asunción|Paraguay|-25.26|-57.58|4|South America;Manaus|Brazil|-3.12|-60.02|3|South America;Panama City|Panama|8.98|-79.52|3|North America;'+
+  'Guatemala City|Guatemala|14.63|-90.51|4|North America;Winnipeg|Canada|49.90|-97.14|3|North America;Denver|USA|39.74|-104.99|3|North America;'+
+  'Perth|Australia|-31.95|115.86|3|Oceania;Darwin|Australia|-12.46|130.84|3|Oceania;Port Moresby|Papua New Guinea|-9.44|147.18|4|Oceania;'+
+  'Nuuk|Greenland|64.18|-51.69|3|North America;Murmansk|Russia|68.97|33.08|4|Europe;Vladivostok|Russia|43.12|131.89|3|Asia;'+
+  'Novosibirsk|Russia|55.01|82.93|4|Asia;Yakutsk|Russia|62.03|129.73|4|Asia;Bucharest|Romania|44.43|26.10|3|Europe;Kyiv|Ukraine|50.45|30.52|2|Europe;'+
+  'Edinburgh|United Kingdom|55.95|-3.19|2|Europe;Marrakesh|Morocco|31.63|-8.01|3|Africa;'+
   'Washington, D.C.|USA|38.90|-77.04|0|North America;Ottawa|Canada|45.42|-75.70|1|North America;Canberra|Australia|-35.28|149.13|1|Oceania;'+
-  'Brasília|Brazil|-15.79|-47.88|1|South America;Ankara|Türkiye|39.93|32.86|1|Asia;Copenhagen|Denmark|55.68|12.57|1|Europe;Brussels|Belgium|50.85|4.35|1|Europe').split(';').map(s=>{ const p=s.split('|'); return {name:p[0],country:p[1],lat:+p[2],lon:+p[3],tier:+p[4],cont:p[5]}; });
+  'Brasília|Brazil|-15.79|-47.88|2|South America;Ankara|Türkiye|39.93|32.86|3|Asia;Copenhagen|Denmark|55.68|12.57|2|Europe;Brussels|Belgium|50.85|4.35|2|Europe').split(';').map(s=>{ const p=s.split('|'); return {name:p[0],country:p[1],lat:+p[2],lon:+p[3],tier:+p[4],cont:p[5]}; });
 
 /* which of those cities are their country's capital */
 const GLOBE_CAPITALS=new Set(('Paris;London;Tokyo;Cairo;Moscow;Beijing;Mexico City;Rome;Buenos Aires;Madrid;Berlin;Bangkok;Seoul;Amsterdam;Nairobi;Lima;Washington, D.C.;'+
@@ -147,11 +147,13 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
      [kind, tiers to draw from, how many]. N country, K capital, C other city, S site, B birthplace, M film, T show.
      Easy is countries and capitals only; the rest come in level by level. */
   const CFGS=[
-    {cty:1,full:500,zero:4000,mix:[['N',[0],5],['K',[0],5]]},
-    {cty:1,full:400,zero:3500,mix:[['N',[0,1],3],['K',[1],3],['C',[0],2],['S',[0],2]]},
-    {cty:1,full:300,zero:3000,mix:[['N',[1],1],['K',[1,2],2],['C',[1],2],['S',[1],3],['B',[0,1],1],['M',[0,1],1]]},
-    {cty:0,full:250,zero:2500,mix:[['N',[2],1],['K',[2],1],['C',[1,2],1],['S',[1,2],3],['B',[1,2],2],['M',[1,2],1],['T',[1,2],1]]},
-    {cty:0,full:200,zero:2000,mix:[['N',[2],2],['K',[2],2],['S',[2],2],['B',[2],2],['M',[2],1],['T',[2],1]]}];
+    {cty:1,say:1,face:1,full:900,zero:7000,mix:[['N',[0],6],['K',[0],4]]},
+    {cty:1,face:1,full:700,zero:5500,mix:[['N',[1],3],['K',[1],3],['C',[0,1],2],['S',[0,1],2]]},
+    {cty:1,full:450,zero:4000,mix:[['N',[2],2],['K',[2],1],['C',[2],1],['S',[2],3],['B',[1,2],2],['M',[1,2],1]]},
+    {cty:0,full:300,zero:3000,mix:[['N',[3],1],['K',[3],1],['C',[2,3],1],['S',[3],3],['B',[2,3],2],['M',[2,3],1],['T',[2,3],1]]},
+    {cty:0,full:200,zero:2000,mix:[['N',[4],2],['K',[4],2],['S',[4],2],['B',[4],2],['M',[4],1],['T',[4],1]]}];
+  /* where Easy and Medium turn the globe before you start: the answer's continent, lat then lon */
+  const FACE={Europe:[50,15],Asia:[30,90],Africa:[5,20],'North America':[40,-100],'South America':[-20,-60],Oceania:[-25,140]};
   /* names shared by more than one well-known place keep their country on every tier */
   const AMBIG=new Set(['Perth','La Paz','Panama City','Santiago','San José','San Jose','Valencia','Hyderabad','Córdoba','Cordoba','Victoria','Kingston','Georgetown','Birmingham','Alexandria','Portland','London','Tripoli','San Juan','Guadalajara']);
 
@@ -178,14 +180,15 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
       const order=(opts&&opts.pickRandom)?shuffle(pool):daily(pool,pool.length,'globe'+lvl+kind);
       let got=0; for(const c of order){ if(got>=n) break; if(used.has(c.name)) continue; used.add(c.name); picks.push(c); got++; }
     });
-    const cities=shuffle(picks).map(c=>({kind:c.kind,q:c.q,city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,view:{lon:rnd(360)-180,lat:rnd(40)-20}}));
+    const cities=shuffle(picks).map(c=>({kind:c.kind,q:c.q,city:c.name,country:c.country,cont:c.cont,lat:c.lat,lon:c.lon,tier:c.tier,
+      view:CFG.face&&FACE[c.cont]?{lat:FACE[c.cont][0]+rnd(11)-5,lon:FACE[c.cont][1]+rnd(21)-10}:{lon:rnd(360)-180,lat:rnd(40)-20}}));
     /* the first one is also given on its own, for app versions that play just one city */
-    return Object.assign({},cities[0],{v:2,cities,cty:CFG.cty,full:CFG.full,zero:CFG.zero});
+    return Object.assign({},cities[0],{v:3,cities,cty:CFG.cty,say:CFG.say||0,full:CFG.full,zero:CFG.zero});
   };
 
   IMPL.globe=function(el,preset){
-    /* puzzles saved before countries and capitals came in are made again */
-    const data=preset&&preset.v===2&&Array.isArray(preset.cities)&&preset.cities.length?preset:GEN.globe(diffLv());
+    /* puzzles saved with the old difficulty ratings are made again */
+    const data=preset&&preset.v===3&&Array.isArray(preset.cities)&&preset.cities.length?preset:GEN.globe(diffLv());
     const rounds=data.cities.map(c=>{
       const found=GLOBE_CITIES.find(x=>x.name===c.city&&x.country===c.country)||GLOBE_CITIES.find(x=>x.name===c.city);
       return {kind:c.kind||'C',q:c.q||c.city,name:c.city,country:c.country||(found?found.country:''),lat:c.lat,lon:c.lon,
@@ -193,6 +196,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     });
     const CFG={
       cty:data.cty!=null?data.cty:1,
+      say:data.say||0,
       full:data.full!=null?data.full:400,
       zero:data.zero!=null?data.zero:3500
     };
@@ -317,7 +321,7 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
     function draw(msg,kind){
       pips(ri,R5); const Q=rounds[ri];
       el.innerHTML='<div class="gwrap glwrap">'+
-        '<div class="glq"><small>'+(ri+1)+' of '+R5+(Q.kind==='N'?' · country':Q.kind==='K'?' · capital city':'')+'</small>'+askText(Q)+((Q.kind==='C'||Q.kind==='K')&&(CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+'</div>'+
+        '<div class="glq"><small>'+(ri+1)+' of '+R5+(Q.kind==='N'?' · country':Q.kind==='K'?' · capital city':'')+'</small>'+askText(Q)+((Q.kind==='C'||Q.kind==='K')&&(CFG.cty||AMBIG.has(Q.name))&&Q.country!==Q.name?'<span>'+esc(Q.country)+'</span>':'')+(CFG.say&&Q.kind==='N'?'<span>in '+esc(Q.cont)+'</span>':'')+'</div>'+
         '<div class="glbox"><div class="glview"><canvas class="glcv" tabindex="0" role="application" aria-label="Globe. Drag or use the arrow keys to spin, plus and minus to zoom. Tap, or press Enter, to place your pin."></canvas>'+
           '<div class="glzoom"><button class="glz" data-z="1" aria-label="Zoom in">+</button><button class="glz" data-z="-1" aria-label="Zoom out">−</button></div></div></div>'+
         gMsg(msg||(guess?'Tap again to move your pin.':'Spin, pinch to zoom, then tap to place your pin.'),kind)+

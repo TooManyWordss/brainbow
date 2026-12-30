@@ -105,8 +105,6 @@ var GRADE_UTIL;
       }
       case 'spill':
         return 'spill:'+(p.n||0)+'|'+(p.k||0)+'|'+(Array.isArray(p.grid)?p.grid.join(''):'');
-      case 'safari':
-        return 'safari:'+(p.n||0)+'|'+(p.pic||'')+'|'+(Array.isArray(p.at)?p.at.join(','):'');
       case 'slip':
         return 'slip:'+(p.code||stableStringify(p.bars||[]))+'|'+(p.flip?1:0);
       case 'plots': {
@@ -178,9 +176,6 @@ var GRADE_UTIL;
       }
       case 'slip':
         if(p.code) keys.push('slip:code:'+String(p.code));
-        break;
-      case 'safari':
-        if(p.pic) keys.push('safari:pic:'+String(p.pic).toLowerCase());
         break;
       case 'chain':
         if(Array.isArray(p.words)&&p.words.length){
@@ -846,7 +841,7 @@ var GRADE_UTIL;
      ================================================================ */
   G.odd=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP=[{r:8,n:6},{r:10,n:6},{r:10,n:8},{r:12,n:8},{r:12,n:10}][L]; /* same as CFGS in js/games/odd.js */
+    const EXP=[{r:4,n:5},{r:4,n:5},{r:6,n:5},{r:6,n:6},{r:8,n:6}][L]; /* same as CFGS in js/games/odd.js */
     if(!p||!Array.isArray(p.rounds)||!p.rounds.length) return makeResult('odd',p,L,{solvable:false,issues:['missing rounds']});
     const groups=new Set();
     p.rounds.forEach((q,i)=>{
@@ -977,7 +972,7 @@ var GRADE_UTIL;
      ================================================================ */
   G.globe=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_TIERS=[[0],[0,1],[0,1,2],[1,2],[2]][L];
+    const EXP_TIERS=[[0],[0,1],[1,2],[2,3],[4]][L];
     if(!p||typeof p.city!=='string'||!p.city.trim()||typeof p.lat!=='number'||typeof p.lon!=='number'){
       return makeResult('globe',p,L,{solvable:false,issues:['missing city or coordinates']});
     }
@@ -991,7 +986,7 @@ var GRADE_UTIL;
     if(new Set(list.map(c=>c&&c.city)).size!==list.length) issues.push('a city comes up twice');
     const solvable=issues.length===0;
     const inBand=p.tier==null||EXP_TIERS.includes(p.tier);
-    const diff=clamp(targetDiff(L)+(p.tier!=null?(p.tier-L*0.5)*10:0),5,98);
+    const diff=clamp(targetDiff(L)+(p.tier!=null?(p.tier-L)*6:0),5,98);
     return makeResult('globe',p,L,{solvable,unique:true,par:p.full,difficulty:diff,inBand,qualityScore:solvable&&inBand?94:72,issues});
   };
 
@@ -1099,49 +1094,6 @@ var GRADE_UTIL;
     const inBand=n===EXP.n&&k===EXP.k&&par>=EXP.lo&&par<=EXP.hi;
     const diff=clamp(targetDiff(L)+(par-(EXP.lo+EXP.hi)/2)*2,5,98);
     return makeResult('spill',p,L,{solvable,unique:null,par,difficulty:diff,inBand,qualityScore:solvable&&inBand?94:72,issues});
-  };
-
-  /* ================================================================
-     18. SAFARI (Slide Safari) — exact 15-puzzle inversion parity proof
-     ================================================================ */
-  G.safari=function(p,lv){
-    const L=normLv(lv), issues=[];
-    const EXP_N=[3,4,4,5,5][L];
-    if(!p||!p.n||!Array.isArray(p.at)){
-      return makeResult('safari',p,L,{solvable:false,issues:['missing safari board']});
-    }
-    const n=p.n, N=n*n, GAP=N-1;
-    if(p.at.length!==N) issues.push('board length mismatch');
-    const seen=new Set(p.at);
-    if(seen.size!==N||p.at.some(x=>!Number.isInteger(x)||x<0||x>=N)) issues.push('invalid tile permutation');
-    let parityOk=false, displaced=0;
-    if(!issues.length){
-      let inv=0, gapIdx=-1;
-      for(let i=0;i<N;i++){
-        const a=p.at[i];
-        if(a!==i) displaced++;
-        if(a===GAP){ gapIdx=i; continue; }
-        for(let j=i+1;j<N;j++){
-          const b=p.at[j];
-          if(b!==GAP&&a>b) inv++;
-        }
-      }
-      if(n%2===1) parityOk=(inv%2===0);
-      else {
-        const gapRowFromBottom=(n-1)-((gapIdx/n)|0);
-        parityOk=((inv+gapRowFromBottom)%2===0);
-      }
-      if(!parityOk) issues.push('unsolvable sliding-puzzle parity');
-      if(displaced<Math.ceil(N*0.4)) issues.push('board barely scrambled');
-    }
-    if(typeof SAFARI_ART!=='undefined'&&SAFARI_ART.ids&&p.pic&&!SAFARI_ART.ids.includes(p.pic)){
-      issues.push('unknown safari picture: '+p.pic);
-    }
-    const solvable=issues.length===0&&parityOk;
-    const inBand=n===EXP_N&&displaced>=Math.floor(N*0.5);
-    const par=typeof p.par==='number'&&p.par>0?p.par:Math.max(8,displaced*2);
-    const diff=clamp(targetDiff(L)+(n-EXP_N)*18+(displaced/N-0.75)*15,5,98);
-    return makeResult('safari',p,L,{solvable,unique:null,par,difficulty:diff,inBand,qualityScore:solvable&&inBand?95:68,issues});
   };
 
   /* ================================================================

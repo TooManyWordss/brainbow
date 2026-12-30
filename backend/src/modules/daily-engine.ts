@@ -215,7 +215,6 @@ function getSandbox(): EngineSandbox {
   load('js/games/globe-places.js');
   load('js/games/globe-borders.js');
   load('js/games/loop-data.js');
-  load('js/games/safari-art.js');
   load('js/games/slip-data.js');
 
   for (const g of GAMES) {
@@ -245,7 +244,7 @@ export function pickBalancedDailyLevels(dateStr: string): Map<string, number> {
   }
   // one level for the whole day: nothing to balance
   if (dateStr >= SAME_LEVEL_FROM) return levels;
-  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 23 games)
+  // Keep exact dayDiff parity when distribution is healthy (at most 7 of any one tier out of 22 games)
   const maxPerTier = 7;
   for (const g of GAMES) {
     const lv = levels.get(g.id)!;
@@ -263,7 +262,7 @@ export function pickBalancedDailyLevels(dateStr: string): Map<string, number> {
 }
 
 const HEAVY_GAMES = new Set(['catnap', 'plots', 'locks', 'ripple', 'spill', 'tumble', 'rotate']);
-const WIDE_POOL_GAMES = new Set(['globe', 'link', 'odd', 'pairs', 'safari', 'loop', 'path']);
+const WIDE_POOL_GAMES = new Set(['globe', 'link', 'odd', 'pairs', 'loop', 'path']);
 
 function fallbackFingerprint(gameId: string, puzzle: Record<string, unknown>): string {
   return createHash('sha256')

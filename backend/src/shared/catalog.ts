@@ -64,7 +64,6 @@ export const GAMES: readonly GameDef[] = [
   { id: 'globe', name: 'Globe Drop', intel: 'naturalistic', w: { spatial: 0.3 } },
   { id: 'stack', name: 'Sum Stack', intel: 'logical' },
   { id: 'spill', name: 'Color Spill', intel: 'spatial', w: { logical: 0.3 } },
-  { id: 'safari', name: 'Slide Safari', intel: 'spatial', w: { naturalistic: 0.2 } },
   { id: 'slip', name: 'Slip Out', intel: 'logical', w: { spatial: 0.4 } },
   { id: 'plots', name: 'Plot It', intel: 'logical', w: { spatial: 0.3 } },
   { id: 'catnap', name: 'Cat Naps', intel: 'logical', w: { spatial: 0.2 } },
@@ -74,6 +73,7 @@ export const GAMES: readonly GameDef[] = [
 
 /* no longer offered, but plays from older app versions (or queued offline) still sync */
 export const RETIRED_GAMES: readonly GameDef[] = [
+  { id: 'safari', name: 'Slide Safari', intel: 'spatial', w: { naturalistic: 0.2 } },
   { id: 'sour', name: 'Sweet & Sour', intel: 'logical' },
   { id: 'hue', name: 'Hue Crew', intel: 'logical', w: { spatial: 0.2 } },
   { id: 'sure', name: 'Sure Thing', intel: 'intrapersonal', w: { logical: 0.3 } },

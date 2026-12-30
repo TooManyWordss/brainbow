@@ -436,19 +436,6 @@
 .spc.spcur{box-shadow:inset 0 0 0 3px #1D1A2C}
 .spc.hintglow{outline:3px solid #1D1A2C!important;outline-offset:-3px;animation:none}
 @media (prefers-reduced-motion:reduce){.spc[data-w]{animation:none}}
-/* Slide Safari */
-.sfbar{align-items:center}
-.sfthumb{width:60px;height:60px;border-radius:12px;background-size:cover;box-shadow:0 0 0 3px #fff,0 4px 10px rgba(0,0,0,.25)}
-.sfb{position:relative;width:min(100%,348px);aspect-ratio:1;margin:0 auto;border-radius:16px;background:rgba(0,0,0,.28);box-shadow:0 0 0 5px rgba(255,255,255,.9),0 8px 0 4px rgba(0,0,0,.16);overflow:hidden;touch-action:none}
-.sft{position:absolute;left:0;top:0;width:calc(100%/var(--n));height:calc(100%/var(--n));padding:0;border:0;border-radius:calc(30px/var(--n));background-size:calc(100%*var(--n)) calc(100%*var(--n));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7),inset 0 -4px 0 rgba(0,0,0,.14);cursor:pointer;transition:transform .13s ease-out;touch-action:none}
-.sfb.drag .sft{transition:none}
-.sft b{position:absolute;left:5px;bottom:6px;min-width:22px;padding:1px 5px;border-radius:8px;background:rgba(24,18,44,.72);color:#fff;font:800 13px/18px var(--f-display);text-align:center;transition:opacity .3s}
-.sft:focus-visible{z-index:2;outline:3px solid #FFD43B;outline-offset:-4px}
-.sft.shake{animation:none;filter:brightness(.82)}
-.sfgap{opacity:0;pointer-events:none}
-.sfb.done .sft{box-shadow:none;border-radius:0}
-.sfb.done .sft b{opacity:0}
-.sfb.done .sfgap{opacity:1;transition:opacity .45s}
 /* Slip Out */
 .slwrap{position:relative;width:min(calc(100% - 34px),336px);margin:0 auto;left:-9px}
 .slb{position:relative;aspect-ratio:1;border-radius:18px;background:rgba(0,0,0,.26);box-shadow:0 0 0 7px rgba(255,255,255,.92),0 8px 0 7px rgba(0,0,0,.16)}
@@ -521,7 +508,7 @@
 .llmix{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}
 .llmix svg{width:24px;height:24px}
 @media (max-height:640px){.llg{--g:3px}#gbody>.llwrap{gap:5px}.llwheel{width:min(150px,48vw);margin-bottom:6px}.llg{--q:clamp(16px,min(calc((100vw - 36px - (var(--w) - 1)*var(--g))/var(--w)),calc((100dvh - 414px - (var(--h) - 1)*var(--g))/var(--h))),34px)}.lll{font-size:22px}.llmix{width:36px;height:36px}.llword{min-height:32px;font-size:19px;line-height:32px}.llq{border-radius:6px}}
-@media (prefers-reduced-motion:reduce){.sft,.slk,.lll{transition:none}.slx svg,.llq.seen,.plp.new{animation:none}}
+@media (prefers-reduced-motion:reduce){.slk,.lll{transition:none}.slx svg,.llq.seen,.plp.new{animation:none}}
 
 /* results: how the score splits into solving and speed */
 

@@ -139,7 +139,7 @@
       t:[['Peninsula','A peninsula is land with water on three sides'],['Delta','A delta is land built up at the mouth of a river'],['Dune','A dune is a hill of sand'],['Isthmus','An isthmus is a narrow strip of land']]}
   ];
   /* rounds, words shown */
-  const CFGS=[{r:8,n:6},{r:10,n:6},{r:10,n:8},{r:12,n:8},{r:12,n:10}], MOST=12;
+  const CFGS=[{r:4,n:5},{r:4,n:5},{r:6,n:5},{r:6,n:6},{r:8,n:6}], MOST=8;
 
   GEN.odd=function(lv,opts){
     const L=typeof lv==='number'?lv:diffLv();
@@ -151,7 +151,9 @@
 
   IMPL.odd=function(el,preset){
     /* days saved on the server before this had one round with pictures: those are made here instead, from the same day's seed */
-    const rounds=(preset&&Array.isArray(preset.rounds)&&preset.rounds.length?preset:GEN.odd(diffLv())).rounds;
+    const CFG=CFGS[diffLv()]||CFGS[0];
+    /* and puzzles saved with the old, longer rounds */
+    const rounds=(preset&&Array.isArray(preset.rounds)&&preset.rounds.length===CFG.r&&preset.rounds[0].items.length===CFG.n?preset:GEN.odd(diffLv())).rounds;
     let ri=0,total=0,busy=false,picked=null,hinted=false,advTok=0,canAdvance=false,skipT=null,advT=null;
     let wrapEl=null, msgEl=null, itemBtns=[], shownAt=0, retried=false;
     const per=100/rounds.length;

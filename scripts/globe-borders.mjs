@@ -3,11 +3,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const geo = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 
-/* asked about, by how well known: 0 famous, 1 middling, 2 tricky */
+/* asked about, one list a level: 0 anyone knows them (Easy) ... 4 experts only (Omega) */
 const TIERS = [
-  'United States of America,Canada,Mexico,Brazil,Argentina,United Kingdom,France,Spain,Italy,Germany,Russia,China,Japan,India,Australia,Egypt,South Africa,Turkey,Greece,Portugal,Ireland,South Korea,Saudi Arabia,New Zealand,Sweden,Norway,Iceland,Cuba,Peru,Colombia,Chile,Kenya,Madagascar',
-  'Poland,Ukraine,Netherlands,Switzerland,Austria,Finland,Denmark,Belgium,Romania,Hungary,Thailand,Vietnam,Indonesia,Philippines,Malaysia,Pakistan,Iran,Iraq,Israel,Afghanistan,Nigeria,Ethiopia,Morocco,Algeria,Libya,Sudan,Tanzania,Ghana,Venezuela,Ecuador,Bolivia,Jamaica,Mongolia,Nepal,Sri Lanka,Kazakhstan',
-  'Uruguay,Paraguay,Guyana,Suriname,Honduras,Nicaragua,Costa Rica,Panama,Slovakia,Slovenia,Croatia,Serbia,Albania,Moldova,Lithuania,Latvia,Estonia,Belarus,Georgia,Armenia,Azerbaijan,Uzbekistan,Turkmenistan,Kyrgyzstan,Tajikistan,Laos,Cambodia,Myanmar,Bangladesh,Bhutan,Oman,Yemen,Jordan,Lebanon,Qatar,Kuwait,Senegal,Mali,Niger,Chad,Cameroon,Gabon,Angola,Zambia,Zimbabwe,Botswana,Namibia,Mozambique,Malawi,Uganda,Rwanda,Somalia,Eritrea,Burkina Faso,Benin,Togo',
+  'United States of America,Canada,Mexico,Brazil,United Kingdom,France,Spain,Italy,Germany,Russia,China,Japan,India,Australia,Egypt,South Africa',
+  'Argentina,Turkey,Greece,Portugal,Ireland,Saudi Arabia,New Zealand,Sweden,Norway,Iceland,Cuba,Peru,Colombia,Chile,Madagascar,South Korea,Kenya,Thailand,Indonesia,Iran',
+  'Poland,Ukraine,Netherlands,Switzerland,Austria,Finland,Denmark,Belgium,Romania,Hungary,Vietnam,Philippines,Malaysia,Pakistan,Iraq,Israel,Afghanistan,Nigeria,Ethiopia,Morocco,Algeria,Libya,Venezuela,Jamaica,Mongolia,Kazakhstan,Sri Lanka',
+  'Sudan,Tanzania,Ghana,Ecuador,Bolivia,Nepal,Uruguay,Paraguay,Panama,Costa Rica,Croatia,Serbia,Belarus,Cambodia,Myanmar,Bangladesh,Jordan,Qatar,Yemen,Oman,Angola,Somalia,Lithuania,Latvia,Estonia,Uzbekistan,Senegal,Mali,Zimbabwe,Namibia',
+  'Guyana,Suriname,Honduras,Nicaragua,Slovakia,Slovenia,Albania,Moldova,Georgia,Armenia,Azerbaijan,Turkmenistan,Kyrgyzstan,Tajikistan,Laos,Bhutan,Lebanon,Kuwait,Niger,Chad,Cameroon,Gabon,Zambia,Botswana,Mozambique,Malawi,Uganda,Rwanda,Eritrea,Burkina Faso,Benin,Togo',
 ].map(s => s.split(','));
 const SHOWN = { 'United States of America': 'USA', Turkey: 'Türkiye', 'Dem. Rep. Congo': 'DR Congo', 'Central African Rep.': 'Central African Republic', 'Dominican Rep.': 'Dominican Republic', 'Bosnia and Herz.': 'Bosnia and Herzegovina', 'Eq. Guinea': 'Equatorial Guinea', 'S. Sudan': 'South Sudan', 'W. Sahara': 'Western Sahara', 'Solomon Is.': 'Solomon Islands' };
 /* where the map's own label point falls in the sea */
