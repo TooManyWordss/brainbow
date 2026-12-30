@@ -85,6 +85,8 @@
       const d={ArrowLeft:0,ArrowRight:1,q:2,w:3,z:4,x:5}[e.key.length===1?e.key.toLowerCase():e.key]; if(d===undefined) return;
       e.preventDefault(); if(fly(step(path[path.length-1],d,w,h))) sfx('tap');
     });
+    gSolve(()=>{ const at=new Map(sol.map((i,k)=>[i,k])), rows=Array.from({length:h},(_,r)=>Array.from({length:w},(_,c)=>{ const i=r*w+c; return at.has(i)?[String(at.get(i)+1),F.includes(i)?'#D98A00':'']:null; }));
+      return {a:['Fly the cells in number order. Gold cells are the flowers.',{g:rows,hex:true}],s:F.slice(1).map((f,k)=>'From flower '+(k+1)+' to flower '+(k+2)+': cells '+(at.get(F[k])+1)+' to '+(at.get(f)+1))}; });
     gHint(()=>{
       if(busy) return null;
       return ()=>{ hints++; let k=0; while(k<path.length&&path[k]===sol[k]) k++;

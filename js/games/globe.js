@@ -393,6 +393,8 @@ const globeKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)
       return {lat:Math.max(-70,Math.min(70,Math.asin(v[2]/l)/D)),lon:Math.atan2(v[1],v[0])/D};
     }
     el.onclick=e=>{ if(e.target.closest('.glgo')) drop(); const z=e.target.closest('.glz'); if(z&&!shown) spinTo(view.lat,view.lon,220,Math.max(1,Math.min(ZMAX,zoom*(z.dataset.z>0?1.7:1/1.7)))); };
+    gSolve(()=>({a:rounds.map((Q,i)=>(i+1)+'. '+(Q.q===Q.name?Q.q:Q.q+': '+Q.name)+(Q.country!==Q.name?', '+Q.country:'')),
+      s:rounds.map((Q,i)=>(i+1)+'. '+Q.q+': first turn the globe to '+Q.cont+(Q.country!==Q.name?', then find '+Q.country:', then find its outline'))}));
     gHint(()=>{
       if(shown) return null; const Q=rounds[ri];
       if(hinted) return 'It is in '+Q.cont+'.';

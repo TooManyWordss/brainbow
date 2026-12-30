@@ -232,6 +232,7 @@
     }
   }
   gOn(document,'keydown',onKey);
+  gSolve(()=>({a:rounds.map((Q,i)=>(i+1)+'. '+Q.odd[0]+': '+Q.odd[1]),s:rounds.map((Q,i)=>(i+1)+'. The rest are '+Q.g+': '+Q.items.filter(x=>x!==Q.odd[0]).join(', '))}));
   gHint(()=>{
     if(busy||hinted) return hinted?'Most of these are '+rounds[ri].g:null;
     return ()=>{

@@ -309,6 +309,10 @@
         return false; };
       try{ return rec()?sol:null; }catch(e){ if(e===OUT) return 'unknown'; throw e; }
     }
+    gSolve(()=>{ const s=solve(null); if(!Array.isArray(s)) return null; const V=levels[li], PC=['#E5484D','#2F7CF6','#2FA84F','#8E4EC6','#D98A00','#0FA3A3','#C2378F','#5B6B8C','#7A4A33','#1D4ED8'];
+      const rows=Array.from({length:raw.N},(_,r)=>Array.from({length:raw.N},(_,c)=>{ const p=s.findIndex(q=>q&&q.cells.some(x=>x[0]===r&&x[1]===c)); return p<0?['','']:[String(p+1),PC[p]]; }));
+      return {a:[{g:rows}],s:V.pieces.map((pc,p)=>{ const q=s[p], t=(q.r-pc.rot+4)%4, top=q.cells.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];
+        return 'Piece '+(p+1)+' ('+pc.name+'): '+(t?'rotate it '+t+(t>1?' times':' time')+', then ':'')+'set its top square at row '+(top[0]+1)+', column '+(top[1]+1); })}; });
     gHint(()=>{
       if(busy) return null;
       let s=solve(placed,25000);

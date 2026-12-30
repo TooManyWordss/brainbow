@@ -362,6 +362,7 @@
     gOn(document,'keydown',onKey);
     gClean(()=>{ clearInterval(timerI); timerI=null; });
 
+    gSolve(()=>({a:['Rule: '+CFG.rule,CFG.targets.join(' → ')],s:['Before the tiles move, find the first few in the order and remember where they are.'].concat(CFG.targets.map((t,i)=>'Tap '+t))}));
     gHint(()=>{
       if(phase!=='run'||next>=N) return 'Wait until the randomized board starts';
       return ()=>{

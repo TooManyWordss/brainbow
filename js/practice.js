@@ -57,6 +57,7 @@ function drawPracticeResult(score,sub,secs){
     '<div class="ibtns">'+
       btn('primary ibig',next,next>lv?'Next: '+DIFFS[next].n:'New puzzle')+
       (next>lv?btn('iline',lv,'Another '+DIFFS[lv].n):'')+
+      (solved?solButtonHTML(g.id):'')+
       '<button class="btn block iline" data-act="closegame">Done</button>'+
     '</div></div>';
   $('#gameovl').scrollTop=0; focusMain();

@@ -314,6 +314,10 @@
     }
     gOn(document,'keydown',onKey);
 
+    gSolve(()=>{ const V=levels[li], NM='ABCDEFGH';
+      let all=[[]]; for(let k=0;k<n;k++) all=all.flatMap(c=>[0,1,2,3,4,5,6,7,8,9].map(d=>c.concat(d)));
+      const steps=V.clues.map(q=>{ all=all.filter(c=>q[1](c)); return 'Use “'+q[0]+'”: '+all.length.toLocaleString()+(all.length===1?' code is':' codes are')+' still possible'; });
+      return {a:['The code is '+V.sol.join(' ')].concat(V.clues.map(q=>q[0])),s:steps.concat(V.sol.map((d,i)=>NM[i]+' = '+d))}; });
     gHint(()=>{
       if(busy) return null;
       const s=levels[li].sol;

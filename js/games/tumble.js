@@ -90,6 +90,8 @@
     }
     gOn(document,'keydown',onKey);
     /* hint: fix one number of the answer in place */
+    gSolve(()=>({a:rounds.map(P=>P.sol.map((v,i)=>(i?' '+P.ops[i-1]+' ':'')+v).join('')+' = '+P.t),
+      s:rounds.flatMap(P=>[P.ops.some(o=>o==='×'||o==='÷')?'Plan the × and ÷ pairs first: they are worked out before + and −.':'Work from left to right.'].concat(P.sol.map((v,i)=>'Put '+v+' in blank '+(i+1))))}));
     gHint(()=>{
       if(busy) return null; const P=R(), s=P.sol.findIndex((_,i)=>!locked.has(i)); if(s<0) return null;
       return ()=>{ hints++; held=-1; let t=slots[s]>=0&&P.tiles[slots[s]]===P.sol[s]?slots[s]:P.tiles.findIndex((v,i)=>v===P.sol[s]&&![...locked].some(k=>slots[k]===i));

@@ -105,6 +105,7 @@ function getSandbox(): EngineSandbox {
     gClean: () => {},
     gOn: () => () => {},
     gHint: () => {},
+    gSolve: () => {},
     hintShow: () => {},
     gDrag: () => {},
     gTrace: () => {},

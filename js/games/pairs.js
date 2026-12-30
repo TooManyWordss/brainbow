@@ -204,6 +204,8 @@
   }
   gOn(document,'keydown',onKey);
 
+  gSolve(()=>({a:rounds.flatMap(R=>R.left.map(l=>l+' — '+R.ans[l])),
+    s:rounds.map((R,i)=>{ const used=new Set(Object.values(R.ans)), spare=R.right.filter(x=>!used.has(x)); return 'Board '+(i+1)+': match the pairs you are sure of first'+(spare.length?'. These fit nothing: '+spare.join(', '):''); })}));
   gHint(()=>{
     if(busy) return null;
     const R=rounds[ri], l=R.left.find(w=>!done[w]);

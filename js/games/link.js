@@ -135,6 +135,8 @@ let linkRival;
     if(e.key==='Enter'&&sel.length===3){ e.preventDefault(); check(); }
   });
   /* hint: clear away half of the decoys that are left */
+  gSolve(()=>({a:rounds.map(R=>R.cards.filter(c=>c.ok).map(c=>c.w).join(', ')+' all go with '+R.a),
+    s:rounds.flatMap(R=>['Say a word before or after each card until one word fits three of them.'].concat(R.cards.filter(c=>c.ok).map(c=>c.w+' pairs with '+R.a),['The others do not pair with '+R.a+': '+R.cards.filter(c=>!c.ok).map(c=>c.w).join(', ')]))}));
   gHint(()=>{
     if(busy) return null;
     const R=rounds[ri];

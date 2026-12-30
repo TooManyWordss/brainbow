@@ -129,6 +129,8 @@ IMPL.anagram=function(el,preset){
   gOn(document,'keydown',onKey);
   gDrag(el,{src:'.ltile.drg',drop:'.lslot',onDrop:(d,t)=>{ if(t&&!busy) place(+d.t,+t.dataset.slot); }});
   /* hint: put the next correct letter of a real answer in place */
+  gSolve(()=>({a:rounds.map((r,i)=>(i===rounds.length-1?'Final word: ':'Word '+(i+1)+': ')+r.w),
+    s:rounds.map(r=>r.w+': starts with '+r.w.slice(0,2)+' and ends with '+r.w.slice(-2))}));
   gHint(()=>{
     if(busy) return null; if(checking) return 'Your word is still being checked';
     const R=rounds[ri];

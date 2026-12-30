@@ -359,7 +359,7 @@ function startPlay(){
   $('#playbar').hidden=false;
   const body=$('#gbody'); resetBody(body); body.innerHTML='';
   gHint(null);
-  IMPL[g.id](body, curPuzzleData||undefined);
+  gSolve(null); IMPL[g.id](body, curPuzzleData||undefined);
   startClock(); $('#gameovl').scrollTop=0; MOTION.board();
   if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
@@ -486,6 +486,7 @@ function showResult(score,sub,speed){
   const well=Math.max(0,Math.min(100,score))/100, skillPts=Math.round(well*SKILL_MAX), speedPts=Math.round(well*SPEED_MAX*(speed!=null?Math.max(0,Math.min(1,speed)):speedOf(g.id,secs,diffLv())));
   score=skillPts+speedPts; stopClock(); gResume();
   newSession(); /* the puzzle's own timers must not draw over the results */
+  if(well>0) keepSolution(); /* before the screen changes; a failed round shows nothing, as it can be tried again */
   if(practice){ flushTime(); gStage='done'; $('#playbar').hidden=true; drawPracticeResult(well>0?score:0,sub,secs); return; }
   const before=perfByType()[g.intel], prevBest=S.best[g.id]||0, prevAvg=S.hist[g.id]&&S.hist[g.id].n?S.hist[g.id].t/S.hist[g.id].n:null;
   /* nothing solved at all: no gold, no lit day, no streak — the player just gets to try again */

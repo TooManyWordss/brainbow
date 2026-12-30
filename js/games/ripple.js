@@ -389,6 +389,9 @@ IMPL.ripple=function(el,preset){
     if((e.key==='z'||e.key==='Z')&&trail.length>1){ e.preventDefault(); undo(); }
   });
 
+  /* worked out from the first word, then everything is put back */
+  gSolve(()=>{ const keep=cur, at=li; li=0; cur=ladders[0].f; const way=solve(); cur=keep; li=at;
+    return !way||way.length<2?null:{a:[way.join(' → ')],s:way.slice(1).map((w,i)=>{ const k=[...w].findIndex((c,j)=>c!==way[i][j]); return 'Change letter '+(k+1)+' from '+way[i][k]+' to '+w[k]+', making '+w; })}; });
   gHint(()=>{
     if(busy) return null;
     if(checking) return 'Your word is still being checked';

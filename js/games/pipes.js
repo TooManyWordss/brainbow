@@ -143,6 +143,9 @@
       const b=e.target.closest('.ppc'); if(b&&!b.disabled) tap(+b.dataset.i);
     };
     /* a hint turns one wrong tile into place (it doesn't count as moves) */
+    gSolve(()=>{ const CH=['','╵','╶','└','╷','│','┌','├','╴','┘','─','┴','┐','┤','┬','┼'], n=B.n, turns4=m=>((m<<1)|(m>>3))&15;
+      const todo=[]; B.base.forEach((m,i)=>{ let k=0; while(m!==B.sol[i]&&k<4){ m=turns4(m); k++; } if(k) todo.push('Row '+(((i/n)|0)+1)+', column '+(i%n+1)+': tap '+(k===1?'once':k+' times')); });
+      return {a:[{g:Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>[CH[B.sol[r*n+c]],r*n+c===B.src?'#2F7CF6':'']))}],s:['Start at the pump and work outwards, edges first.'].concat(todo)}; });
     gHint(()=>{
       if(busy||gPaused) return null;
       const bad=B.sol.map((s,i)=>i).filter(i=>B.base[i]!==15&&maskOf(i)!==B.sol[i]);

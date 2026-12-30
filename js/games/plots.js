@@ -167,6 +167,10 @@
     gOn(document,'keydown',onKey);
     el.onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b||b.disabled||busy||gPaused) return;
       if(b.dataset.r==='undo') undo(); else reset(); };
+    gSolve(()=>{ const PC=['#E5484D','#2F7CF6','#2FA84F','#8E4EC6','#D98A00','#0FA3A3','#C2378F','#5B6B8C','#7A4A33','#1D4ED8'], rows=Array.from({length:h},()=>Array.from({length:w},()=>['','']));
+      const clueIn=r=>P.clues.find(q=>{ const a=(q.i/w)|0, c=q.i%w; return a>=r.r1&&a<=r.r2&&c>=r.c1&&c<=r.c2; });
+      P.sol.forEach((s,k)=>{ for(let a=s.r1;a<=s.r2;a++) for(let c=s.c1;c<=s.c2;c++) rows[a][c]=['',PC[k%PC.length]]; const q=clueIn(s); if(q) rows[(q.i/w)|0][q.i%w]=[String(q.n),PC[k%PC.length]]; });
+      return {a:[{g:rows}],s:P.sol.slice().sort((a,b)=>(b.r2-b.r1+1)*(b.c2-b.c1+1)-(a.r2-a.r1+1)*(a.c2-a.c1+1)).map(s=>'The '+(clueIn(s)||{}).n+': rows '+(s.r1+1)+' to '+(s.r2+1)+', columns '+(s.c1+1)+' to '+(s.c2+1))}; });
     gHint(()=>{
       if(busy) return null;
       const todo=P.sol.filter(r=>!plots.some(x=>same(x,r))); if(!todo.length) return null;

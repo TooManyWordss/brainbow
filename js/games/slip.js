@@ -162,6 +162,11 @@ IMPL.slip=function(el,preset){
     else if(e.key==='r'||e.key==='R'){ if(past.length){ e.preventDefault(); reset(); } }
   }
   gOn(document,'keydown',onKey);
+  gSolve(()=>{ const way=solve(start); if(!way) return null; const PC=['#E5484D','#2F7CF6','#2FA84F','#8E4EC6','#D98A00','#0FA3A3','#C2378F','#5B6B8C','#7A4A33','#1D4ED8'], cells=(p,i)=>Array.from({length:blen[i]},(_,k)=>bv[i]?[p[i]+k,bf[i]]:[bf[i],p[i]+k]);
+    const name=i=>i?'bar '+i:'the red bar', board=Array.from({length:6},()=>Array.from({length:6},()=>['','']));
+    start.forEach((_,i)=>cells(start,i).forEach(([r,c])=>{ board[r][c]=[i?String(i):'R',i?PC[1+(i-1)%9]:PC[0]]; }));
+    const at=start.slice(), steps=way.map(([i,p])=>{ const d=p-at[i]; at[i]=p; return 'Slide '+name(i)+' '+(bv[i]?(d<0?'up':'down'):(d<0?'left':'right'))+' '+Math.abs(d); });
+    return {a:['The puzzle as it started. The fewest slides is '+way.length+'.',{g:board}],s:steps}; });
   gHint(()=>{
     if(busy) return null;
     const path=solve(pos); if(!path||!path.length) return null;

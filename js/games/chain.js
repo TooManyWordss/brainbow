@@ -193,6 +193,7 @@ IMPL.chain=function(el,preset){
     applyRun(target,e.key.toUpperCase(),false);
   });
   /* a hint gives one more letter of the next word, preserving already-typed matching letters */
+  gSolve(()=>({a:[words.join(' → ')],s:words.slice(1).map((w,i)=>words[i]+' + '+w)}));
   gHint(()=>{
     if(over||gPaused) return null;
     if(busy) return 'Your word is still being checked';

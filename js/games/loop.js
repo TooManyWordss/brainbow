@@ -192,6 +192,8 @@ IMPL.loop=function(el,preset){
   }
   gOn(document,'keydown',onKey);
   gClean(()=>{ sel=[]; tip=null; tapping=false; });
+  gSolve(()=>{ const rows=Array.from({length:H},(_,r)=>Array.from({length:W},(_,c)=>grid.has(r+','+c)?[grid.get(r+','+c),'']:null));
+    return {a:[{g:rows},words.map(x=>x.w).join(', ')],s:words.slice().sort((a,b)=>b.w.length-a.w.length).map(x=>x.w+': row '+(x.r+1)+', column '+(x.c+1)+', '+(x.d?'going down':'going across'))}; });
   gHint(()=>{
     if(busy) return null;
     const x=words.filter(q=>!q.done).sort((a,b)=>b.cells.filter(k=>shown.has(k)).length-a.cells.filter(k=>shown.has(k)).length||a.w.length-b.w.length)[0]; if(!x) return null;

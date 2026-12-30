@@ -66,26 +66,27 @@
       return m;
     }
     /* small beam search: finds near-optimal solutions so the target really tightens with the tier */
-    function beamLen(src,W){
-      let beam=[src.slice()];
+    function beamPath(src,W){
+      let beam=[{g:src.slice(),way:[]}];
       for(let m=1;m<=200;m++){
         const next=[];
-        for(const g of beam){
+        for(const {g,way} of beam){
           flood(g,seenA,stackA); const cur=g[0];
           for(let a=0;a<K;a++){
             if(a===cur) continue;
             const h=new Uint8Array(N); applyMask(g,h,seenA,a);
-            const sz=flood(h,seen1,stackA); if(sz===N) return m;
+            const sz=flood(h,seen1,stackA); if(sz===N) return way.concat(a);
             const left=new Uint8Array(K); let lc=0;
             for(let i=0;i<N;i++) if(!seen1[i]&&!left[h[i]]){ left[h[i]]=1; lc++; }
-            next.push({h,sc:sz-lc*N/K/2});
+            next.push({h,way:way.concat(a),sc:sz-lc*N/K/2});
           }
         }
-        next.sort((x,y)=>y.sc-x.sc); beam=next.slice(0,W).map(x=>x.h);
+        next.sort((x,y)=>y.sc-x.sc); beam=next.slice(0,W).map(x=>({g:x.h,way:x.way}));
       }
-      return 200;
+      return null;
     }
-    return {stackA,flood,bestMove,solveLen,beamLen};
+    const beamLen=(src,W)=>{ const way=beamPath(src,W); return way?way.length:200; };
+    return {stackA,flood,bestMove,solveLen,beamLen,beamPath};
   }
 
   GEN.spill=function(lv){
@@ -212,6 +213,13 @@
       else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); play(grid[cur]); }
     }
     gOn(document,'keydown',onKey);
+    /* the shorter of the two ways the target was taken from: two moves ahead, or the wider search */
+    gSolve(()=>{ const g=new Uint8Array(data.grid);
+      const board={g:Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>[PAL[g[r*n+c]][1],PAL[g[r*n+c]][0]]))};
+      const near=[]; for(let t=0;t<200&&g.some(v=>v!==g[0]);t++){ const col=solver.bestMove(g); if(col<0) break;
+        const old=g[0], q=[0]; g[0]=col; while(q.length){ const i=q.pop(), r=(i/n)|0, c=i%n; for(const j of [r?i-n:-1,r<n-1?i+n:-1,c?i-1:-1,c<n-1?i+1:-1]) if(j>=0&&g[j]===old){ g[j]=col; q.push(j); } } near.push(col); }
+      const wide=solver.beamPath(new Uint8Array(data.grid),14), way=wide&&wide.length<near.length?wide:near;
+      return {a:['The starting board. It can be covered in '+way.length+' moves.',board],s:way.map(c=>({g:[[[PAL[c][1],PAL[c][0]]]]}))}; });
     gHint(()=>{
       if(busy||gPaused) return null;
       if(hintedMove===moves) return 'Hint already shown for this move';

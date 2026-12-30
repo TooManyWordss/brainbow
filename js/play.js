@@ -46,6 +46,7 @@ function drawIntro(){
       (sc!=null?'<div class="isolved"><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
       replayButtonHTML(sc)+
+      (sc!=null?solButtonHTML(g.id):'')+
       '<button class="btn block iline" data-act="howto">How to play</button>'+
       practiceRowHTML(g.id)+
       (best!=null?'<div class="ibest">Your best <b class="num">'+best+'</b>'+(avg!=null?' · average time <b class="num">'+fmtT(avg)+'</b>':'')+'</div>':'')+
@@ -137,6 +138,7 @@ function drawResult(R){
       (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
+      (R.failed?'':solButtonHTML(g.id))+
       (S.premium?'<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>':'')+
     '</div>'+
   '</div>';

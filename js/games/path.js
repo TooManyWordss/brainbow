@@ -391,6 +391,10 @@
     gOn(document,'keydown',onKey);
     /* hint: lay down the answer's route for one color, clearing anything in its way */
     const samePath=(a,b)=>a.length===b.length&&(a.every((x,i)=>same(x,b[i]))||a.every((x,i)=>same(x,b[b.length-1-i])));
+    gSolve(()=>{ const PC=['#E5484D','#2F7CF6','#2FA84F','#8E4EC6','#D98A00','#0FA3A3','#C2378F','#5B6B8C','#7A4A33','#1D4ED8'], names=Object.keys(raw.sol), rows=Array.from({length:N},()=>Array.from({length:N},()=>['','']));
+      names.forEach((k,i)=>raw.sol[k].forEach(([r,c],j)=>{ rows[r][c]=[j===0||j===raw.sol[k].length-1?'●':String.fromCharCode(65+i),PC[i%PC.length]]; }));
+      const way=seg=>{ const out=[]; for(let i=1;i<seg.length;i++){ const d=seg[i][0]>seg[i-1][0]?'down':seg[i][0]<seg[i-1][0]?'up':seg[i][1]>seg[i-1][1]?'right':'left'; if(out.length&&out[out.length-1][0]===d) out[out.length-1][1]++; else out.push([d,1]); } return out.map(x=>x[0]+' '+x[1]).join(', '); };
+      return {a:[{g:rows}],s:names.map((k,i)=>'Path '+String.fromCharCode(65+i)+': start at row '+(raw.sol[k][0][0]+1)+', column '+(raw.sol[k][0][1]+1)+', then go '+way(raw.sol[k]))}; });
     gHint(()=>{
       if(busy) return null;
       const L=levels[li], keys=Object.keys(L.pairs);

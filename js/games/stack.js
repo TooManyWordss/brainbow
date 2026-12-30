@@ -74,6 +74,10 @@
     };
     gDrag(el,{src:'.ntile.drg',drop:'.skb.blank',touchLift:24,onDrop:(d,b)=>{ if(b&&!gPaused) put(+d.t,+b.dataset.i); }});
     /* a hint fills in a block that can be worked out right now */
+    gSolve(()=>{ const rows=Array.from({length:P.n},(_,r)=>Array.from({length:r+1},(_,c)=>[String(P.v[r*(r+1)/2+c]),P.shown.includes(r*(r+1)/2+c)?'':'#2F7CF6']));
+      const known=new Set(P.shown), steps=[]; for(let grew=true;grew;){ grew=false; for(const [a,b,c] of T){ const miss=[a,b,c].filter(i=>!known.has(i)); if(miss.length!==1) continue; const x=miss[0];
+        steps.push(x===a?P.v[b]+' + '+P.v[c]+' = '+P.v[a]:P.v[a]+' − '+P.v[x===b?c:b]+' = '+P.v[x]); known.add(x); grew=true; } }
+      return {a:[{g:rows,hex:true}],s:steps}; });
     gHint(()=>{
       if(busy) return null;
       const next=solveOrder(P.n,got,T).order; if(!next.length) return null;

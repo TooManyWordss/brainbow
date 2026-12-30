@@ -169,6 +169,10 @@
       }
     }
     gOn(document,'keydown',onKey);
+    gSolve(()=>{ const board=cs=>{ const w=Math.max(...cs.map(c=>c[0]))-Math.min(...cs.map(c=>c[0]))+1, x0=Math.min(...cs.map(c=>c[0])), y0=Math.min(...cs.map(c=>c[1])), h=Math.max(...cs.map(c=>c[1]))-y0+1;
+        return {g:Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>cs.some(c=>c[0]-x0===x&&c[1]-y0===y)?['','#5B2EA6']:null))}; };
+      return {a:rounds.flatMap((Q,i)=>['Shape '+(i+1)+': the start shape, then the choice that is the same shape turned',board(Q.base),board(Q.opts.find(o=>o.ok).cs)]),
+        s:['Pick one arm or corner of the start shape and follow where it goes as the shape turns.','Cross out mirror images: turning can never flip a shape.','Count the blocks along each side to catch a choice with one block moved.']}; });
     gHint(()=>{
       if(busy) return null;
       if(hint) return 'Wrong pieces already ruled out';

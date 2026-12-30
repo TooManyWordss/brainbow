@@ -223,6 +223,9 @@ const CAT_FACE='<svg class="cnf" viewBox="0 0 48 48" aria-hidden="true"><path d=
       else if(e.key==='x'||e.key==='X'){ e.preventDefault(); mark(i); }
     }
     gOn(document,'keydown',onKey);
+    gSolve(()=>{ const PC=['#E5484D','#2F7CF6','#2FA84F','#8E4EC6','#D98A00','#0FA3A3','#C2378F','#5B6B8C','#7A4A33','#1D4ED8'], rows=Array.from({length:n},(_,r)=>Array.from({length:n},(_,c)=>[sol[r]===c?'🐱':'',PC[g[r*n+c]%PC.length]]));
+      const size=k=>g.filter(x=>x===k).length;
+      return {a:[{g:rows}],s:sol.map((c,r)=>({r,c,k:size(g[r*n+c])})).sort((a,b)=>a.k-b.k).map(x=>'A cat naps at row '+(x.r+1)+', column '+(x.c+1)+' (an area of '+x.k+')')}; });
     gHint(()=>{
       if(busy) return null;
       const left=sol.map((c,r)=>r*n+c).filter(i=>st[i]!=='c'); if(!left.length) return null;
