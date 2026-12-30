@@ -130,6 +130,7 @@ function openPaywall(){
   const p=PLANS[payPlan];
   openSheet('<div class="shead"><div class="plusmark">brainbow<span class="ptag">Plus</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">'+XIC+'</button></div>'+
     '<ul class="perks">'+
+      '<li><span class="pi">'+PERK_ICONS.unlock+'</span><span><b>Replays, practice and solutions</b><span class="muted small">Play again, deal new puzzles and see the best way to solve them.</span></span></li>'+
       '<li><span class="pi">'+PERK_ICONS.archive+'</span><span><b>Full 12-month puzzle archive</b><span class="muted small">Replay any past day beyond the 7-day free window.</span></span></li>'+
       '<li><span class="pi">'+PERK_ICONS.freeze+'</span><span><b>2 monthly Streak Freezes</b><span class="muted small">Automatically protect your streak if you miss a day.</span></span></li>'+
       '<li><span class="pi">'+PERK_ICONS.unlock+'</span><span><b>All 3D avatar items, 2× gold and spectrum ring</b><span class="muted small">Dress up freely and earn double gold from puzzles.</span></span></li>'+

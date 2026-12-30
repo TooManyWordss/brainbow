@@ -230,9 +230,8 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
   });
 
   // 5. Replay with LOWER score
-  await t.test('5. Replay same game same day with LOWER score yields pointsDelta=0, solved unchanged, capped practice gold', async () => {
+  await t.test('5. Replay same game same day with LOWER score yields no points and no gold', async () => {
     const lowerScore = 50;
-    const expectedPracticeGold = Math.max(1, Math.round(baseGold(lowerScore, dlv, false) * 0.25));
 
     const res = await jsonReq('/v1/sync/events', {
       method: 'POST',
@@ -260,30 +259,20 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
     const p0 = res.body.processed[0];
     assert.equal(p0.result.isFirstSolve, false);
     assert.equal(p0.result.pointsDelta, 0);
-    assert.equal(p0.result.goldAwarded, expectedPracticeGold);
+    assert.equal(p0.result.goldAwarded, 0);
     assert.deepEqual(p0.result.xpAwarded, {});
 
-    expectedCoins += expectedPracticeGold;
     assert.equal(res.body.state.coins, expectedCoins);
     assert.equal(res.body.state.profile.totalPoints, expectedPoints);
     assert.equal(res.body.state.solved, 1);
     assert.equal(res.body.state.xp.linguistic, expectedXpLinguistic);
     assert.equal(res.body.state.days[today][gameId], firstScore);
-    assert.equal(res.body.state.paidReplays[today][gameId], 1);
+    assert.equal(res.body.state.paidReplays?.[today]?.[gameId], undefined);
   });
 
   // 6. Replay with HIGHER score
-  await t.test('6. Replay same game same day with HIGHER score adds ONLY delta points & delta XP', async () => {
+  await t.test('6. Replay same game same day with HIGHER score leaves the first score, points and gold as they were', async () => {
     const higherScore = 100;
-    const expectedPointsDelta = higherScore - firstScore; // 20
-    const expectedXpDelta = Math.max(0, xpGain(higherScore, dlv, 1) - xpGain(firstScore, dlv, 1));
-    const improvementGold = Math.max(
-      0,
-      baseGold(higherScore, dlv, false) - baseGold(firstScore, dlv, false),
-    );
-    const practiceGold = Math.max(1, Math.round(baseGold(higherScore, dlv, false) * 0.25));
-    const expectedReplayGold = Math.max(improvementGold, practiceGold);
-
     const res = await jsonReq('/v1/sync/events', {
       method: 'POST',
       headers: {
@@ -309,22 +298,16 @@ test('Brainbow live Neon API end-to-end suite', async (t) => {
     assert.equal(res.body.rejected.length, 0);
     const p0 = res.body.processed[0];
     assert.equal(p0.result.isFirstSolve, false);
-    assert.equal(p0.result.pointsDelta, expectedPointsDelta);
-    assert.equal(p0.result.goldAwarded, expectedReplayGold);
-    if (expectedXpDelta > 0) {
-      assert.equal(p0.result.xpAwarded.linguistic, expectedXpDelta);
-    }
-
-    expectedCoins += expectedReplayGold;
-    expectedPoints += expectedPointsDelta;
-    expectedXpLinguistic += expectedXpDelta;
+    assert.equal(p0.result.pointsDelta, 0);
+    assert.equal(p0.result.goldAwarded, 0);
+    assert.deepEqual(p0.result.xpAwarded, {});
 
     assert.equal(res.body.state.coins, expectedCoins);
     assert.equal(res.body.state.profile.totalPoints, expectedPoints);
     assert.equal(res.body.state.solved, 1);
     assert.equal(res.body.state.xp.linguistic, expectedXpLinguistic);
-    assert.equal(res.body.state.days[today][gameId], higherScore);
-    assert.equal(res.body.state.paidReplays[today][gameId], 2);
+    assert.equal(res.body.state.days[today][gameId], firstScore);
+    assert.equal(res.body.state.paidReplays?.[today]?.[gameId], undefined);
   });
 
   // 7. Spend a hint (-5 gold) and buy a cosmetic item (bg:1 costs 30 gold)

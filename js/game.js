@@ -343,6 +343,7 @@ function openGame(id){
 }
 function startPlay(){
   const g=curGame; if(!g) return;
+  if(!practice&&!S.premium&&dayDone(playDate)[g.id]!=null) return; /* replaying is part of Plus */
   closeSheet(); newSession(); clearFx();
   const dailyEntry=(!practice&&typeof DAILY_FEED!=='undefined'&&DAILY_FEED.get)?DAILY_FEED.get(playDate,g.id):null;
   if(dailyEntry){
@@ -378,14 +379,14 @@ function finishGame(score,secs){
   const ticket=typeof takePlayTicket==='function'?takePlayTicket():null, offline=!!ticket&&!ticket.ok;
   flushTime();
   const h=S.hist[g.id]=S.hist[g.id]||{n:0,t:0}; h.n++; h.t+=Math.round(secs||0);
-  S.best[g.id]=Math.max(S.best[g.id]||0,score);
   const dd=S.days[playDate]=S.days[playDate]||{};
   const prevDayScore=dd[g.id];
   const isFirstSolve=prevDayScore==null;
+  if(isFirstSolve) S.best[g.id]=Math.max(S.best[g.id]||0,score);
   const specBefore=dailySpectrumCount(playDate);
   /* the first solve of a puzzle on a day lights it: Today plays the "spectrum ignition" for it on return (js/motion.js) */
   if(isFirstSolve){ S.solved++; justLit={id:g.id,date:playDate,intel:g.intel,at:Date.now()}; }
-  dd[g.id]=Math.max(dd[g.id]||0,score);
+  if(isFirstSolve) dd[g.id]=score;
   const justCompletedSpectrum=isFirstSolve&&specBefore===PLAYABLE.length-1&&dailySpectrumCount(playDate)===PLAYABLE.length;
   const today=todayStr();
   let usedStreakFreeze=false;
@@ -410,21 +411,9 @@ function finishGame(score,secs){
   }
   const dlv=diffLv();
   const baseGold=sc=>Math.round((Math.round(sc/10)+3)*DIFFS[dlv].gold)*(S.premium?2:1);
-  const pointsDelta=isFirstSolve?score:Math.max(0,score-prevDayScore);
-  S.replays=S.replays||{};
-  const dayReplays=S.replays[playDate]=S.replays[playDate]||{};
-  const paidReplays=dayReplays[g.id]||0;
-  let reward=0;
-  if(isFirstSolve){
-    reward=baseGold(score);
-  } else if(paidReplays<2&&score>0){
-    const deltaGold=score>prevDayScore?Math.max(0,baseGold(score)-baseGold(prevDayScore)):0;
-    const practiceGold=Math.max(1,Math.round(baseGold(score)*0.25));
-    reward=Math.max(deltaGold,practiceGold);
-    dayReplays[g.id]=paidReplays+1;
-  } else {
-    reward=score>prevDayScore?Math.max(0,baseGold(score)-baseGold(prevDayScore)):0;
-  }
+  /* the first solve of the day is the score: a replay changes neither points nor gold */
+  const pointsDelta=isFirstSolve?score:0;
+  const reward=isFirstSolve?baseGold(score):0;
   /* intelligence points and skill mastery for every intelligence this game trains */
   S.intelPerf=S.intelPerf||{};
   const w=gameIntels(g), gains={};
@@ -438,10 +427,6 @@ function finishGame(score,secs){
       S.xp[k]=(S.xp[k]||0)+add;
       p.sum+=score*dw;
       p.count+=dw;
-    } else if(score>prevDayScore){
-      add=Math.max(0,xpGain(score,dlv,weight)-xpGain(prevDayScore,dlv,weight));
-      S.xp[k]=(S.xp[k]||0)+add;
-      p.sum+=(score-prevDayScore)*dw;
     }
     gains[k]={add,before,after:intelLevel(S.xp[k],p)};
   });

@@ -298,10 +298,6 @@ async function handleRunCompleted(
       xpDelta = xpGain(ev.score, dlv, w);
       sumDelta = ev.score * w;
       countDelta = w;
-    } else if (prevBestScore !== null && ev.score > prevBestScore) {
-      xpDelta = Math.max(0, xpGain(ev.score, dlv, w) - xpGain(prevBestScore, dlv, w));
-      sumDelta = (ev.score - prevBestScore) * w;
-      countDelta = 0;
     }
 
     if (xpDelta > 0 || sumDelta > 0 || countDelta > 0) {
@@ -366,7 +362,7 @@ async function handleRunCompleted(
     score: ev.score,
     durationSec: ev.durationSec,
   });
-  const rankDelta = Math.max(0, rankScore - (existingDaily?.rank_score ?? 0));
+  const rankDelta = isFirstSolve ? Math.max(0, rankScore) : 0; // a replay never moves Ranks
 
   // Append puzzle_runs row
   const runInsertRes = await client.query<{ id: string }>(
@@ -403,12 +399,9 @@ async function handleRunCompleted(
        attempts, paid_replays, total_duration_sec, first_solved_at, updated_at, rank_score
      ) VALUES ($1, $2::date, $3, $4, $5, 1, 0, $6, now(), now(), $8)
      ON CONFLICT (user_id, play_date, game_id) DO UPDATE SET
-       best_score = GREATEST(daily_progress.best_score, EXCLUDED.best_score),
-       best_stars = GREATEST(daily_progress.best_stars, EXCLUDED.best_stars),
        attempts = daily_progress.attempts + 1,
        paid_replays = daily_progress.paid_replays + $7,
        total_duration_sec = daily_progress.total_duration_sec + EXCLUDED.total_duration_sec,
-       rank_score = GREATEST(daily_progress.rank_score, EXCLUDED.rank_score),
        updated_at = now()`,
     [
       userId,

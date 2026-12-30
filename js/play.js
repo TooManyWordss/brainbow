@@ -45,12 +45,20 @@ function drawIntro(){
       '<p class="igoal">'+esc(HOWTO[g.id].goal)+'</p>'+
       (sc!=null?'<div class="isolved"><span>Solved '+(isToday()?'today':'that day')+' · <span class="num">'+sc+'</span> pts</span></div>':'')+'</div>'+
     '<div class="ibtns">'+
-      '<button class="btn primary block ibig" data-act="play">'+ICO.play+(sc!=null?'Play again':'Play puzzle')+'</button>'+
+      replayButtonHTML(sc)+
       '<button class="btn block iline" data-act="howto">How to play</button>'+
       practiceRowHTML(g.id)+
       (best!=null?'<div class="ibest">Your best <b class="num">'+best+'</b>'+(avg!=null?' · average time <b class="num">'+fmtT(avg)+'</b>':'')+'</div>':'')+
     '</div></div>';
   focusMain();
+}
+/* the title screen's main button: one try a day, more with Plus */
+function replayButtonHTML(sc){
+  const play=label=>'<button class="btn primary block ibig" data-act="play">'+ICO.play+label+'</button>';
+  if(sc==null) return play('Play puzzle');
+  if(S.premium) return play('Play again · score stays '+sc);
+  return shopMode()!=='none'?'<button class="btn primary block ibig" data-act="paywall">Play again with Plus</button>'
+    :'<p class="iplus">Playing again is part of Brainbow Plus</p>';
 }
 /* keyboard focus moves onto the new screen's main button (it stays behind the overlay otherwise) */
 function focusMain(){ const b=$('#gbody .ibig'); if(b) b.focus({preventScroll:true}); }
@@ -100,14 +108,14 @@ function drawResult(R){
   const isFirst=R.isFirstSolve!==false;
   const head=R.failed||R.score<20?'Round over':st===3?'Brilliant!':st===2?'Nicely done!':'Solved!';
   const newBest=R.prevBest>0&&R.score>R.prevBest;
-  const ptsSub=R.failed?'Not counted':!isFirst?(R.pointsDelta>0?'<b>+'+R.pointsDelta+'</b> on your earlier score':'Practice replay')
+  const ptsSub=R.failed?'Not counted':!isFirst?'Replay · your first score stays'
     :newBest?'points · <b>New best</b>':R.prevBest>R.score?'points · Best <b class="num">'+R.prevBest+'</b>':'points';
   /* beating your own average is worth saying; being slower just shows the average */
   const under=R.prevAvg!=null&&!R.failed?Math.floor(R.prevAvg-R.secs):0;
   const timeSub=R.prevAvg==null?'First solve':under>=1?(under<100?under+'s':fmtT(under))+' under avg':'Avg '+fmtT(R.prevAvg);
   /* the day's first solve is the one that moves the streak */
   const streakUp=isFirst&&!R.failed&&isToday()&&S.streakLast===todayStr()&&S.today.ids.length===1;
-  const goldSub=R.failed?'Needs a solve':R.reward===0?'Daily replay cap'
+  const goldSub=R.failed?'Needs a solve':!isFirst?'None on replays'
     :(R.hints?R.hints+' hint'+(R.hints>1?'s':'')+' used':S.premium?'2× with Plus':'No hints');
   const body=$('#gbody'); resetBody(body); gHint(null);
   body.innerHTML='<div class="result">'+
@@ -129,7 +137,7 @@ function drawResult(R){
       (R.offline&&R.pointsDelta>0?'<div class="rnote">Played offline, so it does not count for Ranks</div>':'')+
     '<div class="ibtns">'+
       '<button class="btn primary block ibig" data-act="closegame">Continue</button>'+
-      '<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>'+
+      (S.premium?'<button class="btn block iline" data-act="replay" data-g="'+g.id+'">Play again</button>':'')+
     '</div>'+
   '</div>';
   $('#gameovl').scrollTop=0; focusMain();

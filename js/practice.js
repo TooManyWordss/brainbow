@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- practice engine: a new puzzle on demand, at any level ----------
-   Each game's GEN makes a fresh puzzle and its GRADE checks it. Practice runs stay off the record:
+   Each game's GEN makes a fresh puzzle and its GRADE checks it. Practice is part of Plus. Runs stay off the record:
    no score, gold, streak or Ranks, and hints are free. The daily puzzle is left as it was. */
 const PRACTICE_TRIES=20, PRACTICE_MS=1200;
 const practiceSeen=new Map(); /* "game level" -> puzzles already dealt while the app is open */
@@ -25,6 +25,7 @@ function makePuzzle(id,lv){
 }
 
 function startPractice(id,lv){
+  if(!S.premium){ openPaywall(); return; }
   lv=Math.max(0,Math.min(DIFFS.length-1,lv|0));
   openGame(id);
   const made=makePuzzle(id,lv);
@@ -36,6 +37,7 @@ function startPractice(id,lv){
 
 /* the five level buttons on a puzzle's title screen */
 function practiceRowHTML(id){
+  if(!S.premium) return '<div class="iprac">'+(shopMode()!=='none'?'<button class="btn iline" data-act="paywall">Practice puzzles with Plus</button>':'<span>Practice puzzles are part of Brainbow Plus</span>')+'</div>';
   return '<div class="iprac"><span>Practice: a new puzzle every time</span><div class="ipracrow">'+
     DIFFS.map((d,i)=>'<button class="btn iline" data-act="practice" data-g="'+id+'" data-l="'+i+'">'+d.n+'</button>').join('')+'</div></div>';
 }

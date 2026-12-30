@@ -568,42 +568,19 @@ export interface ComputeRunRewardsOutput {
   consumedPaidReplay: boolean;
 }
 
+/* The first solve of a puzzle on a day is its score: replaying (a Plus feature) pays no points or gold. */
 export function computeRunRewards({
   score,
   dlv,
   isPlus,
   prevBestScore,
-  paidReplays,
 }: ComputeRunRewardsInput): ComputeRunRewardsOutput {
   const isFirstSolve = prevBestScore == null;
-  const pointsDelta = isFirstSolve ? score : Math.max(0, score - prevBestScore);
-  const currentBase = baseGold(score, dlv, isPlus);
-
-  let goldAwarded: number;
-  let consumedPaidReplay = false;
-
-  if (isFirstSolve) {
-    goldAwarded = currentBase;
-  } else {
-    const improvementDelta =
-      score > prevBestScore
-        ? Math.max(0, currentBase - baseGold(prevBestScore, dlv, isPlus))
-        : 0;
-
-    if (paidReplays < 2 && score > 0) {
-      const practiceBonus = Math.max(1, Math.round(currentBase * 0.25));
-      goldAwarded = Math.max(improvementDelta, practiceBonus);
-      consumedPaidReplay = true;
-    } else {
-      goldAwarded = improvementDelta;
-    }
-  }
-
   return {
     isFirstSolve,
-    pointsDelta,
-    goldAwarded,
-    consumedPaidReplay,
+    pointsDelta: isFirstSolve ? score : 0,
+    goldAwarded: isFirstSolve ? baseGold(score, dlv, isPlus) : 0,
+    consumedPaidReplay: false,
   };
 }
 
