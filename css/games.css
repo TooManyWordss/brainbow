@@ -397,9 +397,9 @@
 .glcv{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .glcv:focus-visible{outline:3px solid #fff;outline-offset:-3px;border-radius:26px}
 .glzoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
-.glz{width:40px;height:40px;padding:0;border:0;border-radius:12px;background:rgba(255,255,255,.94);color:#18162B;font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.28)}
+.glz{width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--f-display);font-weight:800;font-size:22px;line-height:1;box-shadow:0 3px 0 rgba(0,0,0,.28)}
 .glz:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.28)}
-.glz:disabled{opacity:.45}
+.glz:disabled{color:color-mix(in srgb,var(--ink) 38%,var(--card));box-shadow:none}
 .glcv:active{cursor:grabbing}
 .glgo{align-self:center;min-width:160px}
 /* dark mode only: Globe Drop floats in space. Two layers of stars slide past behind the globe, the near ones faster.
