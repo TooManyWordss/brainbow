@@ -1,6 +1,6 @@
 'use strict';
 /* Color Spill — the paint starts in the top-left corner. Tap any square to pick its colour and the spill takes it, soaking up every
-   touching square of that colour. Cover the whole board within the move limit. */
+   touching square of that colour. Cover the whole board; there is no move limit, but fewer moves score more. */
 (function(){
   const PAL=[['#E5484D','●'],['#F5A524','▲'],['#2FA84F','■'],['#2F7CF6','◆'],['#8E4EC6','★'],['#0FB5AE','✚']];
   /* n = board size, k = colours, slack = spare moves over the target */
@@ -109,7 +109,7 @@
     const n=data.n, K=data.k, N=n*n;
     const solver=makeSolver(n,K);
     const stackA=solver.stackA;
-    const par=data.par, limit=data.limit;
+    const par=data.par;
     const grid=new Uint8Array(data.grid);
     const inRegion=new Uint8Array(N);
     const regList=new Int32Array(N);
@@ -145,9 +145,9 @@
         cellsHTML+='<i class="spc'+(inRegion[i]?' in':'')+'" data-i="'+i+'" style="background:'+PAL[grid[i]][0]+'">'+PAL[grid[i]][1]+'</i>';
       }
       el.innerHTML='<div class="gwrap">'+
-        '<div class="ppbar"><span>Moves <b class="num" id="spm">'+moves+'</b> / '+limit+'</span><span>Spill <b class="num" id="spp">'+pct+'%</b></span></div>'+
+        '<div class="ppbar"><span>Moves <b class="num" id="spm">'+moves+'</b></span><span>Ideal <b class="num">'+par+'</b></span><span>Spill <b class="num" id="spp">'+pct+'%</b></span></div>'+
         '<div class="spgrid" style="--n:'+n+'" tabindex="0" role="application" aria-label="Board, '+pct+' percent covered. Tap a square to spill its colour. With a keyboard, arrows move and Enter picks">'+cellsHTML+'</div>'+
-        gMsg('Target: '+par+' moves. You have '+limit+'.')+
+        gMsg('No move limit. Fewer moves score more.')+
         '</div>';
       gridEl=el.querySelector('.spgrid');
       movesEl=el.querySelector('#spm');
@@ -186,18 +186,12 @@
         busy=true; syncPal();
         setMsg(moves<=par?'Perfect spill!':'Covered in '+moves+' moves','ok');
         sfx('good');
-        const baseScore=moves<=par?100:Math.max(40,100-(moves-par)*12);
+        /* every move past the ideal costs, and the score keeps falling to a floor of 10 */
+        const baseScore=moves<=par?100:Math.max(10,100-(moves-par)*8);
         const score=Math.max(10,baseScore-hints*8);
-        gLater(()=>stageClear('✓ All one colour',moves+' moves · target '+par,()=>showResult(Math.round(score))),480);
-      } else if(moves>=limit){
-        busy=true; syncPal();
-        setMsg('Out of moves','bad'); sfx('bad');
-        const ratio=regSize/N;
-        gLater(()=>showResult(Math.round(35*ratio),'Out of moves at '+Math.round(ratio*100)+'%'),550);
+        gLater(()=>stageClear('✓ All one colour',moves+' moves · ideal '+par,()=>showResult(Math.round(score))),480);
       } else {
-        syncPal();
-        const left=limit-moves;
-        setMsg(left<=3?(left===1?'Last move':left+' moves left'):'',left<=3?'bad':'');
+        syncPal(); setMsg('');
       }
     }
     /* any square will do: the spill takes that square's colour */

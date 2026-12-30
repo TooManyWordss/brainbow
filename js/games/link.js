@@ -42,7 +42,7 @@ let linkRival;
   const AVOID={TREE:'FROG LEMON BANANA PEAR MANGO AVOCADO',GREEN:'TURTLE GRAPE FROG',SEA:'TURTLE LION',PAPER:'LION',CAKE:'BANANA CARROT LEMON PINEAPPLE MANGO DONUT',BOARD:'PIZZA',RED:'GRAPE LION',WATER:'LEMON',
     BLUE:'PARROT PENGUIN',SHELL:'TACO TURTLE',HEART:'LION',KING:'PENGUIN LION',FISH:'PARROT LION TACO FROG',AIR:'GUITAR',DROP:'LEMON',RING:'DONUT',FOOT:'SOCK',BOX:'PIZZA GLOVE',HOUSE:'LION',TOOTH:'LION',STAR:'GUITAR',LIGHT:'VOLCANO'};
   /* rounds, cards on the table, how many of the decoys are lookalikes */
-  const CFGS=[{r:1,n:6,near:0},{r:1,n:9,near:4},{r:1,n:12,near:6},{r:1,n:15,near:7},{r:1,n:16,near:7}];
+  const CFGS=[{r:1,n:5,near:0},{r:1,n:5,near:1},{r:1,n:6,near:3},{r:1,n:7,near:4},{r:1,n:8,near:5}];
 
   /* another word that three of the cards go with, besides the answer and its own three; '' when the puzzle has one solution */
   linkRival=function(answer,cards){
@@ -72,7 +72,9 @@ let linkRival;
   };
 
   IMPL.link=function(el,preset){
-    const src=(preset&&typeof preset==='object')?preset:GEN.link(diffLv());
+    /* a puzzle saved with the old, bigger table is dealt again */
+    const want=(CFGS[diffLv()]||CFGS[0]).n;
+    const src=(preset&&Array.isArray(preset.cards)&&preset.cards.length===want)?preset:GEN.link(diffLv());
     const N=src.n||(src.cards?src.cards.length:(CFGS[diffLv()]||CFGS[0]).n);
     const EMO=typeof src.emo==='boolean'?src.emo:diffLv()===0, TRIES=2;
     const rounds=[{a:src.a,cards:(src.cards||[]).map(c=>({e:c.e||'',w:c.w,ok:!!c.ok}))}];
@@ -82,7 +84,7 @@ let linkRival;
     function draw(msg,kind){
       const R=rounds[ri]; pips(ri,rounds.length);
       el.innerHTML='<div class="gwrap"><div class="ghud"><span class="gcue">Find 3 that share a word</span><span class="gpill num" data-cnt></span></div>'+
-        '<div class="lkgrid'+(N>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+pic(c.e)+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
+        '<div class="lkgrid'+(N===8||N>12?' many':'')+'">'+R.cards.map((c,i)=>'<button class="tac lkc" data-i="'+i+'">'+(EMO&&R.cards.every(x=>x.e||!x.ok)&&c.e?'<span class="em">'+pic(c.e)+'</span>':'')+'<span class="lw'+(c.w.length>8?' long':'')+'">'+c.w+'</span></button>').join('')+'</div>'+
         '<div class="lkmsg">'+gMsg(msg,kind)+'</div><button class="btn primary" data-r="ok">Check these 3</button></div>';
       paint();
     }

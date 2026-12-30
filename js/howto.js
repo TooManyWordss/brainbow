@@ -53,7 +53,7 @@ const HOWTO={
     Points:['Match the best number of steps for all 70.','Extra steps cost points, down to 21 for any finished ladder. Giving up scores 0.'],
     Tips:['On long ladders you often have to move away from the goal before you can get closer.','Vowels are the hinge of most ladders: changing one opens new words. Undo lets you backtrack freely.']},
   link:{goal:'Find the three cards that share one hidden word.',
-    Instructions:['One word goes with three of the cards. The rest are decoys.','Tap your three cards, then tap Check these 3. The word is shown afterwards.','You get two tries. Harder days add more cards, up to 16.'],
+    Instructions:['One word goes with three of the cards. The rest are decoys.','Tap your three cards, then tap Check these 3. The word is shown afterwards.','You get two tries. Harder days add more cards, up to 8.'],
     Hints:['A hint clears away half of the decoys that are left.'],
     Points:['Three right cards on the first try earn all 70.','A second try halves that, and each hint takes off a fifth.'],
     Tips:['Say a word in front of or behind each card: queen bee, chess queen…','Some decoys fit two of the cards. The right word must fit all three.']},
@@ -152,10 +152,10 @@ const HOWTO={
     Hints:['A hint takes you back to the last good cell if needed, then flies the next few.'],
     Points:['Fill the comb for all 70. Going back is free.','Each hint costs about 6.'],
     Tips:['Clear out corners and edges before you move on.','A cell with only two open neighbours has to be flown straight through.']},
-  spill:{goal:'Turn the whole board one colour within the move limit.',
-    Instructions:['The spill starts in the top-left corner.','Tap any square on the board: the spill turns that colour and soaks up every touching square of it.','Cover the board before you run out of moves.'],
+  spill:{goal:'Turn the whole board one colour in as few moves as you can.',
+    Instructions:['The spill starts in the top-left corner.','Tap any square on the board: the spill turns that colour and soaks up every touching square of it.','Make as many moves as you need. The closer you are to the ideal number, the higher you score.'],
     Hints:['A hint suggests a good next colour.'],
-    Points:['Reach the target number of moves for all 70. Extra moves cost about 8 each.','Run out of moves and you score for how much you covered.'],
+    Points:['Finish in the ideal number of moves for all 70. Each extra move costs about 6, down to 7.'],
     Tips:['Pick the colour that touches the most of your spill’s edge.','Head for the far corner early; the middle fills on its own.']}
 };
 const SECTS=['Instructions','Hints','Points','Tips'];

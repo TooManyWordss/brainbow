@@ -306,7 +306,7 @@ var GRADE_UTIL;
      ================================================================ */
   G.link=function(p,lv){
     const L=normLv(lv), issues=[];
-    const EXP_N=[6,9,12,15,16][L];
+    const EXP_N=[5,5,6,7,8][L];
     if(!p||typeof p.a!=='string'||!p.a.trim()||!Array.isArray(p.cards)){
       return makeResult('link',p,L,{solvable:false,issues:['missing answer or cards']});
     }
