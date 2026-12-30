@@ -60,6 +60,7 @@
 #gameovl .glz{background:color-mix(in srgb,var(--g-ink) 52%,transparent)}
 #gameovl .skb.blank{background:color-mix(in srgb,var(--g-ink) 12%,transparent);color:var(--g-ink);border-color:color-mix(in srgb,var(--g-ink) 45%,transparent)}
 #gameovl .skb.sel{box-shadow:0 0 0 3px rgba(255,212,59,.45)}
+#gameovl .skbank .held{box-shadow:0 0 0 3px rgba(255,212,59,.45)}
 #gameovl .spgrid{box-shadow:none}
 #gameovl .slb{background:color-mix(in srgb,var(--g-sh) 26%,transparent);box-shadow:none}
 #gameovl .slc::after{background:color-mix(in srgb,var(--g-ink) 9%,transparent)}
